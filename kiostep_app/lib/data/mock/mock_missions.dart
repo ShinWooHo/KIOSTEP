@@ -1,0 +1,70 @@
+import '../mission_models.dart';
+import '../models.dart';
+
+/// 임시 미션 목록. 실제 미션 내용은 팀 회의 후 확정.
+class MockMissions {
+  MockMissions._();
+
+  static const all = [
+    // 카페
+    Mission(
+      id: 'cafe1', type: BusinessType.cafe, level: MissionLevel.easy,
+      title: '아메리카노 한 잔',
+      goal: '따뜻한 아메리카노 1잔을 매장에서 먹고 가게 주문하세요.',
+      hints: ['처음에 "매장에서 먹어요"를 고르세요.', '커피 탭에서 아메리카노를 찾으세요.'],
+    ),
+    Mission(
+      id: 'cafe2', type: BusinessType.cafe, level: MissionLevel.normal,
+      title: '손주와 함께',
+      goal: '차가운 카페라떼 1잔과 딸기라떼 1잔을 포장 주문하세요.',
+      timeLimitSec: 180,
+    ),
+    Mission(
+      id: 'cafe3', type: BusinessType.cafe, level: MissionLevel.hard,
+      title: '친구들 몫까지',
+      goal: '유자차 2잔, 큰 사이즈 아메리카노 1잔, 치즈케이크 1개를 주문하세요.',
+      timeLimitSec: 240,
+    ),
+    // 기차
+    Mission(
+      id: 'train1', type: BusinessType.train, level: MissionLevel.easy,
+      title: '서울에서 대전까지',
+      goal: '오늘 서울 → 대전 기차표를 어른 1명으로 고르세요.',
+      hints: ['출발역은 "서울"이에요.'],
+    ),
+    Mission(
+      id: 'train2', type: BusinessType.train, level: MissionLevel.normal,
+      title: '부부 여행',
+      goal: '내일 용산 → 광주송정 기차표를 경로 2명으로 고르세요.',
+      timeLimitSec: 240,
+    ),
+    Mission(
+      id: 'train3', type: BusinessType.train, level: MissionLevel.hard,
+      title: '오전 KTX 타기',
+      goal: '모레 서울 → 부산, 오전 11시 이전 KTX를 어른 1명·어린이 1명으로 고르세요.',
+      timeLimitSec: 300,
+    ),
+    // 병원
+    Mission(
+      id: 'hosp1', type: BusinessType.hospital, level: MissionLevel.easy,
+      title: '안과 접수',
+      goal: '생년월일 550312, 휴대폰 뒷자리 1234로 안과에 접수하세요.',
+      hints: ['처음 화면에서 "진료 접수"를 누르세요.'],
+    ),
+    Mission(
+      id: 'hosp2', type: BusinessType.hospital, level: MissionLevel.normal,
+      title: '진료비 내기',
+      goal: '본인 확인 후 오늘 진료비를 수납하세요.',
+      timeLimitSec: 120,
+    ),
+    Mission(
+      id: 'hosp3', type: BusinessType.hospital, level: MissionLevel.hard,
+      title: '어디로 가야 하나',
+      goal: '무릎이 아파요. 알맞은 진료과를 찾아 접수하세요.',
+      timeLimitSec: 120,
+    ),
+  ];
+
+  static List<Mission> of(BusinessType type) =>
+      all.where((m) => m.type == type).toList();
+}

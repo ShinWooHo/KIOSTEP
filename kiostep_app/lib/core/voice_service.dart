@@ -1,0 +1,159 @@
+import 'dart:async';
+
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:speech_to_text/speech_recognition_error.dart';
+import 'package:speech_to_text/speech_to_text.dart';
+
+/// 음성 안내(TTS) / 음성 인식(STT).
+/// 화면은 [voice]만 사용하므로, 구현을 바꿀 때 이 파일만 고치면 됩니다.
+abstract class VoiceService {
+  /// 화면 안내 문구를 소리 내어 읽습니다.
+  Future<void> speak(String text);
+
+  /// 읽고 있던 안내를 멈춥니다.
+  Future<void> stop();
+
+  /// 사용자의 말을 듣고 인식된 문장을 돌려줍니다. 실패하면 null.
+  /// [onPartial]로 듣는 도중의 중간 결과를 받을 수 있습니다.
+  Future<String?> listen({ValueChanged<String>? onPartial});
+
+  /// 듣기를 중단합니다.
+  Future<void> stopListening();
+
+  /// 마지막 오류를 사람이 읽을 수 있는 문장으로.
+  String? get lastError;
+}
+
+/// flutter_tts + speech_to_text 를 쓰는 실제 구현 (한국어).
+class DeviceVoiceService implements VoiceService {
+  static const _locale = 'ko-KR';
+  static const _sttLocale = 'ko_KR';
+
+  final FlutterTts _tts = FlutterTts();
+  final SpeechToText _stt = SpeechToText();
+
+  bool _ttsReady = false;
+  bool? _sttReady;
+  Completer<String?>? _listening;
+  String _lastWords = '';
+  String? _lastError;
+
+  @override
+  String? get lastError => _lastError;
+
+  Future<void> _initTts() async {
+    if (_ttsReady) return;
+    await _tts.setLanguage(_locale);
+    await _tts.setSpeechRate(0.45); // 고령층을 위해 조금 천천히
+    await _tts.awaitSpeakCompletion(true);
+    _ttsReady = true;
+  }
+
+  @override
+  Future<void> speak(String text) async {
+    try {
+      await _initTts();
+      await _tts.stop();
+      await _tts.speak(text);
+    } catch (e) {
+      debugPrint('[음성 안내 오류] $e');
+    }
+  }
+
+  @override
+  Future<void> stop() async {
+    try {
+      await _tts.stop();
+    } catch (_) {}
+  }
+
+  Future<bool> _initStt() async {
+    _sttReady ??= await _stt.initialize(
+      onError: _onSttError,
+      onStatus: _onSttStatus,
+    );
+    return _sttReady!;
+  }
+
+  void _onSttError(SpeechRecognitionError e) {
+    debugPrint('[음성 인식 오류] ${e.errorMsg}');
+    _lastError = switch (e.errorMsg) {
+      'error_no_match' || 'error_speech_timeout' => '말씀을 알아듣지 못했어요. 다시 말씀해 주세요.',
+      'error_audio' || 'error_audio_error' => '마이크를 사용할 수 없어요.',
+      'error_network' || 'error_network_timeout' => '인터넷 연결을 확인해 주세요.',
+      'error_permission' || 'error_insufficient_permissions' => '마이크 권한을 허용해 주세요.',
+      _ => '음성 인식에 실패했어요. (${e.errorMsg})',
+    };
+    _finish(null);
+  }
+
+  void _onSttStatus(String status) {
+    debugPrint('[음성 인식 상태] $status');
+    if (status == SpeechToText.doneStatus ||
+        status == SpeechToText.notListeningStatus) {
+      _finish(_lastWords.isEmpty ? null : _lastWords);
+    }
+  }
+
+  void _finish(String? words) {
+    final c = _listening;
+    if (c != null && !c.isCompleted) c.complete(words);
+    _listening = null;
+  }
+
+  @override
+  Future<String?> listen({ValueChanged<String>? onPartial}) async {
+    _lastError = null;
+    await stop(); // 안내 음성이 마이크에 들어가지 않게
+    if (!await _initStt()) {
+      _lastError = '이 기기에서는 음성 인식을 쓸 수 없어요. (마이크 권한 또는 음성 인식 서비스 확인)';
+      return null;
+    }
+    _finish(null); // 이전 듣기가 남아 있으면 정리
+    _lastWords = '';
+    final c = Completer<String?>();
+    _listening = c;
+    await _stt.listen(
+      onResult: (r) {
+        _lastWords = r.recognizedWords;
+        onPartial?.call(_lastWords);
+        if (r.finalResult) _finish(_lastWords);
+      },
+      listenOptions: SpeechListenOptions(
+        localeId: _sttLocale,
+        listenFor: const Duration(seconds: 15),
+        pauseFor: const Duration(seconds: 3),
+        partialResults: true,
+        cancelOnError: true,
+      ),
+    );
+    return c.future;
+  }
+
+  @override
+  Future<void> stopListening() async {
+    await _stt.stop();
+  }
+}
+
+/// 테스트·웹 등 실제 음성 기능이 없을 때 쓰는 가짜 구현.
+class FakeVoiceService implements VoiceService {
+  @override
+  String? get lastError => '음성 인식은 준비 중입니다.';
+
+  @override
+  Future<void> speak(String text) async => debugPrint('[음성 안내] $text');
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Future<String?> listen({ValueChanged<String>? onPartial}) async => null;
+
+  @override
+  Future<void> stopListening() async {}
+}
+
+/// 앱 전체에서 사용하는 음성 서비스.
+VoiceService voice = DeviceVoiceService();

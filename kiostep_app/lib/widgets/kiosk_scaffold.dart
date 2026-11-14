@@ -1,0 +1,259 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../core/app_settings.dart';
+import '../core/app_theme.dart';
+import '../core/voice_service.dart';
+import '../data/mission_models.dart';
+import 'ad_banner.dart';
+import '../screens/common/settings_screen.dart';
+
+/// 모든 화면이 공통으로 쓰는 틀.
+/// - 상단: 제목, 음성 안내 다시 듣기, 설정(글씨 크기)
+/// - 본문 위: 안내 문구(guide) — 화면이 열리면 음성으로 읽어 줌
+/// - 하단: 음성 인식(마이크) 자리
+class KioskScaffold extends StatefulWidget {
+  const KioskScaffold({
+    super.key,
+    required this.title,
+    required this.guide,
+    required this.body,
+    this.step,
+    this.totalSteps,
+    this.bottom,
+    this.showMic = false,
+    this.showAd = false,
+  });
+
+  final String title;
+
+  /// 화면 위에 크게 보여 주고 음성으로 읽어 줄 안내 문구.
+  final String guide;
+  final Widget body;
+
+  /// 단계 표시(예: 1/4). null이면 숨김.
+  final int? step;
+  final int? totalSteps;
+
+  /// 하단 고정 버튼 영역(다음, 이전 등).
+  final Widget? bottom;
+
+  /// 음성 인식 버튼 표시 여부.
+  final bool showMic;
+
+  /// 하단 임시 광고 배너 표시 여부 (메뉴 성격의 화면에만 사용).
+  final bool showAd;
+
+  @override
+  State<KioskScaffold> createState() => _KioskScaffoldState();
+}
+
+class _KioskScaffoldState extends State<KioskScaffold> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _speakGuide());
+  }
+
+  void _speakGuide() {
+    if (!mounted) return;
+    if (AppSettingsScope.of(context).voiceGuideEnabled) {
+      voice.speak(widget.guide);
+    }
+  }
+
+  Future<void> _listen() async {
+    final partial = ValueNotifier<String>('');
+    // 듣는 동안 큰 안내 창을 띄워 둡니다.
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.mic, size: 36, color: Colors.red),
+            SizedBox(width: 12),
+            Text('듣고 있어요', style: TextStyle(fontSize: 26)),
+          ],
+        ),
+        content: ValueListenableBuilder<String>(
+          valueListenable: partial,
+          builder: (_, words, _) => Text(
+            words.isEmpty ? '천천히 말씀해 주세요' : words,
+            style: const TextStyle(fontSize: 24),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: voice.stopListening,
+            child: const Text('그만 듣기', style: TextStyle(fontSize: 20)),
+          ),
+        ],
+      ),
+    );
+    final heard = await voice.listen(onPartial: (w) => partial.value = w);
+    if (!mounted) return;
+    Navigator.of(context, rootNavigator: true).pop();
+    partial.dispose();
+    // TODO: 인식된 말(heard)을 화면별 선택으로 연결 (예: "부산" → 도착역 선택)
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          heard != null ? '"$heard" 라고 들었어요' : (voice.lastError ?? '다시 말씀해 주세요.'),
+          style: const TextStyle(fontSize: 20),
+        ),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    voice.stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.title),
+        actions: [
+          IconButton(
+            tooltip: '안내 다시 듣기',
+            iconSize: 32,
+            icon: const Icon(Icons.volume_up),
+            onPressed: _speakGuide,
+          ),
+          IconButton(
+            tooltip: '글씨 크기 설정',
+            iconSize: 32,
+            icon: const Icon(Icons.text_fields),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.step != null && widget.totalSteps != null)
+              LinearProgressIndicator(
+                value: widget.step! / widget.totalSteps!,
+                minHeight: 8,
+              ),
+            Container(
+              color: AppTheme.accent.withValues(alpha: 0.18),
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppTheme.pagePadding),
+              child: Row(
+                children: [
+                  if (widget.step != null && widget.totalSteps != null)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: Text(
+                        '${widget.step}/${widget.totalSteps}',
+                        style: theme.textTheme.titleLarge
+                            ?.copyWith(color: AppTheme.primary),
+                      ),
+                    ),
+                  Expanded(
+                    child: Text(widget.guide,
+                        style: theme.textTheme.titleLarge),
+                  ),
+                ],
+              ),
+            ),
+            const _MissionBanner(),
+            Expanded(child: widget.body),
+            if (widget.showAd) const AdBanner(),
+            if (widget.bottom != null || widget.showMic)
+              Padding(
+                padding: const EdgeInsets.all(AppTheme.pagePadding),
+                child: Row(
+                  children: [
+                    if (widget.showMic) ...[
+                      SizedBox(
+                        height: AppTheme.buttonHeight,
+                        width: AppTheme.buttonHeight,
+                        child: IconButton.filledTonal(
+                          tooltip: '말로 하기',
+                          iconSize: 36,
+                          icon: const Icon(Icons.mic),
+                          onPressed: _listen,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                    if (widget.bottom != null) Expanded(child: widget.bottom!),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 미션 진행 중일 때 안내 문구 아래에 붙는 목표 배너. (채점 기능은 아직 없음)
+class _MissionBanner extends StatelessWidget {
+  const _MissionBanner();
+
+  void _showHints(BuildContext context, Mission m) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('💡 힌트', style: TextStyle(fontSize: 26)),
+        content: Text(
+          m.hints.isEmpty ? '이 미션은 힌트가 없어요.' : m.hints.join('\n\n'),
+          style: const TextStyle(fontSize: 22),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('알겠어요', style: TextStyle(fontSize: 20)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<Mission?>(
+      valueListenable: currentMission,
+      builder: (context, m, _) {
+        if (m == null) return const SizedBox.shrink();
+        return Container(
+          width: double.infinity,
+          color: const Color(0xFFFFF1C2),
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppTheme.pagePadding, vertical: 10),
+          child: Row(
+            children: [
+              const Text('🎯', style: TextStyle(fontSize: 28)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text('미션: ${m.goal}',
+                    style: Theme.of(context).textTheme.bodyLarge),
+              ),
+              if (m.timeLimitSec != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  // TODO: 실제 남은 시간 카운트다운
+                  child: Text('⏱ ${m.timeLimitSec! ~/ 60}분',
+                      style: Theme.of(context).textTheme.bodyLarge),
+                ),
+              TextButton(
+                onPressed: () => _showHints(context, m),
+                child: const Text('힌트', style: TextStyle(fontSize: 20)),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

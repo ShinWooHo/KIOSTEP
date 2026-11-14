@@ -1,0 +1,123 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/app_theme.dart';
+import '../../data/mission_models.dart';
+import '../../data/mock/mock_missions.dart';
+import '../../data/models.dart';
+import '../../widgets/kiosk_scaffold.dart';
+
+/// 미션하기: 업종별 미션 목록 → 미션 설명 → 시작하면 연습 화면 위에 미션 배너가 붙습니다.
+class MissionSelectScreen extends StatelessWidget {
+  const MissionSelectScreen({
+    super.key,
+    required this.type,
+    required this.startFlow,
+  });
+
+  final BusinessType type;
+
+  /// 미션을 시작할 때 열 첫 화면 (업종별 연습 화면).
+  final WidgetBuilder startFlow;
+
+  void _open(BuildContext context, Mission m) {
+    final theme = Theme.of(context);
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('🎯 ${m.title}', style: const TextStyle(fontSize: 26)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(m.goal, style: theme.textTheme.titleLarge),
+            const SizedBox(height: 16),
+            Text('난이도: ${m.level.label} ${'★' * m.level.stars}',
+                style: theme.textTheme.bodyLarge),
+            Text(
+                m.timeLimitSec == null
+                    ? '제한 시간: 없음'
+                    : '제한 시간: ${m.timeLimitSec! ~/ 60}분',
+                style: theme.textTheme.bodyLarge),
+            if (m.hints.isNotEmpty)
+              Text('힌트: ${m.hints.length}개', style: theme.textTheme.bodyLarge),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('다른 미션', style: TextStyle(fontSize: 20)),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              currentMission.value = m;
+              Navigator.of(context)
+                  .push(MaterialPageRoute(builder: startFlow))
+                  // 미션 화면으로 돌아오면 미션 종료
+                  .then((_) => currentMission.value = null);
+            },
+            child: const Text('미션 시작', style: TextStyle(fontSize: 20)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final missions = MockMissions.of(type);
+    final theme = Theme.of(context);
+    return KioskScaffold(
+      title: '${type.emoji} ${type.label} 미션',
+      guide: '도전할 미션을 골라 주세요.',
+      body: ListView.separated(
+        padding: const EdgeInsets.all(AppTheme.pagePadding),
+        itemCount: missions.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 14),
+        itemBuilder: (context, i) {
+          final m = missions[i];
+          return Card(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: const BorderSide(color: AppTheme.primary, width: 2),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => _open(context, m),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 28,
+                      backgroundColor: AppTheme.accent,
+                      child: Text('${i + 1}',
+                          style: theme.textTheme.titleLarge),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(m.title, style: theme.textTheme.titleLarge),
+                          Text(m.goal,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyMedium),
+                          Text('${m.level.label} ${'★' * m.level.stars}',
+                              style: theme.textTheme.bodyMedium
+                                  ?.copyWith(color: AppTheme.primary)),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right, size: 36),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
