@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_settings.dart';
@@ -197,7 +199,7 @@ class _KioskScaffoldState extends State<KioskScaffold> {
   }
 }
 
-/// 미션 진행 중일 때 안내 문구 아래에 붙는 목표 배너. (채점 기능은 아직 없음)
+/// 미션 진행 중일 때 안내 문구 아래에 붙는 목표 배너. 채점은 결제할 때 한다.
 class _MissionBanner extends StatelessWidget {
   const _MissionBanner();
 
@@ -242,9 +244,7 @@ class _MissionBanner extends StatelessWidget {
               if (m.timeLimitSec != null)
                 Padding(
                   padding: const EdgeInsets.only(left: 8),
-                  // TODO: 실제 남은 시간 카운트다운
-                  child: Text('⏱ ${m.timeLimitSec! ~/ 60}분',
-                      style: Theme.of(context).textTheme.bodyLarge),
+                  child: _MissionCountdown(limitSec: m.timeLimitSec!),
                 ),
               TextButton(
                 onPressed: () => _showHints(context, m),
@@ -255,5 +255,46 @@ class _MissionBanner extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+/// 미션 남은 시간. 1초마다 줄어들고, 다 쓰면 '시간 초과'로 바뀐다.
+class _MissionCountdown extends StatefulWidget {
+  const _MissionCountdown({required this.limitSec});
+
+  final int limitSec;
+
+  @override
+  State<_MissionCountdown> createState() => _MissionCountdownState();
+}
+
+class _MissionCountdownState extends State<_MissionCountdown> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final left = widget.limitSec - missionElapsedSec;
+    final style = Theme.of(context).textTheme.bodyLarge;
+    if (left <= 0) {
+      return Text('⏱ 시간 초과',
+          style: style?.copyWith(
+              color: const Color(0xFF9C2B2B), fontWeight: FontWeight.bold));
+    }
+    final sec = (left % 60).toString().padLeft(2, '0');
+    return Text('⏱ ${left ~/ 60}:$sec', style: style);
   }
 }

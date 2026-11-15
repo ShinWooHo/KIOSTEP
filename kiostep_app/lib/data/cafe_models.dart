@@ -108,7 +108,9 @@ class CafeOrder {
   int get totalPrice => cart.fold(0, (s, c) => s + c.total);
 
   // 서버 주문 생성(F-C03) 요청 본문
-  Map<String, dynamic> toRequestJson() => {
+  /// [memberId]는 로그인한 회원 번호. 로그인 없이 둘러보는 중이면 null.
+  Map<String, dynamic> toRequestJson({int? memberId}) => {
+        'memberId': memberId,
         'dining': (dining ?? DiningOption.dineIn) == DiningOption.dineIn
             ? 'DINE_IN'
             : 'TAKE_OUT',

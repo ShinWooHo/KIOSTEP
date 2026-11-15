@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 
+import 'auth_repository.dart';
 import 'cafe_models.dart';
 import 'mock/mock_cafe_data.dart';
 
@@ -57,7 +58,8 @@ class CafeRepository {
     try {
       final res = await _dio.post<Map<String, dynamic>>(
         '/api/cafe/orders',
-        data: order.toRequestJson(),
+        // 로그인한 회원이면 주문에 회원 번호를 붙여 보낸다.
+        data: order.toRequestJson(memberId: AuthRepository.current?.memberId),
       );
       return res.data?['orderId'] as int?;
     } catch (_) {

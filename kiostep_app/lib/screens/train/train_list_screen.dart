@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_theme.dart';
 import '../../core/format.dart';
+import '../../core/practice_flow.dart';
 import '../../data/models.dart';
 import '../../data/train_repository.dart';
 import '../../widgets/kiosk_scaffold.dart';
@@ -45,10 +46,11 @@ class _TrainListScreenState extends State<TrainListScreen> {
             child: const Text('다시 고르기', style: TextStyle(fontSize: 20)),
           ),
           TextButton(
-            onPressed: () => Navigator.of(context)
-              ..pop()
-              ..popUntil((r) => r.isFirst),
-            child: const Text('처음으로', style: TextStyle(fontSize: 20)),
+            onPressed: () {
+              final navigator = Navigator.of(context)..pop();
+              exitPracticeFlow(navigator);
+            },
+            child: const Text('끝내기', style: TextStyle(fontSize: 20)),
           ),
         ],
       ),

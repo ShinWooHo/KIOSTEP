@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_theme.dart';
+import '../../core/practice_flow.dart';
 import '../../data/mission_models.dart';
 import '../../data/mock/mock_missions.dart';
 import '../../data/models.dart';
 import '../../widgets/kiosk_scaffold.dart';
+import 'mission_history_screen.dart';
 
 /// 미션하기: 업종별 미션 목록 → 미션 설명 → 시작하면 연습 화면 위에 미션 배너가 붙습니다.
 class MissionSelectScreen extends StatelessWidget {
@@ -50,11 +52,11 @@ class MissionSelectScreen extends StatelessWidget {
           FilledButton(
             onPressed: () {
               Navigator.of(dialogContext).pop();
-              currentMission.value = m;
+              startMission(m); // 이때부터 시간을 잰다
               Navigator.of(context)
-                  .push(MaterialPageRoute(builder: startFlow))
+                  .push(practiceFlowRoute(startFlow))
                   // 미션 화면으로 돌아오면 미션 종료
-                  .then((_) => currentMission.value = null);
+                  .then((_) => endMission());
             },
             child: const Text('미션 시작', style: TextStyle(fontSize: 20)),
           ),
@@ -70,6 +72,13 @@ class MissionSelectScreen extends StatelessWidget {
     return KioskScaffold(
       title: '${type.emoji} ${type.label} 미션',
       guide: '도전할 미션을 골라 주세요.',
+      bottom: OutlinedButton.icon(
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => const MissionHistoryScreen(),
+        )),
+        icon: const Icon(Icons.history, size: 30),
+        label: const Text('내 미션 기록 보기'),
+      ),
       body: ListView.separated(
         padding: const EdgeInsets.all(AppTheme.pagePadding),
         itemCount: missions.length,

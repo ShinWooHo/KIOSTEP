@@ -1,3 +1,4 @@
+import '../cafe_models.dart';
 import '../mission_models.dart';
 import '../models.dart';
 
@@ -12,18 +13,30 @@ class MockMissions {
       title: '아메리카노 한 잔',
       goal: '따뜻한 아메리카노 1잔을 매장에서 먹고 가게 주문하세요.',
       hints: ['처음에 "매장에서 먹어요"를 고르세요.', '커피 탭에서 아메리카노를 찾으세요.'],
+      cafeGoal: CafeMissionGoal(dining: DiningOption.dineIn, lines: [
+        CafeMissionLine('americano', '아메리카노', 1, temperature: Temperature.hot),
+      ]),
     ),
     Mission(
       id: 'cafe2', type: BusinessType.cafe, level: MissionLevel.normal,
       title: '손주와 함께',
       goal: '차가운 카페라떼 1잔과 딸기라떼 1잔을 포장 주문하세요.',
       timeLimitSec: 180,
+      cafeGoal: CafeMissionGoal(dining: DiningOption.takeOut, lines: [
+        CafeMissionLine('latte', '카페라떼', 1, temperature: Temperature.iced),
+        CafeMissionLine('strawberry', '딸기라떼', 1),
+      ]),
     ),
     Mission(
       id: 'cafe3', type: BusinessType.cafe, level: MissionLevel.hard,
       title: '친구들 몫까지',
       goal: '유자차 2잔, 큰 사이즈 아메리카노 1잔, 치즈케이크 1개를 주문하세요.',
       timeLimitSec: 240,
+      cafeGoal: CafeMissionGoal(lines: [
+        CafeMissionLine('citron', '유자차', 2),
+        CafeMissionLine('americano', '아메리카노', 1, size: CupSize.large),
+        CafeMissionLine('cake', '치즈케이크', 1),
+      ]),
     ),
     // 기차
     Mission(

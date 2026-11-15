@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_theme.dart';
+import '../../core/practice_flow.dart';
 import '../../data/hospital_models.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import 'hospital_home_screen.dart';
@@ -58,8 +59,8 @@ class HospitalDoneScreen extends StatelessWidget {
         ),
       ),
       bottom: ElevatedButton(
-        onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
-        child: const Text('처음으로'),
+        onPressed: () => exitPracticeFlow(Navigator.of(context)),
+        child: const Text('끝내기'),
       ),
     );
   }

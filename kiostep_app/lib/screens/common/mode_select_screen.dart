@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_theme.dart';
+import '../../core/practice_flow.dart';
 import '../../data/models.dart';
 import '../../widgets/big_choice_button.dart';
 import '../../widgets/kiosk_scaffold.dart';
@@ -22,14 +23,17 @@ class ModeSelectScreen extends StatelessWidget {
       };
 
   void _start(BuildContext context, PracticeMode mode) {
-    final Widget next = switch (mode) {
-      PracticeMode.practice => _firstScreen(type),
-      PracticeMode.mission => MissionSelectScreen(
-          type: type,
-          startFlow: (_) => _firstScreen(type),
+    // 연습을 끝내면 이 화면(연습하기) 또는 미션 목록(미션하기)으로 돌아온다.
+    final Route<void> next = switch (mode) {
+      PracticeMode.practice => practiceFlowRoute((_) => _firstScreen(type)),
+      PracticeMode.mission => MaterialPageRoute(
+          builder: (_) => MissionSelectScreen(
+            type: type,
+            startFlow: (_) => _firstScreen(type),
+          ),
         ),
     };
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => next));
+    Navigator.of(context).push(next);
   }
 
   @override
