@@ -1,4 +1,8 @@
 HELP.md
+
+### 내 PC 전용 설정 (DB 비밀번호, Android SDK 경로) ###
+application-local.properties
+/local.properties
 .gradle
 build/
 !gradle/wrapper/gradle-wrapper.jar
