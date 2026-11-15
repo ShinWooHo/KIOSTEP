@@ -6,12 +6,20 @@ import '../../data/cafe_models.dart';
 
 /// 메뉴를 누르면 아래에서 올라오는 옵션 창 (온도, 크기, 수량).
 /// 담기를 누르면 [CartItem], 닫으면 null.
-Future<CartItem?> showCafeOptionSheet(BuildContext context, MenuItem item) {
+/// [theme]을 주면 창 안의 버튼이 그 색(이번 연습의 매장 색)을 따른다.
+Future<CartItem?> showCafeOptionSheet(
+  BuildContext context,
+  MenuItem item, {
+  ThemeData? theme,
+}) {
   return showModalBottomSheet<CartItem>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => _OptionSheet(item: item),
+    builder: (_) {
+      final sheet = _OptionSheet(item: item);
+      return theme == null ? sheet : Theme(data: theme, child: sheet);
+    },
   );
 }
 

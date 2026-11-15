@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_theme.dart';
 import '../../core/format.dart';
+import '../../data/cafe_kiosk_layout.dart';
 import '../../data/cafe_models.dart';
+import '../../data/cafe_repository.dart';
 import '../../widgets/big_choice_button.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import 'cafe_dining_screen.dart';
@@ -19,7 +21,12 @@ class CafePaymentScreen extends StatelessWidget {
     ('🎟️', '쿠폰 사용', '기프티콘 바코드를 찍어 주세요'),
   ];
 
-  void _pay(BuildContext context, String howTo) {
+  Future<void> _pay(BuildContext context, String howTo) async {
+    // F-C03 서버에 모의 주문을 보내 주문번호를 받는다. 실패하면 로컬 번호로 진행.
+    final orderId = await CafeRepository().submitOrder(order);
+    if (!context.mounted) return;
+    final orderNo = orderId?.toString() ?? '127';
+
     showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -31,11 +38,11 @@ class CafePaymentScreen extends StatelessWidget {
             Text('($howTo)', style: const TextStyle(fontSize: 18)),
             const SizedBox(height: 16),
             const Text('주문 번호', style: TextStyle(fontSize: 22)),
-            const Text('127',
+            Text(orderNo,
                 style: TextStyle(
                     fontSize: 64,
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.primary)),
+                    color: order.layout.color)),
             const Text('번호가 불리면 음료를 받아 가세요.',
                 textAlign: TextAlign.center, style: TextStyle(fontSize: 20)),
           ],
@@ -54,24 +61,27 @@ class CafePaymentScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return KioskScaffold(
-      title: '결제',
-      guide: '${won(order.totalPrice)}을 어떻게 내시겠어요?',
-      step: 4,
-      totalSteps: CafeDiningScreen.totalSteps,
-      body: ListView(
-        padding: const EdgeInsets.all(AppTheme.pagePadding),
-        children: [
-          for (final (emoji, label, howTo) in _methods) ...[
-            BigChoiceButton(
-              leading: emoji,
-              label: label,
-              subtitle: howTo,
-              onTap: () => _pay(context, howTo),
-            ),
-            const SizedBox(height: 16),
+    return CafeKioskTheme(
+      layout: order.layout,
+      child: KioskScaffold(
+        title: '결제',
+        guide: '${won(order.totalPrice)}을 어떻게 내시겠어요?',
+        step: 4,
+        totalSteps: CafeDiningScreen.totalSteps,
+        body: ListView(
+          padding: const EdgeInsets.all(AppTheme.pagePadding),
+          children: [
+            for (final (emoji, label, howTo) in _methods) ...[
+              BigChoiceButton(
+                leading: emoji,
+                label: label,
+                subtitle: howTo,
+                onTap: () => _pay(context, howTo),
+              ),
+              const SizedBox(height: 16),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

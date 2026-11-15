@@ -22,9 +22,11 @@ class BigChoiceButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final fg = selected ? Colors.white : AppTheme.primary;
+    // 화면에 입혀진 색(카페 매장 색 등)을 따른다. 기본값은 AppTheme.primary와 같다.
+    final primary = theme.colorScheme.primary;
+    final fg = selected ? Colors.white : primary;
     return Material(
-      color: selected ? AppTheme.primary : Colors.white,
+      color: selected ? primary : Colors.white,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -34,7 +36,7 @@ class BigChoiceButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppTheme.primary, width: 2),
+            border: Border.all(color: primary, width: 2),
           ),
           child: Row(
             children: [

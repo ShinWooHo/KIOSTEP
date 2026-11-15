@@ -1,0 +1,80 @@
+import 'dart:io' show Platform;
+
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+
+import 'cafe_models.dart';
+import 'mock/mock_cafe_data.dart';
+
+/// 카페 백엔드(Spring Boot) 연동.
+/// F-C01 분류 / F-C02 메뉴 / F-C03 모의 주문.
+/// 서버에 못 붙으면 목업으로 떨어져 데모가 끊기지 않게 한다.
+class CafeRepository {
+  CafeRepository({Dio? dio}) : _dio = dio ?? _defaultDio();
+
+  final Dio _dio;
+
+  /// 서버 주소. Android 에뮬레이터에서 호스트는 10.0.2.2.
+  static String get baseUrl {
+    if (kIsWeb) return 'http://localhost:8080';
+    try {
+      if (Platform.isAndroid) return 'http://10.0.2.2:8080';
+    } catch (_) {}
+    return 'http://localhost:8080';
+  }
+
+  static Dio _defaultDio() => Dio(BaseOptions(
+        baseUrl: baseUrl,
+        connectTimeout: const Duration(seconds: 3),
+        receiveTimeout: const Duration(seconds: 3),
+      ));
+
+  /// 메뉴(분류 + 항목)를 한 번에 불러온다. 실패 시 목업 사용.
+  Future<CafeMenu> loadMenu() async {
+    try {
+      final cats = await _dio.get<List<dynamic>>('/api/cafe/categories');
+      final items = await _dio.get<List<dynamic>>('/api/cafe/menu');
+      return CafeMenu(
+        categories: cats.data!
+            .map((e) => MenuCategory.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        items: items.data!
+            .map((e) => MenuItem.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        fromServer: true,
+      );
+    } catch (_) {
+      return const CafeMenu(
+        categories: MockCafeData.categories,
+        items: MockCafeData.items,
+        fromServer: false,
+      );
+    }
+  }
+
+  /// F-C03 모의 주문 전송. 성공하면 주문번호, 실패하면 null(호출부가 로컬 처리).
+  Future<int?> submitOrder(CafeOrder order) async {
+    try {
+      final res = await _dio.post<Map<String, dynamic>>(
+        '/api/cafe/orders',
+        data: order.toRequestJson(),
+      );
+      return res.data?['orderId'] as int?;
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+/// loadMenu 결과 묶음.
+class CafeMenu {
+  const CafeMenu({
+    required this.categories,
+    required this.items,
+    required this.fromServer,
+  });
+
+  final List<MenuCategory> categories;
+  final List<MenuItem> items;
+  final bool fromServer; // 서버에서 왔는지(목업 폴백 구분용)
+}

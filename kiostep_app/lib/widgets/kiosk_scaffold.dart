@@ -155,7 +155,7 @@ class _KioskScaffoldState extends State<KioskScaffold> {
                       child: Text(
                         '${widget.step}/${widget.totalSteps}',
                         style: theme.textTheme.titleLarge
-                            ?.copyWith(color: AppTheme.primary),
+                            ?.copyWith(color: theme.colorScheme.primary),
                       ),
                     ),
                   Expanded(
