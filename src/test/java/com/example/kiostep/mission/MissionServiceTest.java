@@ -1,0 +1,91 @@
+package com.example.kiostep.mission;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.example.kiostep.cafe.dto.OrderRequest;
+import com.example.kiostep.cafe.service.CafeService;
+import com.example.kiostep.member.dto.SignupRequest;
+import com.example.kiostep.member.service.MemberService;
+import com.example.kiostep.mission.dto.MissionResultRequest;
+import com.example.kiostep.mission.dto.MissionResultResponse;
+import com.example.kiostep.mission.service.MissionService;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
+/**
+ * 미션 서비스 테스트.
+ * F-MS01 미션 결과 저장.
+ */
+@SpringBootTest
+class MissionServiceTest {
+
+    @Autowired
+    MissionService missionService;
+
+    @Autowired
+    MemberService memberService;
+
+    @Autowired
+    CafeService cafeService;
+
+    @Test
+    void F_MS01_성공한_미션이_회원과_주문에_연결되어_저장된다() {
+        Long memberId = memberService.signup(
+                new SignupRequest("missionuser", "pw1234", "미션회원", 1955)).memberId();
+        Long orderId = cafeService.createOrder(new OrderRequest("DINE_IN", List.of(
+                new OrderRequest.Line("americano", "hot", "regular", 1)
+        ), memberId)).orderId();
+
+        MissionResultResponse res = missionService.saveResult(new MissionResultRequest(
+                memberId, "cafe1", "cafe", true, 42, "성공이면 지워져야 함", orderId));
+
+        assertThat(res.resultId()).isNotNull();
+        assertThat(res.memberId()).isEqualTo(memberId);
+        assertThat(res.cafeOrderId()).isEqualTo(orderId);
+        assertThat(res.success()).isTrue();
+        assertThat(res.elapsedSec()).isEqualTo(42);
+        assertThat(res.failReason()).isNull();
+    }
+
+    @Test
+    void F_MS01_로그인_없이_실패한_미션도_이유와_함께_저장된다() {
+        MissionResultResponse res = missionService.saveResult(new MissionResultRequest(
+                null, "cafe2", "cafe", false, 200, "포장으로 골라야 해요.", null));
+
+        assertThat(res.memberId()).isNull();
+        assertThat(res.cafeOrderId()).isNull();
+        assertThat(res.success()).isFalse();
+        assertThat(res.failReason()).isEqualTo("포장으로 골라야 해요.");
+    }
+
+    @Test
+    void F_MS02_내_기록만_최근_것부터_조회된다() {
+        Long me = memberService.signup(
+                new SignupRequest("historyme", "pw1234", "기록회원", null)).memberId();
+        Long other = memberService.signup(
+                new SignupRequest("historyother", "pw1234", "다른회원", null)).memberId();
+        missionService.saveResult(new MissionResultRequest(
+                me, "cafe1", "cafe", false, 50, "틀림", null));
+        missionService.saveResult(new MissionResultRequest(
+                me, "cafe2", "cafe", true, 60, null, null));
+        missionService.saveResult(new MissionResultRequest(
+                other, "cafe3", "cafe", true, 70, null, null));
+
+        List<MissionResultResponse> mine = missionService.getResults(me);
+
+        assertThat(mine).extracting(MissionResultResponse::missionId)
+                .containsExactly("cafe2", "cafe1");
+        assertThat(mine.get(0).createdAt()).isNotNull();
+    }
+
+    @Test
+    void F_MS01_없는_주문과는_연결할_수_없다() {
+        assertThatThrownBy(() -> missionService.saveResult(new MissionResultRequest(
+                null, "cafe1", "cafe", true, 10, null, 999_999L)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("주문");
+    }
+}

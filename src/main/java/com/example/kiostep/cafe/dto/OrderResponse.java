@@ -7,6 +7,7 @@ import java.util.List;
 /** F-C03 주문 결과 응답(가상 영수증). */
 public record OrderResponse(
         Long orderId,
+        Long memberId, // 로그인 없이 주문했으면 null
         String dining,
         int totalPrice,
         int totalCount,
@@ -17,7 +18,9 @@ public record OrderResponse(
     public static OrderResponse from(CafeOrder o) {
         List<Line> ls = o.getLines().stream().map(OrderResponse::toLine).toList();
         int count = o.getLines().stream().mapToInt(OrderLine::getQuantity).sum();
-        return new OrderResponse(o.getId(), o.getDining().name(), o.getTotalPrice(), count, ls);
+        Long memberId = o.getMember() == null ? null : o.getMember().getId();
+        return new OrderResponse(
+                o.getId(), memberId, o.getDining().name(), o.getTotalPrice(), count, ls);
     }
 
     private static Line toLine(OrderLine l) {

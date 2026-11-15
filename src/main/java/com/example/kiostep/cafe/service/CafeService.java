@@ -11,6 +11,8 @@ import com.example.kiostep.cafe.dto.OrderResponse;
 import com.example.kiostep.cafe.repository.CafeOrderRepository;
 import com.example.kiostep.cafe.repository.MenuCategoryRepository;
 import com.example.kiostep.cafe.repository.MenuItemRepository;
+import com.example.kiostep.member.domain.Member;
+import com.example.kiostep.member.repository.MemberRepository;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -30,6 +32,7 @@ public class CafeService {
     private final MenuCategoryRepository categoryRepository;
     private final MenuItemRepository menuItemRepository;
     private final CafeOrderRepository orderRepository;
+    private final MemberRepository memberRepository;
 
     /** F-C01 분류 목록 */
     @Transactional(readOnly = true)
@@ -49,7 +52,11 @@ public class CafeService {
     @Transactional
     public OrderResponse createOrder(OrderRequest request) {
         DiningOption dining = parseDining(request.dining());
-        CafeOrder order = new CafeOrder(dining);
+        Member member = request.memberId() == null ? null
+                : memberRepository.findById(request.memberId())
+                        .orElseThrow(() -> new IllegalArgumentException(
+                                "없는 회원입니다: " + request.memberId()));
+        CafeOrder order = new CafeOrder(dining, member);
 
         for (OrderRequest.Line line : request.lines()) {
             MenuItem item = menuItemRepository.findById(line.menuItemId())

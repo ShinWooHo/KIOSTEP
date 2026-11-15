@@ -1,0 +1,43 @@
+package com.example.kiostep.mission.controller;
+
+import com.example.kiostep.mission.dto.MissionResultRequest;
+import com.example.kiostep.mission.dto.MissionResultResponse;
+import com.example.kiostep.mission.service.MissionService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import java.util.List;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/** 미션 API. */
+@Tag(name = "Mission", description = "미션 결과 기록")
+@RestController
+@RequestMapping("/api/missions")
+@RequiredArgsConstructor
+public class MissionController {
+
+    private final MissionService missionService;
+
+    /** F-MS01 미션 결과 저장 */
+    @Operation(summary = "미션 결과 저장")
+    @PostMapping("/results")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MissionResultResponse saveResult(@Valid @RequestBody MissionResultRequest request) {
+        return missionService.saveResult(request);
+    }
+
+    /** F-MS02 회원별 미션 기록 조회(최근 것부터) */
+    @Operation(summary = "회원별 미션 기록 조회")
+    @GetMapping("/results")
+    public List<MissionResultResponse> getResults(@RequestParam Long memberId) {
+        return missionService.getResults(memberId);
+    }
+}
