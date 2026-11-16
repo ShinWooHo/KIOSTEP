@@ -70,6 +70,15 @@ class _TrainListScreenState extends State<TrainListScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           final trains = snap.data!;
+                    if (trains.isEmpty) {
+            return const Center(
+              child: Text(
+                '이 날짜에는 열차가 없어요.\n다른 날짜를 골라 주세요.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 22),
+              ),
+            );
+          }
           return ListView.separated(
             padding: const EdgeInsets.all(AppTheme.pagePadding),
             itemCount: trains.length,
