@@ -27,6 +27,13 @@ class Station {
 
   /// 주요역이면 첫 화면에 크게 보여 줍니다.
   final bool isMajor;
+
+  factory Station.fromJson(Map<String, dynamic>
+    json) => Station(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        isMajor: json['isMajor'] as bool ? ?? false,
+  );  
 }
 
 class Train {
@@ -38,6 +45,7 @@ class Train {
     required this.arriveTime,
     required this.adultPrice,
     required this.seatsLeft,
+    this.arrivesNextDay = false, // ⬇ 추가
   });
 
   final String id;
@@ -48,7 +56,22 @@ class Train {
   final int adultPrice;
   final int seatsLeft;
 
+  // ⬇ 추가: 도착이 다음 날이면 true (예: 23:10 출발 → 02:30 도착)
+  final bool arrivesNextDay;
+
   bool get isSoldOut => seatsLeft == 0;
+
+  // ⬇ 추가
+  factory Train.fromJson(Map<String, dynamic> json) => Train(
+        id: json['id'] as String,
+        type: json['type'] as String,
+        number: json['number'] as String,
+        departTime: json['departTime'] as String,
+        arriveTime: json['arriveTime'] as String,
+        adultPrice: json['adultPrice'] as int,
+        seatsLeft: json['seatsLeft'] as int,
+        arrivesNextDay: json['arrivesNextDay'] as bool? ?? false,
+      );
 }
 
 /// 기차 예매 진행 중인 선택값. 화면을 넘어가며 하나씩 채워집니다.
