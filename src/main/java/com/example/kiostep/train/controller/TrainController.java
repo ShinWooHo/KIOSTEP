@@ -1,5 +1,6 @@
 package com.example.kiostep.train.controller;
 
+import com.example.kiostep.train.dto.StationResponse;
 import com.example.kiostep.train.dto.TrainResponse;
 import com.example.kiostep.train.service.TrainService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,6 +22,12 @@ import java.util.List;
 public class TrainController {
 
     private final TrainService trainService;
+
+    @Operation(summary = "주요역 목록")
+    @GetMapping("/stations")
+    public List<StationResponse> stations() {
+        return trainService.getStations();
+    }
 
     @Operation(summary = "구간·날짜별 열차 목록")
     @GetMapping("/schedules")
