@@ -1,7 +1,9 @@
 package com.example.kiostep.mission.controller;
 
+import com.example.kiostep.mission.dto.GeneratedMissionResponse;
 import com.example.kiostep.mission.dto.MissionResultRequest;
 import com.example.kiostep.mission.dto.MissionResultResponse;
+import com.example.kiostep.mission.service.MissionGenerator;
 import com.example.kiostep.mission.service.MissionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -18,13 +20,25 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 미션 API. */
-@Tag(name = "Mission", description = "미션 결과 기록")
+@Tag(name = "Mission", description = "미션 만들기와 결과 기록")
 @RestController
 @RequestMapping("/api/missions")
 @RequiredArgsConstructor
 public class MissionController {
 
     private final MissionService missionService;
+    private final MissionGenerator missionGenerator;
+
+    /** F-MS03 새 미션 만들기. 부를 때마다 다른 미션이 나온다. 지금은 카페만 된다. */
+    @Operation(summary = "새 미션 만들기(카페)")
+    @PostMapping("/generate")
+    public GeneratedMissionResponse generate(
+            @RequestParam(defaultValue = "cafe") String businessType) {
+        if (!"cafe".equals(businessType)) {
+            throw new IllegalArgumentException("아직 카페 미션만 만들 수 있습니다.");
+        }
+        return missionGenerator.generateCafe();
+    }
 
     /** F-MS01 미션 결과 저장 */
     @Operation(summary = "미션 결과 저장")
