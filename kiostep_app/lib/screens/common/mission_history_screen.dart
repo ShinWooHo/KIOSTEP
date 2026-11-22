@@ -40,6 +40,8 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
     for (final m in MockMissions.all) {
       if (m.id == missionId) return '${m.type.emoji} ${m.title}';
     }
+    // 서버가 그때그때 만든 미션은 제목이 남아 있지 않다.
+    if (missionId.startsWith(generatedMissionIdPrefix)) return '☕ 새로 만든 카페 미션';
     return missionId;
   }
 
@@ -57,9 +59,11 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(text,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              text,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
             if (retry) ...[
               const SizedBox(height: 20),
               ElevatedButton(onPressed: _load, child: const Text('다시 불러오기')),
@@ -86,33 +90,44 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
           Row(
             children: [
               Expanded(
-                child: Text(_title(r.missionId),
-                    style: theme.textTheme.titleLarge),
+                child: Text(
+                  _title(r.missionId),
+                  style: theme.textTheme.titleLarge,
+                ),
               ),
               const SizedBox(width: 8),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: color,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Text(r.success ? '성공' : '실패',
-                    style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white)),
+                child: Text(
+                  r.success ? '성공' : '실패',
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 6),
-          Text('${_when(r.createdAt)} · 걸린 시간 ${_took(r.elapsedSec)}',
-              style: theme.textTheme.bodyLarge),
+          Text(
+            '${_when(r.createdAt)} · 걸린 시간 ${_took(r.elapsedSec)}',
+            style: theme.textTheme.bodyLarge,
+          ),
           if (!r.success && (r.failReason ?? '').isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(r.failReason!,
-                  style: theme.textTheme.bodyLarge?.copyWith(color: _red)),
+              child: Text(
+                r.failReason!,
+                style: theme.textTheme.bodyLarge?.copyWith(color: _red),
+              ),
             ),
         ],
       ),
@@ -127,8 +142,10 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
       separatorBuilder: (_, _) => const SizedBox(height: 14),
       itemBuilder: (context, i) {
         if (i == 0) {
-          return Text('모두 ${records.length}번 도전해서 $wins번 성공했어요.',
-              style: Theme.of(context).textTheme.titleLarge);
+          return Text(
+            '모두 ${records.length}번 도전해서 $wins번 성공했어요.',
+            style: Theme.of(context).textTheme.titleLarge,
+          );
         }
         return _recordCard(records[i - 1]);
       },
@@ -153,8 +170,10 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
                 }
                 final records = snapshot.data;
                 if (records == null) {
-                  return _message('기록을 불러오지 못했어요.\n잠시 후 다시 눌러 주세요.',
-                      retry: true);
+                  return _message(
+                    '기록을 불러오지 못했어요.\n잠시 후 다시 눌러 주세요.',
+                    retry: true,
+                  );
                 }
                 if (records.isEmpty) {
                   return _message('아직 도전한 미션이 없어요.\n미션을 하나 골라 시작해 보세요.');

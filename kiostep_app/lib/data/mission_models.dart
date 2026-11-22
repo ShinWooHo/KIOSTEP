@@ -23,6 +23,8 @@ class Mission {
     this.timeLimitSec,
     this.hints = const [],
     this.cafeGoal,
+    this.story,
+    this.steps = const [],
   });
 
   final String id;
@@ -39,6 +41,14 @@ class Mission {
 
   /// 카페 미션의 정답(채점 기준). 없으면 채점하지 않는 미션이다.
   final CafeMissionGoal? cafeGoal;
+
+  /// 미션에 곁들이는 짧은 이야기(예: "손주와 공원에 다녀오는 길이에요."). 없을 수 있다.
+  /// 미션 소개 화면에만 보여 주고, 연습 중 배너에는 [goal]만 보인다.
+  final String? story;
+
+  /// [goal]을 한 줄씩 나눈 것(예: "따뜻한 녹차 1잔", "쿠키 2개", "포장해 가세요").
+  /// 있으면 미션 소개 화면에서 긴 문장 대신 목록으로 보여 준다.
+  final List<String> steps;
 }
 
 /// 카페 미션 정답: 매장/포장과 담아야 할 메뉴.
@@ -77,10 +87,10 @@ class CafeMissionLine {
 
   /// 예: "차갑게 카페라떼", "크게 아메리카노"
   String get label => [
-        if (temperature != null) temperature!.label,
-        if (size != null) size!.label,
-        menuName,
-      ].join(' ');
+    if (temperature != null) temperature!.label,
+    if (size != null) size!.label,
+    menuName,
+  ].join(' ');
 }
 
 /// 채점 결과.
@@ -96,7 +106,11 @@ class MissionGrade {
 
 /// 카페 미션 채점. 담은 메뉴·수량·옵션, 매장/포장, 제한 시간을 본다.
 /// 채점 기준이 없는 미션이면 null.
-MissionGrade? gradeCafeMission(Mission mission, CafeOrder order, int elapsedSec) {
+MissionGrade? gradeCafeMission(
+  Mission mission,
+  CafeOrder order,
+  int elapsedSec,
+) {
   final goal = mission.cafeGoal;
   if (goal == null) return null;
 

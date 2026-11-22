@@ -24,6 +24,8 @@ class KioskScaffold extends StatefulWidget {
     this.bottom,
     this.showMic = false,
     this.showAd = false,
+    this.brand,
+    this.stepLabels,
   });
 
   final String title;
@@ -44,6 +46,13 @@ class KioskScaffold extends StatefulWidget {
 
   /// 하단 임시 광고 배너 표시 여부 (메뉴 성격의 화면에만 사용).
   final bool showAd;
+
+  /// 매장 이름. 값을 주면 '실제 키오스크' 모양(매장 간판, 단계 줄, 도우미 줄,
+  /// 아래 주문 판)으로 그린다. 지금은 카페 화면만 쓴다.
+  final String? brand;
+
+  /// [brand] 모양일 때 위에 보여 줄 단계 이름들(예: 방법·메뉴·확인·결제).
+  final List<String>? stepLabels;
 
   @override
   State<KioskScaffold> createState() => _KioskScaffoldState();
@@ -100,7 +109,9 @@ class _KioskScaffoldState extends State<KioskScaffold> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          heard != null ? '"$heard" 라고 들었어요' : (voice.lastError ?? '다시 말씀해 주세요.'),
+          heard != null
+              ? '"$heard" 라고 들었어요'
+              : (voice.lastError ?? '다시 말씀해 주세요.'),
           style: const TextStyle(fontSize: 20),
         ),
       ),
@@ -116,9 +127,21 @@ class _KioskScaffoldState extends State<KioskScaffold> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final brand = widget.brand;
+    final kiosk = brand != null;
+    final hasStep = widget.step != null && widget.totalSteps != null;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.title),
+        title: kiosk
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.local_cafe, size: 28),
+                  const SizedBox(width: 8),
+                  Flexible(child: Text(brand, overflow: TextOverflow.ellipsis)),
+                ],
+              )
+            : Text(widget.title),
         actions: [
           IconButton(
             tooltip: '안내 다시 듣기',
@@ -130,9 +153,9 @@ class _KioskScaffoldState extends State<KioskScaffold> {
             tooltip: '글씨 크기 설정',
             iconSize: 32,
             icon: const Icon(Icons.text_fields),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const SettingsScreen()),
-            ),
+            onPressed: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
           ),
         ],
       ),
@@ -140,37 +163,63 @@ class _KioskScaffoldState extends State<KioskScaffold> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (widget.step != null && widget.totalSteps != null)
+            if (hasStep && kiosk && widget.stepLabels != null)
+              _StepTrack(labels: widget.stepLabels!, current: widget.step!)
+            else if (hasStep)
               LinearProgressIndicator(
                 value: widget.step! / widget.totalSteps!,
                 minHeight: 8,
               ),
-            Container(
-              color: AppTheme.accent.withValues(alpha: 0.18),
-              width: double.infinity,
-              padding: const EdgeInsets.all(AppTheme.pagePadding),
-              child: Row(
-                children: [
-                  if (widget.step != null && widget.totalSteps != null)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 12),
+            if (kiosk)
+              _CoachBar(
+                guide: widget.guide,
+                onMic: widget.showMic ? _listen : null,
+              )
+            else
+              Container(
+                color: AppTheme.accent.withValues(alpha: 0.18),
+                width: double.infinity,
+                padding: const EdgeInsets.all(AppTheme.pagePadding),
+                child: Row(
+                  children: [
+                    if (widget.step != null && widget.totalSteps != null)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: Text(
+                          '${widget.step}/${widget.totalSteps}',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                      ),
+                    Expanded(
                       child: Text(
-                        '${widget.step}/${widget.totalSteps}',
-                        style: theme.textTheme.titleLarge
-                            ?.copyWith(color: theme.colorScheme.primary),
+                        widget.guide,
+                        style: theme.textTheme.titleLarge,
                       ),
                     ),
-                  Expanded(
-                    child: Text(widget.guide,
-                        style: theme.textTheme.titleLarge),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
             const _MissionBanner(),
             Expanded(child: widget.body),
             if (widget.showAd) const AdBanner(),
-            if (widget.bottom != null || widget.showMic)
+            if (kiosk && widget.bottom != null)
+              Container(
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black12,
+                      blurRadius: 8,
+                      offset: Offset(0, -2),
+                    ),
+                  ],
+                ),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: widget.bottom,
+              ),
+            if (!kiosk && (widget.bottom != null || widget.showMic))
               Padding(
                 padding: const EdgeInsets.all(AppTheme.pagePadding),
                 child: Row(
@@ -194,6 +243,109 @@ class _KioskScaffoldState extends State<KioskScaffold> {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// 키오스크 모양일 때 맨 위에 붙는 단계 줄. 지나온 단계는 체크로 바뀐다.
+class _StepTrack extends StatelessWidget {
+  const _StepTrack({required this.labels, required this.current});
+
+  final List<String> labels;
+
+  /// 지금 단계(1부터).
+  final int current;
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final idle = Colors.grey.shade400;
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Row(
+        children: [
+          for (var i = 0; i < labels.length; i++) ...[
+            if (i > 0)
+              Expanded(
+                child: Container(
+                  height: 2,
+                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                  color: i < current ? primary : idle,
+                ),
+              ),
+            Container(
+              width: 24,
+              height: 24,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: i < current ? primary : idle,
+              ),
+              child: i + 1 < current
+                  ? const Icon(Icons.check, size: 16, color: Colors.white)
+                  : Text(
+                      '${i + 1}',
+                      textScaler: TextScaler.noScaling,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              labels[i],
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: i + 1 == current
+                    ? FontWeight.bold
+                    : FontWeight.normal,
+                color: i + 1 == current ? primary : Colors.black54,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 키오스크 모양일 때의 안내 줄. 실제 기계에는 없는, 연습을 돕는 도우미 말이다.
+class _CoachBar extends StatelessWidget {
+  const _CoachBar({required this.guide, this.onMic});
+
+  final String guide;
+  final VoidCallback? onMic;
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Container(
+      color: primary.withValues(alpha: 0.08),
+      padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+      child: Row(
+        children: [
+          Icon(Icons.record_voice_over, color: primary, size: 26),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              guide,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+          ),
+          if (onMic != null)
+            IconButton.filledTonal(
+              tooltip: '말로 하기',
+              iconSize: 28,
+              icon: const Icon(Icons.mic),
+              onPressed: onMic,
+            )
+          else
+            const SizedBox(width: 8),
+        ],
       ),
     );
   }
@@ -232,14 +384,18 @@ class _MissionBanner extends StatelessWidget {
           width: double.infinity,
           color: const Color(0xFFFFF1C2),
           padding: const EdgeInsets.symmetric(
-              horizontal: AppTheme.pagePadding, vertical: 10),
+            horizontal: AppTheme.pagePadding,
+            vertical: 10,
+          ),
           child: Row(
             children: [
               const Text('🎯', style: TextStyle(fontSize: 28)),
               const SizedBox(width: 10),
               Expanded(
-                child: Text('미션: ${m.goal}',
-                    style: Theme.of(context).textTheme.bodyLarge),
+                child: Text(
+                  '미션: ${m.goal}',
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
               ),
               if (m.timeLimitSec != null)
                 Padding(
@@ -290,9 +446,13 @@ class _MissionCountdownState extends State<_MissionCountdown> {
     final left = widget.limitSec - missionElapsedSec;
     final style = Theme.of(context).textTheme.bodyLarge;
     if (left <= 0) {
-      return Text('⏱ 시간 초과',
-          style: style?.copyWith(
-              color: const Color(0xFF9C2B2B), fontWeight: FontWeight.bold));
+      return Text(
+        '⏱ 시간 초과',
+        style: style?.copyWith(
+          color: const Color(0xFF9C2B2B),
+          fontWeight: FontWeight.bold,
+        ),
+      );
     }
     final sec = (left % 60).toString().padLeft(2, '0');
     return Text('⏱ ${left ~/ 60}:$sec', style: style);

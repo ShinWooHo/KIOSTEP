@@ -10,30 +10,37 @@ import '../hospital/hospital_home_screen.dart';
 import '../train/departure_screen.dart';
 import 'mission_select_screen.dart';
 
+/// 업종별 연습 첫 화면 (연습하기·미션하기 공통).
+Widget practiceFirstScreen(BusinessType type) => switch (type) {
+  BusinessType.train => const DepartureScreen(),
+  BusinessType.cafe => const CafeDiningScreen(),
+  BusinessType.hospital => const HospitalHomeScreen(),
+};
+
+/// 고른 업종을 [mode]로 시작하는 길.
+/// 연습하기는 바로 연습 화면으로, 미션하기는 그 업종의 미션 목록으로 간다.
+/// 연습을 끝내면 이 길을 연 화면(연습하기) 또는 미션 목록(미션하기)으로 돌아온다.
+Route<void> practiceModeRoute(BusinessType type, PracticeMode mode) =>
+    switch (mode) {
+      PracticeMode.practice => practiceFlowRoute(
+        (_) => practiceFirstScreen(type),
+      ),
+      PracticeMode.mission => MaterialPageRoute<void>(
+        builder: (_) => MissionSelectScreen(
+          type: type,
+          startFlow: (_) => practiceFirstScreen(type),
+        ),
+      ),
+    };
+
+/// 업종을 고른 뒤 연습하기/미션하기를 고르는 화면 (로그인 없이 둘러볼 때).
 class ModeSelectScreen extends StatelessWidget {
   const ModeSelectScreen({super.key, required this.type});
 
   final BusinessType type;
 
-  /// 업종별 연습 첫 화면 (연습하기·미션하기 공통).
-  static Widget _firstScreen(BusinessType type) => switch (type) {
-        BusinessType.train => const DepartureScreen(),
-        BusinessType.cafe => const CafeDiningScreen(),
-        BusinessType.hospital => const HospitalHomeScreen(),
-      };
-
   void _start(BuildContext context, PracticeMode mode) {
-    // 연습을 끝내면 이 화면(연습하기) 또는 미션 목록(미션하기)으로 돌아온다.
-    final Route<void> next = switch (mode) {
-      PracticeMode.practice => practiceFlowRoute((_) => _firstScreen(type)),
-      PracticeMode.mission => MaterialPageRoute(
-          builder: (_) => MissionSelectScreen(
-            type: type,
-            startFlow: (_) => _firstScreen(type),
-          ),
-        ),
-    };
-    Navigator.of(context).push(next);
+    Navigator.of(context).push(practiceModeRoute(type, mode));
   }
 
   @override

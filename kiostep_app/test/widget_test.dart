@@ -1,10 +1,17 @@
 import 'dart:ui' show Size;
 
+import 'package:flutter/foundation.dart' show ValueKey;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kiostep_app/core/app_settings.dart';
+import 'package:kiostep_app/core/app_theme.dart';
 import 'package:kiostep_app/core/voice_service.dart';
+import 'package:kiostep_app/data/auth_repository.dart';
+import 'package:kiostep_app/data/mission_models.dart';
 import 'package:kiostep_app/main.dart';
+import 'package:kiostep_app/screens/common/home_screen.dart';
 import 'package:kiostep_app/widgets/number_pad.dart';
+import 'package:material_ui/material_ui.dart' show MaterialApp;
 
 const phone = Size(1080, 2400); // 약 415x923dp
 const tablet = Size(2560, 1600); // 가로 태블릿, 약 1280x800dp
@@ -52,20 +59,51 @@ void main() {
   testWidgets('카페: 포장 → 메뉴·옵션 → 주문 확인 → 결제', (tester) async {
     await openApp(tester, phone);
     await toMode(tester, '카페');
-    await tap(tester, '포장해 갈게요');
+    await tap(tester, '포장해\n갈게요');
     expect(find.text('메뉴를 골라 주세요'), findsOneWidget);
 
     await tap(tester, '아메리카노');
     expect(find.text('따뜻하게/차갑게를 골라 주세요'), findsOneWidget);
-    await tap(tester, '🧊 차갑게');
+    await tap(tester, '차갑게');
     await tap(tester, '3,000원 담기');
     expect(find.text('1개 · 3,000원 주문하기'), findsOneWidget);
 
     await tap(tester, '1개 · 3,000원 주문하기');
     expect(find.text('차갑게 · 보통'), findsOneWidget);
     await tap(tester, '결제하기');
+    expect(find.text('포인트를 적립하시겠어요?'), findsOneWidget);
+    await tap(tester, '적립 안 함');
     await tap(tester, '카드 결제');
+
+    // 결제기: 카드를 꽂고 → 결제 중 → 카드를 뽑아야 주문이 끝난다.
+    final device = find.byKey(const ValueKey('pay-device'));
+    expect(find.text('카드를 투입구에 끝까지 꽂아 주세요.'), findsOneWidget);
+    await tester.tap(device);
+    await tester.pumpAndSettle();
+    expect(find.text('결제가 끝났어요. 카드를 뽑아 주세요.'), findsOneWidget);
+    await tester.tap(device);
+    await tester.pumpAndSettle();
     expect(find.text('주문 완료!'), findsOneWidget);
+    expect(tester.takeException(), isNull); // 화면 넘침 등 오류 없음
+  });
+
+  testWidgets('카페: 디저트는 크기를 고르지 않는다', (tester) async {
+    await openApp(tester, phone);
+    await toMode(tester, '카페');
+    await tap(tester, '포장해\n갈게요');
+
+    await tap(tester, '커피');
+    await tap(tester, '아메리카노');
+    expect(find.text('크기'), findsOneWidget);
+    await tap(tester, '취소');
+
+    await tap(tester, '디저트');
+    await tap(tester, '쿠키');
+    expect(find.text('크기'), findsNothing);
+    expect(find.text('수량'), findsOneWidget);
+    await tap(tester, '2,500원 담기');
+    expect(find.text('1개 · 2,500원 주문하기'), findsOneWidget);
+    expect(find.text('보통'), findsNothing); // 담은 메뉴에도 크기가 안 붙는다
   });
 
   testWidgets('미션하기: 미션 선택 → 시작하면 연습 화면에 미션 배너', (tester) async {
@@ -86,6 +124,47 @@ void main() {
     expect(find.textContaining('매장에서 먹어요"를 고르세요'), findsOneWidget);
   });
 
+  testWidgets('로그인한 첫 화면: 오늘의 미션 → 도전하면 미션 배너', (tester) async {
+    voice = FakeVoiceService();
+    tester.view.physicalSize = phone;
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    AuthRepository.current = const Member(
+      memberId: 1,
+      loginId: 'tester',
+      name: '김연습',
+    );
+    addTearDown(() {
+      AuthRepository.current = null;
+      endMission();
+    });
+    await tester.pumpWidget(
+      AppSettingsScope(
+        settings: AppSettings(),
+        child: MaterialApp(theme: AppTheme.light(), home: const HomeScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('김연습님, 오늘의 미션에 도전해 보세요.'), findsOneWidget);
+    expect(find.text('🎯 오늘의 미션'), findsOneWidget);
+    // 그 아래 업종 세 개가 한 줄에, 맨 아래에 미션 기록이 있다.
+    final cafeY = tester.getCenter(find.text('카페')).dy;
+    expect(tester.getCenter(find.text('기차')).dy, cafeY);
+    expect(tester.getCenter(find.text('병원')).dy, cafeY);
+    expect(find.text('내 미션 기록'), findsOneWidget);
+
+    // 서버가 없으면 정해 둔 카페 미션이 나온다. 도전하면 카페 화면에 배너가 붙는다.
+    await tap(tester, '새 미션 받기');
+    await tap(tester, '도전하기');
+    expect(currentMission.value, isNotNull);
+    expect(
+      find.textContaining('미션: ${currentMission.value!.goal}'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull); // 화면 넘침 등 오류 없음
+  });
+
   for (final (name, size) in [('폰', phone), ('태블릿', tablet)]) {
     testWidgets('병원($name): 접수 → 본인 확인 → 진료과 → 번호표', (tester) async {
       await openApp(tester, size);
@@ -96,7 +175,9 @@ void main() {
       Future<void> press(String digits) async {
         for (final d in digits.split('')) {
           final key = find.descendant(
-              of: find.byType(NumberPad), matching: find.text(d));
+            of: find.byType(NumberPad),
+            matching: find.text(d),
+          );
           await tester.ensureVisible(key);
           await tester.tap(key);
           await tester.pumpAndSettle();
