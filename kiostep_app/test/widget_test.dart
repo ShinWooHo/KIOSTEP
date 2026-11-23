@@ -92,6 +92,37 @@ void main() {
     expect(tester.takeException(), isNull); // 화면 넘침 등 오류 없음
   });
 
+  // 휴대폰·쿠폰은 카드와 달리 꽂고 뽑지 않는다. 한 번 대면(비추면) 끝난다.
+  for (final (method, ready, working) in [
+    ('휴대폰 결제', '휴대폰에서 결제 앱을 켜고, 결제기의 표시에 휴대폰을 대 주세요.', '결제 중이에요. 잠시만 기다려 주세요.'),
+    (
+      '쿠폰 사용',
+      '휴대폰에 쿠폰 바코드를 띄우고, 빨간 불빛이 나오는 스캐너에 비춰 주세요.',
+      '쿠폰을 읽고 있어요. 잠시만 기다려 주세요.',
+    ),
+  ]) {
+    testWidgets('카페: $method 은 한 번 대면 주문이 끝난다', (tester) async {
+      await openApp(tester, phone);
+      await toMode(tester, '카페');
+      await tap(tester, '포장해\n갈게요');
+      await tap(tester, '아메리카노');
+      await tap(tester, '차갑게');
+      await tap(tester, '3,000원 담기');
+      await tap(tester, '1개 · 3,000원 주문하기');
+      await tap(tester, '결제하기');
+      await tap(tester, '적립 안 함');
+      await tap(tester, method);
+
+      expect(find.text(ready), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('pay-device')));
+      await tester.pump();
+      expect(find.text(working), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('주문 완료!'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('카페: 디저트는 크기를 고르지 않는다', (tester) async {
     await openApp(tester, phone);
     await toMode(tester, '카페');
