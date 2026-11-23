@@ -38,6 +38,7 @@ dependencies:
   flutter_tts: ^4.2.5
   speech_to_text: ^7.5.0
   dio: ^5.7.0
+  qr_flutter: ^4.1.0
 
 dev_dependencies:
   flutter_test:
