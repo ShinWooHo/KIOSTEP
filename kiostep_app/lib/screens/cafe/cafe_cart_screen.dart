@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/app_theme.dart';
 import '../../core/format.dart';
 import '../../data/cafe_kiosk_layout.dart';
 import '../../data/cafe_models.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import 'cafe_dining_screen.dart';
+import 'cafe_menu_art.dart';
 import 'cafe_payment_screen.dart';
+import 'cafe_points_dialog.dart';
+import 'cafe_widgets.dart';
 
 /// 카페 연습 3단계: 주문 내역 확인 (수량 조절, 삭제).
 class CafeCartScreen extends StatefulWidget {
@@ -19,10 +21,23 @@ class CafeCartScreen extends StatefulWidget {
 }
 
 class _CafeCartScreenState extends State<CafeCartScreen> {
+  /// 결제 전에 실제 매장처럼 포인트 적립을 한 번 물어본다.
+  Future<void> _toPayment() async {
+    final order = widget.order;
+    sayTap(context, '결제하기');
+    final proceed = await showCafePointsDialog(
+      context,
+      theme: order.layout.themed(Theme.of(context)),
+    );
+    if (!proceed || !mounted) return;
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => CafePaymentScreen(order: order)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final order = widget.order;
-    final theme = Theme.of(context);
     return CafeKioskTheme(
       layout: order.layout,
       child: KioskScaffold(
@@ -30,103 +45,224 @@ class _CafeCartScreenState extends State<CafeCartScreen> {
         guide: '주문하신 내용이 맞는지 확인해 주세요.',
         step: 3,
         totalSteps: CafeDiningScreen.totalSteps,
+        brand: order.layout.storeName,
+        stepLabels: cafeStepLabels,
         body: ListView(
-          padding: const EdgeInsets.all(AppTheme.pagePadding),
+          padding: const EdgeInsets.all(16),
           children: [
-            Text(
-              '${order.dining?.emoji ?? ''} ${order.dining?.label ?? ''}',
-              style: theme.textTheme.titleLarge,
-            ),
-            const SizedBox(height: 12),
-            for (final c in order.cart)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
-                    children: [
-                      Text(c.item.emoji, style: const TextStyle(fontSize: 40)),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              c.item.name,
-                              style: theme.textTheme.titleLarge,
-                            ),
-                            Text(
-                              c.optionText,
-                              style: theme.textTheme.bodyMedium,
-                            ),
-                            Text(
-                              won(c.total),
-                              style: theme.textTheme.bodyLarge,
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        iconSize: 30,
-                        icon: const Icon(Icons.remove_circle_outline),
-                        onPressed: () => setState(() {
-                          if (c.quantity > 1) {
-                            c.quantity--;
-                          } else {
-                            order.cart.remove(c);
-                          }
-                        }),
-                      ),
-                      Text('${c.quantity}', style: theme.textTheme.titleLarge),
-                      IconButton(
-                        iconSize: 30,
-                        icon: const Icon(Icons.add_circle_outline),
-                        onPressed: c.quantity < 9
-                            ? () => setState(() => c.quantity++)
-                            : null,
-                      ),
-                    ],
-                  ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
                 ),
-              ),
-            if (order.cart.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(32),
+                decoration: BoxDecoration(
+                  color: order.layout.color.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(24),
+                ),
                 child: Text(
-                  '담긴 메뉴가 없어요.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleLarge,
-                ),
-              ),
-            const Divider(height: 32),
-            Row(
-              children: [
-                Text('합계', style: theme.textTheme.headlineMedium),
-                const Spacer(),
-                Text(
-                  won(order.totalPrice),
-                  style: theme.textTheme.headlineMedium?.copyWith(
+                  '${order.dining?.emoji ?? ''} ${order.dining?.label ?? ''}',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
                     color: order.layout.color,
                   ),
                 ),
-              ],
+              ),
             ),
+            const SizedBox(height: 12),
+            if (order.cart.isEmpty)
+              const KioskPanel(
+                padding: EdgeInsets.all(32),
+                child: Text(
+                  '담긴 메뉴가 없어요.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                ),
+              )
+            else
+              KioskPanel(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Column(
+                  children: [
+                    for (final c in order.cart) ...[
+                      if (c != order.cart.first) const Divider(height: 1),
+                      _CartLine(
+                        item: c,
+                        onMinus: c.quantity > 1
+                            ? () => setState(() => c.quantity--)
+                            : null,
+                        onPlus: c.quantity < 9
+                            ? () => setState(() => c.quantity++)
+                            : null,
+                        onRemove: () {
+                          sayTap(context, '${c.item.name} 빼기');
+                          setState(() => order.cart.remove(c));
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             const SizedBox(height: 16),
-            OutlinedButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('메뉴 더 고르기'),
+            KioskPanel(
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text('총 수량', style: TextStyle(fontSize: 20)),
+                      ),
+                      Text(
+                        '${order.totalCount}개',
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 24),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          '결제 금액',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        won(order.totalPrice),
+                        style: TextStyle(
+                          fontSize: 30,
+                          fontWeight: FontWeight.bold,
+                          color: order.layout.color,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ],
         ),
-        bottom: ElevatedButton(
-          onPressed: order.cart.isEmpty
-              ? null
-              : () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => CafePaymentScreen(order: order),
-                  ),
-                ),
-          child: const Text('결제하기'),
+        bottom: Row(
+          children: [
+            Expanded(
+              flex: 4,
+              child: OutlinedButton(
+                onPressed: () {
+                  sayTap(context, '추가 주문');
+                  Navigator.of(context).pop();
+                },
+                child: const Text('추가 주문'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 5,
+              child: ElevatedButton(
+                onPressed: order.cart.isEmpty ? null : _toPayment,
+                child: const Text('결제하기'),
+              ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+/// 주문 내역 한 줄: 메뉴·옵션, 수량 조절, 줄 금액, 삭제.
+class _CartLine extends StatelessWidget {
+  const _CartLine({
+    required this.item,
+    required this.onMinus,
+    required this.onPlus,
+    required this.onRemove,
+  });
+
+  final CartItem item;
+  final VoidCallback? onMinus;
+  final VoidCallback? onPlus;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          MenuPhoto(item: item.item, size: 60),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.item.name,
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                              height: 1.2,
+                            ),
+                          ),
+                          if (item.optionText.isNotEmpty)
+                            Text(
+                              item.optionText,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                color: Colors.black54,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: '이 메뉴 빼기',
+                      iconSize: 28,
+                      icon: const Icon(Icons.close),
+                      onPressed: onRemove,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    QtyStepper(
+                      quantity: item.quantity,
+                      buttonSize: 44,
+                      onMinus: onMinus,
+                      onPlus: onPlus,
+                    ),
+                    Expanded(
+                      child: Text(
+                        won(item.total),
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

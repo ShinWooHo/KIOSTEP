@@ -17,6 +17,8 @@ class NumberPad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 화면에 입혀진 색(카페 매장 색 등)을 따른다. 기본값은 AppTheme.primary와 같다.
+    final primary = Theme.of(context).colorScheme.primary;
     Widget key(String label, VoidCallback onTap, {bool muted = false}) {
       return Expanded(
         child: Padding(
@@ -24,14 +26,23 @@ class NumberPad extends StatelessWidget {
           child: SizedBox(
             height: AppTheme.buttonHeight,
             child: muted
-                ? OutlinedButton(onPressed: onTap, child: Text(label))
+                ? OutlinedButton(
+                    onPressed: onTap,
+                    // 좁은 창 안에서도 '전체 지움'이 두 줄로 꺾이지 않게 한다.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(label, maxLines: 1),
+                    ),
+                  )
                 : ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white,
-                      foregroundColor: AppTheme.primary,
-                      side: const BorderSide(color: AppTheme.primary, width: 2),
+                      foregroundColor: primary,
+                      side: BorderSide(color: primary, width: 2),
                       textStyle: const TextStyle(
-                          fontSize: 30, fontWeight: FontWeight.bold),
+                        fontSize: 30,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     onPressed: onTap,
                     child: Text(label),
@@ -41,9 +52,8 @@ class NumberPad extends StatelessWidget {
       );
     }
 
-    Widget row(List<String> digits) => Row(children: [
-          for (final d in digits) key(d, () => onDigit(d)),
-        ]);
+    Widget row(List<String> digits) =>
+        Row(children: [for (final d in digits) key(d, () => onDigit(d))]);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -51,11 +61,13 @@ class NumberPad extends StatelessWidget {
         row(['1', '2', '3']),
         row(['4', '5', '6']),
         row(['7', '8', '9']),
-        Row(children: [
-          key('전체 지움', onClear, muted: true),
-          key('0', () => onDigit('0')),
-          key('← 지움', onBackspace, muted: true),
-        ]),
+        Row(
+          children: [
+            key('전체 지움', onClear, muted: true),
+            key('0', () => onDigit('0')),
+            key('← 지움', onBackspace, muted: true),
+          ],
+        ),
       ],
     );
   }

@@ -11,6 +11,10 @@ abstract class VoiceService {
   /// 화면 안내 문구를 소리 내어 읽습니다.
   Future<void> speak(String text);
 
+  /// 방금 누른 것의 이름을 짧게 읽습니다(예: "아메리카노", "따뜻하게").
+  /// 바로 뒤에 [speak]로 화면 안내가 오면, 이 말이 끝난 다음에 이어서 읽습니다.
+  Future<void> speakTap(String text);
+
   /// 읽고 있던 안내를 멈춥니다.
   Future<void> stop();
 
@@ -50,8 +54,42 @@ class DeviceVoiceService implements VoiceService {
     _ttsReady = true;
   }
 
+  /// 가장 최근에 요청한 말의 번호. 기다리던 안내가 그 사이 밀려났는지 볼 때 쓴다.
+  int _speechSeq = 0;
+
+  /// 읽는 중인 '누른 것 이름'. 다 읽으면 null.
+  Future<void>? _tapSpeech;
+
   @override
   Future<void> speak(String text) async {
+    final seq = ++_speechSeq;
+    try {
+      await _initTts();
+      final tap = _tapSpeech;
+      if (tap != null) {
+        // 방금 누른 것의 이름을 끊지 않고, 다 읽은 뒤에 안내를 잇는다.
+        await tap.timeout(const Duration(seconds: 4), onTimeout: () {});
+        if (seq != _speechSeq) return; // 기다리는 사이 다른 것을 눌렀다
+      } else {
+        await _tts.stop();
+      }
+      await _tts.speak(text);
+    } catch (e) {
+      debugPrint('[음성 안내 오류] $e');
+    }
+  }
+
+  @override
+  Future<void> speakTap(String text) {
+    _speechSeq++;
+    final speech = _speakNow(text);
+    _tapSpeech = speech;
+    return speech.whenComplete(() {
+      if (identical(_tapSpeech, speech)) _tapSpeech = null;
+    });
+  }
+
+  Future<void> _speakNow(String text) async {
     try {
       await _initTts();
       await _tts.stop();
@@ -79,10 +117,12 @@ class DeviceVoiceService implements VoiceService {
   void _onSttError(SpeechRecognitionError e) {
     debugPrint('[음성 인식 오류] ${e.errorMsg}');
     _lastError = switch (e.errorMsg) {
-      'error_no_match' || 'error_speech_timeout' => '말씀을 알아듣지 못했어요. 다시 말씀해 주세요.',
+      'error_no_match' ||
+      'error_speech_timeout' => '말씀을 알아듣지 못했어요. 다시 말씀해 주세요.',
       'error_audio' || 'error_audio_error' => '마이크를 사용할 수 없어요.',
       'error_network' || 'error_network_timeout' => '인터넷 연결을 확인해 주세요.',
-      'error_permission' || 'error_insufficient_permissions' => '마이크 권한을 허용해 주세요.',
+      'error_permission' ||
+      'error_insufficient_permissions' => '마이크 권한을 허용해 주세요.',
       _ => '음성 인식에 실패했어요. (${e.errorMsg})',
     };
     _finish(null);
@@ -144,6 +184,9 @@ class FakeVoiceService implements VoiceService {
 
   @override
   Future<void> speak(String text) async => debugPrint('[음성 안내] $text');
+
+  @override
+  Future<void> speakTap(String text) async => debugPrint('[누름 음성] $text');
 
   @override
   Future<void> stop() async {}

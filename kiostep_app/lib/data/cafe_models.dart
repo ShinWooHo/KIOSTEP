@@ -17,10 +17,8 @@ class MenuCategory {
   final String name;
 
   // 서버 응답(F-C01)과 연동
-  factory MenuCategory.fromJson(Map<String, dynamic> json) => MenuCategory(
-        id: json['id'] as String,
-        name: json['name'] as String,
-      );
+  factory MenuCategory.fromJson(Map<String, dynamic> json) =>
+      MenuCategory(id: json['id'] as String, name: json['name'] as String);
 }
 
 class MenuItem {
@@ -44,20 +42,26 @@ class MenuItem {
   final bool isPopular;
   final bool soldOut;
 
+  /// 크기(보통/크게)를 고르는 메뉴인지. 디저트는 크기가 없다.
+  bool get hasSize => categoryId != 'dessert';
+
   // 서버 응답(F-C02)과 연동
   factory MenuItem.fromJson(Map<String, dynamic> json) => MenuItem(
-        id: json['id'] as String,
-        categoryId: json['categoryId'] as String,
-        name: json['name'] as String,
-        price: json['price'] as int,
-        emoji: json['emoji'] as String? ?? '🥤',
-        hasTemperature: json['hasTemperature'] as bool? ?? true,
-        isPopular: json['isPopular'] as bool? ?? false,
-        soldOut: json['soldOut'] as bool? ?? false,
-      );
+    id: json['id'] as String,
+    categoryId: json['categoryId'] as String,
+    name: json['name'] as String,
+    price: json['price'] as int,
+    emoji: json['emoji'] as String? ?? '🥤',
+    hasTemperature: json['hasTemperature'] as bool? ?? true,
+    isPopular: json['isPopular'] as bool? ?? false,
+    soldOut: json['soldOut'] as bool? ?? false,
+  );
 }
 
-enum Temperature { hot('따뜻하게', 'hot'), iced('차갑게', 'iced');
+enum Temperature {
+  hot('따뜻하게', 'hot'),
+  iced('차갑게', 'iced');
+
   const Temperature(this.label, this.code);
   final String label;
   final String code; // 서버 전송용
@@ -89,10 +93,11 @@ class CartItem {
   int get unitPrice => item.price + size.extraPrice;
   int get total => unitPrice * quantity;
 
+  /// 고른 옵션. 온도도 크기도 없는 메뉴(디저트)는 빈 글이다.
   String get optionText => [
-        if (temperature != null) temperature!.label,
-        size.label,
-      ].join(' · ');
+    if (temperature != null) temperature!.label,
+    if (item.hasSize) size.label,
+  ].join(' · ');
 }
 
 class CafeOrder {
@@ -108,18 +113,20 @@ class CafeOrder {
   int get totalPrice => cart.fold(0, (s, c) => s + c.total);
 
   // 서버 주문 생성(F-C03) 요청 본문
-  Map<String, dynamic> toRequestJson() => {
-        'dining': (dining ?? DiningOption.dineIn) == DiningOption.dineIn
-            ? 'DINE_IN'
-            : 'TAKE_OUT',
-        'lines': [
-          for (final c in cart)
-            {
-              'menuItemId': c.item.id,
-              'temperature': c.temperature?.code,
-              'size': c.size.code,
-              'quantity': c.quantity,
-            }
-        ],
-      };
+  /// [memberId]는 로그인한 회원 번호. 로그인 없이 둘러보는 중이면 null.
+  Map<String, dynamic> toRequestJson({int? memberId}) => {
+    'memberId': memberId,
+    'dining': (dining ?? DiningOption.dineIn) == DiningOption.dineIn
+        ? 'DINE_IN'
+        : 'TAKE_OUT',
+    'lines': [
+      for (final c in cart)
+        {
+          'menuItemId': c.item.id,
+          'temperature': c.temperature?.code,
+          'size': c.size.code,
+          'quantity': c.quantity,
+        },
+    ],
+  };
 }

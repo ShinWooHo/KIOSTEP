@@ -1,10 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_theme.dart';
+import '../../core/practice_flow.dart';
 import '../../data/mission_models.dart';
+import '../../data/mission_repository.dart';
 import '../../data/mock/mock_missions.dart';
 import '../../data/models.dart';
 import '../../widgets/kiosk_scaffold.dart';
+import '../../widgets/mission_steps.dart';
+import 'mission_history_screen.dart';
 
 /// 미션하기: 업종별 미션 목록 → 미션 설명 → 시작하면 연습 화면 위에 미션 배너가 붙습니다.
 class MissionSelectScreen extends StatelessWidget {
@@ -29,15 +33,22 @@ class MissionSelectScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(m.goal, style: theme.textTheme.titleLarge),
+            if (m.story != null) ...[
+              Text(m.story!, style: theme.textTheme.bodyLarge),
+              const SizedBox(height: 8),
+            ],
+            MissionSteps(mission: m, color: Colors.black87),
             const SizedBox(height: 16),
-            Text('난이도: ${m.level.label} ${'★' * m.level.stars}',
-                style: theme.textTheme.bodyLarge),
             Text(
-                m.timeLimitSec == null
-                    ? '제한 시간: 없음'
-                    : '제한 시간: ${m.timeLimitSec! ~/ 60}분',
-                style: theme.textTheme.bodyLarge),
+              '난이도: ${m.level.label} ${'★' * m.level.stars}',
+              style: theme.textTheme.bodyLarge,
+            ),
+            Text(
+              m.timeLimitSec == null
+                  ? '제한 시간: 없음'
+                  : '제한 시간: ${m.timeLimitSec! ~/ 60}분',
+              style: theme.textTheme.bodyLarge,
+            ),
             if (m.hints.isNotEmpty)
               Text('힌트: ${m.hints.length}개', style: theme.textTheme.bodyLarge),
           ],
@@ -50,17 +61,51 @@ class MissionSelectScreen extends StatelessWidget {
           FilledButton(
             onPressed: () {
               Navigator.of(dialogContext).pop();
-              currentMission.value = m;
+              startMission(m); // 이때부터 시간을 잰다
               Navigator.of(context)
-                  .push(MaterialPageRoute(builder: startFlow))
+                  .push(practiceFlowRoute(startFlow))
                   // 미션 화면으로 돌아오면 미션 종료
-                  .then((_) => currentMission.value = null);
+                  .then((_) => endMission());
             },
             child: const Text('미션 시작', style: TextStyle(fontSize: 20)),
           ),
         ],
       ),
     );
+  }
+
+  /// 서버(AI)에 새 미션을 부탁해, 받으면 바로 미션 설명 창을 연다.
+  Future<void> _makeNew(BuildContext context) async {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const AlertDialog(
+        content: Row(
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(width: 20),
+            Expanded(
+              child: Text('새 미션을 만들고 있어요…', style: TextStyle(fontSize: 22)),
+            ),
+          ],
+        ),
+      ),
+    );
+    final mission = await MissionRepository().generateCafeMission();
+    if (!context.mounted) return;
+    Navigator.of(context, rootNavigator: true).pop(); // 기다림 창 닫기
+    if (mission == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            '지금은 새 미션을 만들 수 없어요. 아래 미션을 골라 주세요.',
+            style: TextStyle(fontSize: 20),
+          ),
+        ),
+      );
+      return;
+    }
+    _open(context, mission);
   }
 
   @override
@@ -70,11 +115,30 @@ class MissionSelectScreen extends StatelessWidget {
     return KioskScaffold(
       title: '${type.emoji} ${type.label} 미션',
       guide: '도전할 미션을 골라 주세요.',
+      bottom: OutlinedButton.icon(
+        onPressed: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const MissionHistoryScreen())),
+        icon: const Icon(Icons.history, size: 30),
+        label: const Text('내 미션 기록 보기'),
+      ),
       body: ListView.separated(
         padding: const EdgeInsets.all(AppTheme.pagePadding),
-        itemCount: missions.length,
+        // 카페는 맨 위에 '새 미션 만들기'가 하나 더 있다.
+        itemCount: missions.length + (type == BusinessType.cafe ? 1 : 0),
         separatorBuilder: (_, _) => const SizedBox(height: 14),
-        itemBuilder: (context, i) {
+        itemBuilder: (context, index) {
+          var i = index;
+          if (type == BusinessType.cafe) {
+            if (index == 0) {
+              return ElevatedButton.icon(
+                onPressed: () => _makeNew(context),
+                icon: const Icon(Icons.auto_awesome, size: 28),
+                label: const Text('새 미션 만들기'),
+              );
+            }
+            i = index - 1;
+          }
           final m = missions[i];
           return Card(
             shape: RoundedRectangleBorder(
@@ -91,8 +155,10 @@ class MissionSelectScreen extends StatelessWidget {
                     CircleAvatar(
                       radius: 28,
                       backgroundColor: AppTheme.accent,
-                      child: Text('${i + 1}',
-                          style: theme.textTheme.titleLarge),
+                      child: Text(
+                        '${i + 1}',
+                        style: theme.textTheme.titleLarge,
+                      ),
                     ),
                     const SizedBox(width: 16),
                     Expanded(
@@ -100,13 +166,18 @@ class MissionSelectScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(m.title, style: theme.textTheme.titleLarge),
-                          Text(m.goal,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyMedium),
-                          Text('${m.level.label} ${'★' * m.level.stars}',
-                              style: theme.textTheme.bodyMedium
-                                  ?.copyWith(color: AppTheme.primary)),
+                          Text(
+                            m.goal,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                          Text(
+                            '${m.level.label} ${'★' * m.level.stars}',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: AppTheme.primary,
+                            ),
+                          ),
                         ],
                       ),
                     ),

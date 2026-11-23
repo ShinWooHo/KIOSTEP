@@ -4,6 +4,7 @@ import '../../core/app_theme.dart';
 import '../../data/auth_repository.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import 'category_screen.dart';
+import 'home_screen.dart';
 
 /// F-M02 로그인. 서버에서 아이디·비밀번호를 확인한다.
 /// (JWT 토큰 저장은 아직 없어서 앱을 다시 켜면 다시 로그인해야 한다.)
@@ -29,9 +30,14 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  /// 로그인한 회원은 '오늘의 미션'이 있는 첫 화면으로,
+  /// 둘러보는 사람은 업종 선택으로 간다.
   void _goNext() {
+    final loggedIn = AuthRepository.current != null;
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const CategoryScreen()),
+      MaterialPageRoute(
+        builder: (_) => loggedIn ? const HomeScreen() : const CategoryScreen(),
+      ),
       (route) => route.isFirst,
     );
   }
@@ -104,8 +110,7 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 24),
           TextButton(
             onPressed: _busy ? null : _browse,
-            child: const Text('로그인 없이 둘러보기',
-                style: TextStyle(fontSize: 20)),
+            child: const Text('로그인 없이 둘러보기', style: TextStyle(fontSize: 20)),
           ),
         ],
       ),
