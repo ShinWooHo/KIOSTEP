@@ -53,7 +53,12 @@ void main() {
     await tap(tester, '총 1명 · 열차 조회');
     expect(find.text('매진'), findsOneWidget);
     await tap(tester, '06:00 → 08:40');
-    expect(find.text('선택한 열차'), findsOneWidget);
+    // 열차를 고르면 모의 승차권(QR) 화면으로 넘어간다.
+    expect(find.text('승차권'), findsOneWidget);
+    expect(find.textContaining('승차권 번호'), findsOneWidget);
+    await tap(tester, '처음으로');
+    expect(find.text('승차권'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('카페: 포장 → 메뉴·옵션 → 주문 확인 → 결제', (tester) async {

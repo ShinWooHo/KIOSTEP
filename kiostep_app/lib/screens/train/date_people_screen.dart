@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
-
 import '../../core/app_theme.dart';
 import '../../data/models.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import 'departure_screen.dart';
 import 'train_list_screen.dart';
+import '../../core/voice_match.dart';
 
 /// 기차 연습 3단계: 날짜와 인원.
 class DatePeopleScreen extends StatefulWidget {
@@ -33,11 +33,38 @@ class _DatePeopleScreenState extends State<DatePeopleScreen> {
     widget.draft.date ??= today;
   }
 
+  void _search() => Navigator.of(context).push(MaterialPageRoute(
+    builder: (_) => TrainListScreen(draft: widget.draft),
+  ));
+
+  Future<bool> _onVoice(String heard) async {
+    final draft = widget.draft;
+    final date = VoiceMatch.date(heard, _days);
+    final p = VoiceMatch.people(heard);
+    final saidPeople = p.adults != null || p.children != null || p.seniors != null;
+    final saidSearch = VoiceMatch.hasAny(heard, ['조회', '다음', '검색', '찾아']);
+    if (date == null && !saidPeople && !saidSearch) return false;
+
+    setState(() {
+      if (date != null) draft.date = date;
+      if (saidPeople) {
+        draft.adults = (p.adults ?? 0).clamp(0, 9);
+        draft.children = (p.children ?? 0).clamp(0, 9);
+        draft.seniors = (p.seniors ?? 0).clamp(0, 9);
+      }
+    });
+    if (draft.totalPeople == 0 || !mounted) return false;
+    _search();
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
     final draft = widget.draft;
     final theme = Theme.of(context);
     return KioskScaffold(
+      showMic: true,
+      onVoice: _onVoice,
       title: '기차표 예매 연습',
       guide: '언제, 몇 분이 가시나요?',
       step: 3,
@@ -85,11 +112,7 @@ class _DatePeopleScreenState extends State<DatePeopleScreen> {
         ],
       ),
       bottom: ElevatedButton(
-        onPressed: draft.totalPeople == 0
-            ? null
-            : () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => TrainListScreen(draft: draft),
-                )),
+        onPressed: draft.totalPeople == 0 ? null : _search,
         child: Text('총 ${draft.totalPeople}명 · 열차 조회'),
       ),
     );

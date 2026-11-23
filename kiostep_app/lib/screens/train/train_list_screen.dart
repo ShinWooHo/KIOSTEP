@@ -2,14 +2,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_theme.dart';
 import '../../core/format.dart';
-import '../../core/practice_flow.dart';
 import '../../data/models.dart';
 import '../../data/train_repository.dart';
 import '../../widgets/kiosk_scaffold.dart';
-import 'date_people_screen.dart';
 import 'departure_screen.dart';
+import '../../core/voice_match.dart';
+import '../../core/voice_service.dart';
+import 'train_ticket_screen.dart';
 
-/// 기차 연습 4단계: 열차 선택. 다음(좌석·결제)은 이후 작업.
+/// 기차 연습 4단계: 열차 선택 → 승차권(QR) 화면.
 class TrainListScreen extends StatefulWidget {
   const TrainListScreen({super.key, required this.draft});
 
@@ -28,39 +29,29 @@ class _TrainListScreenState extends State<TrainListScreen> {
 
   void _confirm(Train t) {
     widget.draft.train = t;
-    final d = widget.draft;
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('선택한 열차', style: TextStyle(fontSize: 26)),
-        content: Text(
-          '${d.departure!.name} → ${d.arrival!.name}\n'
-          '${formatDate(d.date!)} ${t.departTime} 출발\n'
-          '${t.type} ${t.number}열차 · ${d.totalPeople}명\n\n'
-          '좌석 선택과 결제 화면은 다음 단계에서 만들어요.',
-          style: const TextStyle(fontSize: 20),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('다시 고르기', style: TextStyle(fontSize: 20)),
-          ),
-          TextButton(
-            onPressed: () {
-              final navigator = Navigator.of(context)..pop();
-              exitPracticeFlow(navigator);
-            },
-            child: const Text('끝내기', style: TextStyle(fontSize: 20)),
-          ),
-        ],
-      ),
-    );
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => TrainTicketScreen(draft: widget.draft),
+    ));
+  }
+
+  Future<bool> _onVoice(String heard) async {
+    final trains = await _future;
+    final t = VoiceMatch.train(heard, trains);
+    if (t == null || !mounted) return false;
+    if (t.isSoldOut) {
+      voice.speak('그 열차는 매진이에요. 다른 열차를 말씀해 주세요.');
+      return true;
+    }
+    _confirm(t);
+    return true;
   }
 
   @override
   Widget build(BuildContext context) {
     final d = widget.draft;
     return KioskScaffold(
+      showMic: true,
+      onVoice: _onVoice,
       title: '${d.departure!.name} → ${d.arrival!.name}',
       guide: '타실 열차를 골라 주세요.',
       step: 4,

@@ -26,6 +26,7 @@ class KioskScaffold extends StatefulWidget {
     this.showAd = false,
     this.brand,
     this.stepLabels,
+    this.onVoice,
   });
 
   final String title;
@@ -53,6 +54,9 @@ class KioskScaffold extends StatefulWidget {
 
   /// [brand] 모양일 때 위에 보여 줄 단계 이름들(예: 방법·메뉴·확인·결제).
   final List<String>? stepLabels;
+
+  /// 음성 인식 결과를 화면에서 처리. 알아들었으면 true를 돌려주세요.
+  final Future<bool> Function(String heard)? onVoice;
 
   @override
   State<KioskScaffold> createState() => _KioskScaffoldState();
@@ -105,12 +109,17 @@ class _KioskScaffoldState extends State<KioskScaffold> {
     if (!mounted) return;
     Navigator.of(context, rootNavigator: true).pop();
     partial.dispose();
-    // TODO: 인식된 말(heard)을 화면별 선택으로 연결 (예: "부산" → 도착역 선택)
+    if (heard != null && widget.onVoice != null) {
+      final handled = await widget.onVoice!(heard);
+      if (!mounted || handled) return;
+    }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           heard != null
-              ? '"$heard" 라고 들었어요'
+              ? (widget.onVoice != null
+                    ? '"$heard" 라고 들었어요. 다시 말씀해 주세요.'
+                    : '"$heard" 라고 들었어요')
               : (voice.lastError ?? '다시 말씀해 주세요.'),
           style: const TextStyle(fontSize: 20),
         ),
