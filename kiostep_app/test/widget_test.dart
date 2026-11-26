@@ -5,13 +5,15 @@ import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kiostep_app/core/app_settings.dart';
 import 'package:kiostep_app/core/app_theme.dart';
+import 'package:kiostep_app/core/tap_voice.dart';
 import 'package:kiostep_app/core/voice_service.dart';
 import 'package:kiostep_app/data/auth_repository.dart';
 import 'package:kiostep_app/data/mission_models.dart';
 import 'package:kiostep_app/main.dart';
 import 'package:kiostep_app/screens/common/home_screen.dart';
+import 'package:kiostep_app/screens/train/train_kiosk.dart' show dateText;
 import 'package:kiostep_app/widgets/number_pad.dart';
-import 'package:material_ui/material_ui.dart' show MaterialApp;
+import 'package:material_ui/material_ui.dart' show Draggable, MaterialApp;
 
 const phone = Size(1080, 2400); // 약 415x923dp
 const tablet = Size(2560, 1600); // 가로 태블릿, 약 1280x800dp
@@ -39,26 +41,50 @@ Future<void> toMode(WidgetTester tester, String category) async {
 }
 
 void main() {
-  testWidgets('기차: 출발역 → 도착역 → 날짜·인원 → 열차 선택', (tester) async {
-    await openApp(tester, phone);
-    await toMode(tester, '기차');
-    expect(find.text('어디에서 출발하시나요?'), findsOneWidget);
+  testWidgets('기차: 승차권 사기 → 도착역 → 날짜 → 종류 → 인원 → 열차 → 카드 → 승차권',
+          (tester) async {
+        await openApp(tester, phone);
+        await toMode(tester, '기차');
+        expect(find.text('서울역'), findsOneWidget); // 지금 계신 곳(출발역)
 
-    await tap(tester, '서울');
-    await tap(tester, '서울에서 출발 · 다음');
-    await tap(tester, '부산');
-    await tap(tester, '부산까지 · 다음');
-    expect(find.text('언제, 몇 분이 가시나요?'), findsOneWidget);
+        await tap(tester, '승차권 사기');
+        await tap(tester, '부산');
+        await tap(tester, '부산역으로 · 확인');
 
-    await tap(tester, '총 1명 · 열차 조회');
-    expect(find.text('매진'), findsOneWidget);
-    await tap(tester, '06:00 → 08:40');
-    // 열차를 고르면 모의 승차권(QR) 화면으로 넘어간다.
-    expect(find.text('승차권'), findsOneWidget);
-    expect(find.textContaining('승차권 번호'), findsOneWidget);
-    await tap(tester, '처음으로');
-    expect(find.text('승차권'), findsNothing);
-    expect(tester.takeException(), isNull);
+        // 오늘은 이미 떠난 열차가 숨겨지므로 내일로 고른다.
+        final now = DateTime.now();
+        final tomorrow = DateTime(now.year, now.month, now.day + 1);
+        await tap(tester, '내일');
+        await tap(tester, '${dateText(tomorrow)} · 확인');
+
+        await tap(tester, '빠른 열차');
+        await tap(tester, '빠른 열차 · 확인');
+        await tap(tester, '모두 1명 · 확인');
+
+        expect(find.text('매진'), findsWidgets);
+        await tap(tester, '일반실');
+        await tap(tester, 'KTX 101 · 일반실 · 확인');
+
+        await tap(tester, '카드');
+        // 카드를 끌어서 "카드 넣는 곳"에 놓는다.
+        final card = tester.getCenter(find.byType(Draggable<String>));
+        final slot = tester.getCenter(find.text('카드 넣는 곳'));
+        await tester.timedDragFrom(card, slot - card, const Duration(milliseconds: 600));
+        await tester.pumpAndSettle();
+        expect(find.text('결제가 끝났어요'), findsOneWidget);
+        await tap(tester, '카드 뺐어요 · 승차권 받기');
+
+        expect(find.text('승차권이 나왔어요!'), findsOneWidget);
+        await tap(tester, '처음으로');
+        expect(find.text('승차권이 나왔어요!'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+
+  test('고른 것을 읽을 때 받침에 맞춰 을/를을 붙인다', () {
+    expect(chosenSentence('부산'), '부산을 선택했어요');
+    expect(chosenSentence('승차권 사기'), '승차권 사기를 선택했어요');
+    expect(chosenSentence('경로 3명'), '경로 3명을 선택했어요');
+    expect(chosenSentence('KTX'), 'KTX를 선택했어요');
   });
 
   testWidgets('카페: 포장 → 메뉴·옵션 → 주문 확인 → 결제', (tester) async {
