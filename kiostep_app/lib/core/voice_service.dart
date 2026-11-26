@@ -18,6 +18,8 @@ abstract class VoiceService {
   /// 읽고 있던 안내를 멈춥니다.
   Future<void> stop();
 
+  Future<void> stopGuide();
+
   /// 사용자의 말을 듣고 인식된 문장을 돌려줍니다. 실패하면 null.
   /// [onPartial]로 듣는 도중의 중간 결과를 받을 수 있습니다.
   Future<String?> listen({ValueChanged<String>? onPartial});
@@ -54,56 +56,83 @@ class DeviceVoiceService implements VoiceService {
     _ttsReady = true;
   }
 
-  /// 가장 최근에 요청한 말의 번호. 기다리던 안내가 그 사이 밀려났는지 볼 때 쓴다.
+  /// 가장 최근에 요청한 말의 번호. 기다리던 말이 그 사이 밀려났는지 볼 때 쓴다.
   int _speechSeq = 0;
 
   /// 읽는 중인 '누른 것 이름'. 다 읽으면 null.
   Future<void>? _tapSpeech;
 
+  /// 멈춤(stop)·읽기(speak) 명령을 한 줄로 세운다.
+  /// 두 말이 거의 동시에 오면 명령이 "멈춤, 멈춤, 읽기, 읽기"로 섞여서
+  /// 엔진이 (이미 읽는 중이라며) 나중 말을 버리고 먼저 말을 읽기 때문이다.
+  Future<void> _queue = Future<void>.value();
+
+  /// [id]가 아직 가장 최근 요청이면 앞의 말을 끊고 [text]를 읽는다.
+  /// 돌려주는 Future는 다 읽거나, 다른 말에 끊기거나, 건너뛰면 끝난다.
+  Future<void> _say(String text, int id) {
+    final done = Completer<void>();
+    void finish() {
+      if (!done.isCompleted) done.complete();
+    }
+
+    _queue = _queue.then((_) async {
+      if (id != _speechSeq) {
+        finish(); // 그사이 더 새 말이 들어왔다
+        return;
+      }
+      try {
+        await _initTts();
+        await _tts.stop();
+        // 읽기는 시작만 시키고 줄은 바로 비운다. 다음 말이 와서 끊을 수 있게.
+        _tts.speak(text).then((_) => finish(), onError: (Object e) {
+          debugPrint('[음성 안내 오류] $e');
+          finish();
+        });
+      } catch (e) {
+        debugPrint('[음성 안내 오류] $e');
+        finish();
+      }
+    });
+    return done.future;
+  }
+
   @override
   Future<void> speak(String text) async {
-    final seq = ++_speechSeq;
-    try {
-      await _initTts();
-      final tap = _tapSpeech;
-      if (tap != null) {
-        // 방금 누른 것의 이름을 끊지 않고, 다 읽은 뒤에 안내를 잇는다.
-        await tap.timeout(const Duration(seconds: 4), onTimeout: () {});
-        if (seq != _speechSeq) return; // 기다리는 사이 다른 것을 눌렀다
-      } else {
-        await _tts.stop();
-      }
-      await _tts.speak(text);
-    } catch (e) {
-      debugPrint('[음성 안내 오류] $e');
+    final tap = _tapSpeech;
+    if (tap != null) {
+      // 방금 누른 것의 이름을 끊지 않고, 다 읽은 뒤에 안내를 잇는다.
+      // (번호는 기다린 뒤에 올린다. 먼저 올리면 기다리던 그 말이 밀려나 버린다.)
+      final before = _speechSeq;
+      await tap.timeout(const Duration(seconds: 8), onTimeout: () {});
+      if (before != _speechSeq) return; // 기다리는 사이 다른 말이 들어왔다
     }
+    await _say(text, ++_speechSeq);
   }
 
   @override
   Future<void> speakTap(String text) {
-    _speechSeq++;
-    final speech = _speakNow(text);
+    final speech = _say(text, ++_speechSeq);
     _tapSpeech = speech;
     return speech.whenComplete(() {
       if (identical(_tapSpeech, speech)) _tapSpeech = null;
     });
   }
 
-  Future<void> _speakNow(String text) async {
-    try {
-      await _initTts();
-      await _tts.stop();
-      await _tts.speak(text);
-    } catch (e) {
-      debugPrint('[음성 안내 오류] $e');
-    }
+  @override
+  Future<void> stop() async {
+    _speechSeq++; // 기다리던 안내도 읽지 않게
+    _queue = _queue.then((_) async {
+      try {
+        await _tts.stop();
+      } catch (_) {}
+    });
+    await _queue;
   }
 
   @override
-  Future<void> stop() async {
-    try {
-      await _tts.stop();
-    } catch (_) {}
+  Future<void> stopGuide() async {
+    if (_tapSpeech != null) return;
+    await stop();
   }
 
   Future<bool> _initStt() async {
@@ -190,6 +219,9 @@ class FakeVoiceService implements VoiceService {
 
   @override
   Future<void> stop() async {}
+
+  @override
+  Future<void> stopGuide() async {}
 
   @override
   Future<String?> listen({ValueChanged<String>? onPartial}) async => null;

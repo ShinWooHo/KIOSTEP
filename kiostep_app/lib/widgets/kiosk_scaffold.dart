@@ -25,6 +25,7 @@ class KioskScaffold extends StatefulWidget {
     this.showMic = false,
     this.showAd = false,
     this.brand,
+    this.brandIcon = Icons.local_cafe,
     this.stepLabels,
     this.onVoice,
   });
@@ -51,6 +52,9 @@ class KioskScaffold extends StatefulWidget {
   /// 매장 이름. 값을 주면 '실제 키오스크' 모양(매장 간판, 단계 줄, 도우미 줄,
   /// 아래 주문 판)으로 그린다. 지금은 카페 화면만 쓴다.
   final String? brand;
+
+  /// [brand] 옆에 붙는 그림(카페는 컵, 기차는 기차)
+  final IconData brandIcon;
 
   /// [brand] 모양일 때 위에 보여 줄 단계 이름들(예: 방법·메뉴·확인·결제).
   final List<String>? stepLabels;
@@ -129,7 +133,7 @@ class _KioskScaffoldState extends State<KioskScaffold> {
 
   @override
   void dispose() {
-    voice.stop();
+    voice.stopGuide();
     super.dispose();
   }
 
@@ -145,7 +149,7 @@ class _KioskScaffoldState extends State<KioskScaffold> {
             ? Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.local_cafe, size: 28),
+                  Icon(widget.brandIcon, size: 28),
                   const SizedBox(width: 8),
                   Flexible(child: Text(brand, overflow: TextOverflow.ellipsis)),
                 ],

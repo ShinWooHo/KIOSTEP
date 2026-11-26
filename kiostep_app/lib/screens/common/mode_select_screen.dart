@@ -7,12 +7,12 @@ import '../../widgets/big_choice_button.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import '../cafe/cafe_dining_screen.dart';
 import '../hospital/hospital_home_screen.dart';
-import '../train/departure_screen.dart';
+import '../train/train_start_screen.dart';
 import 'mission_select_screen.dart';
 
 /// 업종별 연습 첫 화면 (연습하기·미션하기 공통).
 Widget practiceFirstScreen(BusinessType type) => switch (type) {
-  BusinessType.train => const DepartureScreen(),
+  BusinessType.train => const TrainStartScreen(),
   BusinessType.cafe => const CafeDiningScreen(),
   BusinessType.hospital => const HospitalHomeScreen(),
 };
