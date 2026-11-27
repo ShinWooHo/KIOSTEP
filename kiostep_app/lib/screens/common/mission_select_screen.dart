@@ -6,6 +6,7 @@ import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
 import '../../data/mock/mock_missions.dart';
 import '../../data/models.dart';
+import '../../widgets/input_mode_buttons.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import '../../widgets/mission_steps.dart';
 import 'mission_history_screen.dart';
@@ -28,6 +29,7 @@ class MissionSelectScreen extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text('🎯 ${m.title}', style: const TextStyle(fontSize: 26)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -51,23 +53,24 @@ class MissionSelectScreen extends StatelessWidget {
             ),
             if (m.hints.isNotEmpty)
               Text('힌트: ${m.hints.length}개', style: theme.textTheme.bodyLarge),
+            const SizedBox(height: 16),
+            // 말로 할지 버튼으로 할지 고르면 바로 시작한다.
+            InputModeButtons(
+              onPick: (mode) {
+                Navigator.of(dialogContext).pop();
+                startMission(m, inputMode: mode); // 이때부터 시간을 잰다
+                Navigator.of(context)
+                    .push(practiceFlowRoute(startFlow))
+                // 미션 화면으로 돌아오면 미션 종료
+                    .then((_) => endMission());
+              },
+            ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('다른 미션', style: TextStyle(fontSize: 20)),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              startMission(m); // 이때부터 시간을 잰다
-              Navigator.of(context)
-                  .push(practiceFlowRoute(startFlow))
-                  // 미션 화면으로 돌아오면 미션 종료
-                  .then((_) => endMission());
-            },
-            child: const Text('미션 시작', style: TextStyle(fontSize: 20)),
           ),
         ],
       ),

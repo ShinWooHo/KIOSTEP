@@ -63,12 +63,12 @@ class CafeMissionGoal {
 /// 카페 미션에서 담아야 할 메뉴 한 가지.
 class CafeMissionLine {
   const CafeMissionLine(
-    this.menuItemId,
-    this.menuName,
-    this.quantity, {
-    this.temperature,
-    this.size,
-  });
+      this.menuItemId,
+      this.menuName,
+      this.quantity, {
+        this.temperature,
+        this.size,
+      });
 
   final String menuItemId;
   final String menuName;
@@ -82,8 +82,8 @@ class CafeMissionLine {
 
   bool matches(CartItem c) =>
       c.item.id == menuItemId &&
-      (temperature == null || c.temperature == temperature) &&
-      (size == null || c.size == size);
+          (temperature == null || c.temperature == temperature) &&
+          (size == null || c.size == size);
 
   /// 예: "차갑게 카페라떼", "크게 아메리카노"
   String get label => [
@@ -107,10 +107,10 @@ class MissionGrade {
 /// 카페 미션 채점. 담은 메뉴·수량·옵션, 매장/포장, 제한 시간을 본다.
 /// 채점 기준이 없는 미션이면 null.
 MissionGrade? gradeCafeMission(
-  Mission mission,
-  CafeOrder order,
-  int elapsedSec,
-) {
+    Mission mission,
+    CafeOrder order,
+    int elapsedSec,
+    ) {
   final goal = mission.cafeGoal;
   if (goal == null) return null;
 
@@ -147,14 +147,32 @@ MissionGrade? gradeCafeMission(
   return MissionGrade(reasons: reasons, elapsedSec: elapsedSec);
 }
 
+/// 미션을 어떻게 하는지. 통계에서 말로 할 때와 버튼으로 할 때를 비교한다.
+enum InputMode {
+  voice('VOICE', '말로 하기', '마이크를 누르고 말해요', Icons.mic),
+  touch('TOUCH', '버튼으로 하기', '화면을 눌러서 골라요', Icons.touch_app);
+
+  const InputMode(this.code, this.label, this.hint, this.icon);
+
+  /// 서버에 보내는 값.
+  final String code;
+  final String label;
+  final String hint;
+  final IconData icon;
+}
+
 /// 지금 진행 중인 미션. 화면 공통 틀(KioskScaffold)이 이 값을 보고 미션 배너를 띄웁니다.
 final ValueNotifier<Mission?> currentMission = ValueNotifier<Mission?>(null);
+
+/// 지금 미션을 하는 방식. 미션 중이 아니거나 고르지 않았으면 null.
+InputMode? currentInputMode;
 
 DateTime? _missionStartedAt;
 
 /// 미션을 시작한다. 이때부터 시간을 잰다.
-void startMission(Mission mission) {
+void startMission(Mission mission, {InputMode? inputMode}) {
   _missionStartedAt = DateTime.now();
+  currentInputMode = inputMode;
   missionTracker.start();
   currentMission.value = mission;
 }
@@ -162,6 +180,7 @@ void startMission(Mission mission) {
 /// 미션을 끝낸다(완료했거나 도중에 나감).
 void endMission() {
   currentMission.value = null;
+  currentInputMode = null;
   _missionStartedAt = null;
   missionTracker.stop();
 }

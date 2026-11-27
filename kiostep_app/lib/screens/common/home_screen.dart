@@ -10,6 +10,7 @@ import '../../data/mission_repository.dart';
 import '../../data/mock/mock_missions.dart';
 import '../../data/models.dart';
 import '../../widgets/big_choice_button.dart';
+import '../../widgets/input_mode_buttons.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import '../../widgets/mission_steps.dart';
 import 'mission_history_screen.dart';
@@ -101,7 +102,10 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _startToday() async {
     final mission = _today;
     if (mission == null) return;
-    startMission(mission); // 이때부터 시간을 잰다
+    // 말로 할지 버튼으로 할지 먼저 고른다. 그냥 닫으면 시작하지 않는다.
+    final mode = await askInputMode(context);
+    if (mode == null || !mounted) return;
+    startMission(mission, inputMode: mode); // 이때부터 시간을 잰다
     await Navigator.of(context)
         .push(practiceFlowRoute((_) => practiceFirstScreen(mission.type)));
     endMission(); // 이 화면으로 돌아오면 미션 종료

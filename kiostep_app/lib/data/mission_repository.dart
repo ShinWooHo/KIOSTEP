@@ -42,6 +42,7 @@ class MissionRepository {
           // 서버가 줄마다 하나씩 세므로 줄바꿈으로 잇는다.
           'failReason': grade.success ? null : grade.reasons.join('\n'),
           'cafeOrderId': cafeOrderId,
+          'inputMode': currentInputMode?.code,
           'steps': [for (final s in steps) s.toJson()],
         },
       );
