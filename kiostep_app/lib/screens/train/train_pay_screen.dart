@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/format.dart';
 import '../../core/tap_voice.dart';
 import '../../core/voice_match.dart';
+import '../../data/mission_models.dart';
+import '../../data/mission_repository.dart';
+import '../../data/mission_tracker.dart';
 import '../../data/models.dart';
 import 'train_kiosk.dart';
 import 'train_ticket_screen.dart';
@@ -11,12 +16,26 @@ const Color _inkColor = Color(0xFF1A1D23);
 const Color _mutedColor = Color(0xFF4A5160);
 const Color _doneColor = Color(0xFF1E6B45);
 
-/// 결제가 끝나면 승차권 화면으로. 10단계에서 새 승차권 화면으로 바꾼다.
+/// 결제가 끝나면 승차권 화면으로.
+/// 미션 중이면 여기서 채점하고 결과를 서버에 남긴다(F-MS01).
 void _openTicket(BuildContext context, TrainBookingDraft draft) {
+  final mission = currentMission.value;
+  final grade = mission == null
+      ? null
+      : gradeTrainMission(mission, draft, missionElapsedSec);
+  if (mission != null && grade != null) {
+    // 저장을 기다리지 않는다. 서버에 못 붙어도 승차권은 바로 나온다.
+    unawaited(MissionRepository().saveResult(
+      mission: mission,
+      grade: grade,
+      steps: missionTracker.finish(wrongSteps: grade.wrongSteps),
+    ));
+  }
   Navigator.of(context).push(MaterialPageRoute<void>(
-    builder: (_) => TrainTicketScreen(draft: draft),
+    builder: (_) => TrainTicketScreen(draft: draft, grade: grade),
   ));
 }
+
 
 /// 노란 안내 상자.
 Widget _note(String text) {

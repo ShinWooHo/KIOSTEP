@@ -93,15 +93,14 @@ class MissionTracker {
     if (ok) r.voiceOk++;
   }
 
-  /// 채점에서 틀린 항목을 그 단계의 실수로 더한다.
-  void mistake(String name) {
-    if (_on) _record(name).mistakes++;
-  }
-
   /// 채점할 때 부른다. 지금 화면까지 시간을 더해서 기록을 돌려주고, 그 뒤로는 세지 않는다.
-  List<MissionStepRecord> finish() {
+  /// [wrongSteps]는 채점에서 틀린 항목이 나온 단계들로, 그 단계의 실수로 더한다.
+  List<MissionStepRecord> finish({List<String> wrongSteps = const []}) {
     if (!_on) return const [];
     _pause();
+    for (final name in wrongSteps) {
+      _record(name).mistakes++;
+    }
     _on = false;
     return List.unmodifiable(_records);
   }

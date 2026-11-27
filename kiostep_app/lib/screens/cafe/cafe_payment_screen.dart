@@ -89,7 +89,7 @@ class CafePaymentScreen extends StatelessWidget {
         mission: mission,
         grade: grade,
         cafeOrderId: orderId,
-        steps: missionTracker.finish(),
+        steps: missionTracker.finish(wrongSteps: grade.wrongSteps),
       );
     }
     return CafeDoneResult(

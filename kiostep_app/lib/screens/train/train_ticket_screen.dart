@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/format.dart';
+import '../../data/mission_models.dart';
 import '../../data/models.dart';
+import '../../widgets/mission_result_box.dart';
 import 'train_kiosk.dart';
 
 const Color _mutedColor = Color(0xFF4A5160);
@@ -9,9 +11,12 @@ const Color _doneColor = Color(0xFF1E6B45);
 
 /// 기차 키오스크 마지막: 종이 승차권(연습). 결제가 끝나서 뒤로 갈 수 없다.
 class TrainTicketScreen extends StatelessWidget {
-  const TrainTicketScreen({super.key, required this.draft});
+  const TrainTicketScreen({super.key, required this.draft, this.grade});
 
   final TrainBookingDraft draft;
+
+  /// 미션 채점 결과. 미션 중이 아니면 null.
+  final MissionGrade? grade;
 
   /// 챙길 것 안내. 카드면 카드, 현금이면 거스름돈.
   String get _takeText => draft.payMethod == PayMethod.card
@@ -22,6 +27,7 @@ class TrainTicketScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = draft.train!;
     final primary = Theme.of(context).colorScheme.primary;
+    final grade = this.grade;
     return TrainKioskScaffold(
       guide: '승차권이 나왔어요. $_takeText',
       step: 7,
@@ -38,6 +44,15 @@ class TrainTicketScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // 미션 중에는 승차권보다 미션 성공/실패가 먼저 보여야 한다.
+            if (grade != null) ...[
+              MissionResultBox(
+                grade: grade,
+                okText: '미션대로 표를 샀어요.',
+                failText: '미션과 다른 표를 샀어요.',
+              ),
+              const SizedBox(height: 14),
+            ],
             const Text(
               '승차권이 나왔어요!',
               style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: _doneColor),
