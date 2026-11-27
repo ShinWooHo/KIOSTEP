@@ -7,6 +7,7 @@ import com.example.kiostep.mission.dto.MissionStatsResponse;
 import com.example.kiostep.mission.service.MissionGenerator;
 import com.example.kiostep.mission.service.MissionService;
 import com.example.kiostep.mission.service.MissionStatsService;
+import com.example.kiostep.mission.service.TrainMissionGenerator;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -31,16 +32,18 @@ public class MissionController {
     private final MissionService missionService;
     private final MissionGenerator missionGenerator;
     private final MissionStatsService missionStatsService;
+    private final TrainMissionGenerator trainMissionGenerator;
 
-    /** F-MS03 새 미션 만들기. 부를 때마다 다른 미션이 나온다. 지금은 카페만 된다. */
-    @Operation(summary = "새 미션 만들기(카페)")
+    /** F-MS03 새 미션 만들기. 부를 때마다 다른 미션이 나온다. 카페와 기차가 된다. */
+    @Operation(summary = "새 미션 만들기(카페 / 기차)")
     @PostMapping("/generate")
     public GeneratedMissionResponse generate(
             @RequestParam(defaultValue = "cafe") String businessType) {
-        if (!"cafe".equals(businessType)) {
-            throw new IllegalArgumentException("아직 카페 미션만 만들 수 있습니다.");
-        }
-        return missionGenerator.generateCafe();
+        return switch (businessType) {
+            case "cafe" -> missionGenerator.generateCafe();
+            case "train" -> trainMissionGenerator.generateTrain();
+            default -> throw new IllegalArgumentException("카페와 기차 미션만 만들 수 있습니다.");
+        };
     }
 
     /** F-MS01 미션 결과 저장 */
