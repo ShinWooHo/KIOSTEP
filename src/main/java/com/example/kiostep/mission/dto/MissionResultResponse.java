@@ -13,6 +13,7 @@ public record MissionResultResponse(
         int elapsedSec,
         String failReason,
         Long cafeOrderId,
+        String inputMode,
         LocalDateTime createdAt
 ) {
     public static MissionResultResponse from(MissionResult r) {
@@ -25,6 +26,7 @@ public record MissionResultResponse(
                 r.getElapsedSec(),
                 r.getFailReason(),
                 r.getCafeOrder() == null ? null : r.getCafeOrder().getId(),
+                r.getInputMode(),
                 r.getCreatedAt());
     }
 }

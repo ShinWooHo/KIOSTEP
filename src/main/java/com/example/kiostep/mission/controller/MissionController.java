@@ -3,8 +3,10 @@ package com.example.kiostep.mission.controller;
 import com.example.kiostep.mission.dto.GeneratedMissionResponse;
 import com.example.kiostep.mission.dto.MissionResultRequest;
 import com.example.kiostep.mission.dto.MissionResultResponse;
+import com.example.kiostep.mission.dto.MissionStatsResponse;
 import com.example.kiostep.mission.service.MissionGenerator;
 import com.example.kiostep.mission.service.MissionService;
+import com.example.kiostep.mission.service.MissionStatsService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -28,6 +30,7 @@ public class MissionController {
 
     private final MissionService missionService;
     private final MissionGenerator missionGenerator;
+    private final MissionStatsService missionStatsService;
 
     /** F-MS03 새 미션 만들기. 부를 때마다 다른 미션이 나온다. 지금은 카페만 된다. */
     @Operation(summary = "새 미션 만들기(카페)")
@@ -53,5 +56,14 @@ public class MissionController {
     @GetMapping("/results")
     public List<MissionResultResponse> getResults(@RequestParam Long memberId) {
         return missionService.getResults(memberId);
+    }
+
+
+    /** F-MS04 회원별 미션 통계. businessType(cafe / train / hospital)을 안 주면 모두 합친다. */
+    @Operation(summary = "회원별 미션 통계")
+    @GetMapping("/stats")
+    public MissionStatsResponse getStats(@RequestParam Long memberId,
+                                         @RequestParam(required = false) String businessType) {
+        return missionStatsService.getStats(memberId, businessType);
     }
 }
