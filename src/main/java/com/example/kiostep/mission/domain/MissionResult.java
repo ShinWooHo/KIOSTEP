@@ -55,11 +55,14 @@ public class MissionResult {
     @JoinColumn(name = "cafe_order_id")
     private CafeOrder cafeOrder;
 
+    @Column(length = 10)
+    private String inputMode;
+
     private LocalDateTime createdAt;
 
     public MissionResult(Member member, String missionId, String businessType,
                          boolean success, int elapsedSec, String failReason,
-                         CafeOrder cafeOrder) {
+                         CafeOrder cafeOrder, String inputMOde) {
         this.member = member;
         this.missionId = missionId;
         this.businessType = businessType;
@@ -67,6 +70,7 @@ public class MissionResult {
         this.elapsedSec = elapsedSec;
         this.failReason = failReason;
         this.cafeOrder = cafeOrder;
+        this.inputMode = inputMOde;
         this.createdAt = LocalDateTime.now();
     }
 }
