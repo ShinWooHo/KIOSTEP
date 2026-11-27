@@ -11,14 +11,9 @@ import '../../data/mission_repository.dart';
 import '../../data/mission_stats.dart';
 import '../../data/models.dart';
 import '../../widgets/kiosk_scaffold.dart';
+import '../../widgets/stat_widgets.dart';
+import 'mission_detail_stats_screen.dart';
 import 'mission_record_list_screen.dart';
-
-/// 걸린 시간 글자. 예) "1분 27초", "2분", "45초"
-String tookText(int sec) {
-  if (sec < 60) return '$sec초';
-  final rest = sec % 60;
-  return rest == 0 ? '${sec ~/ 60}분' : '${sec ~/ 60}분 $rest초';
-}
 
 /// F-MS04 내 미션 기록(어르신용 한 화면).
 /// 성공 도장, 처음보다 빨라진 시간, 조금 어려운 단계, 나에게 맞는 방법을 보여 준다.
@@ -392,6 +387,27 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
     );
   }
 
+  /// 가족·선생님과 함께 보는 자세한 통계로 가는 버튼.
+  Widget _detailButton() {
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 56),
+        side: const BorderSide(color: AppTheme.primary, width: 2),
+        textStyle: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+      ),
+      onPressed: () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => MissionDetailStatsScreen(
+            type: _type ?? BusinessType.cafe,
+            repository: widget.repository,
+          ),
+        ),
+      ),
+      icon: const Icon(Icons.bar_chart, size: 28),
+      label: const Text('자세한 통계 보기 (가족·선생님용)'),
+    );
+  }
+
   // ───────────── 화면 ─────────────
 
   /// 맨 위 업종 고르기 아래에 [children]을 차례로 놓는다.
@@ -457,6 +473,7 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
             ?time,
             _hard(s),
             _mode(s),
+            _detailButton(),
           ]);
         },
       ),
