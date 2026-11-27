@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-
+import 'mission_tracker.dart';
 import 'cafe_models.dart';
 import 'models.dart';
 
@@ -155,6 +155,7 @@ DateTime? _missionStartedAt;
 /// 미션을 시작한다. 이때부터 시간을 잰다.
 void startMission(Mission mission) {
   _missionStartedAt = DateTime.now();
+  missionTracker.start();
   currentMission.value = mission;
 }
 
@@ -162,6 +163,7 @@ void startMission(Mission mission) {
 void endMission() {
   currentMission.value = null;
   _missionStartedAt = null;
+  missionTracker.stop();
 }
 
 /// 미션을 시작한 뒤 지난 시간(초). 진행 중인 미션이 없으면 0.

@@ -4,6 +4,7 @@ import 'auth_repository.dart';
 import 'cafe_models.dart';
 import 'cafe_repository.dart';
 import 'mission_models.dart';
+import 'mission_tracker.dart';
 import 'models.dart';
 
 /// 미션 백엔드(Spring Boot) 연동.
@@ -27,6 +28,7 @@ class MissionRepository {
     required Mission mission,
     required MissionGrade grade,
     int? cafeOrderId,
+    List<MissionStepRecord> steps = const [],
   }) async {
     try {
       await _dio.post<Map<String, dynamic>>(
@@ -37,8 +39,10 @@ class MissionRepository {
           'businessType': mission.type.name,
           'success': grade.success,
           'elapsedSec': grade.elapsedSec,
-          'failReason': grade.success ? null : grade.reasons.join(' '),
+          // 서버가 줄마다 하나씩 세므로 줄바꿈으로 잇는다.
+          'failReason': grade.success ? null : grade.reasons.join('\n'),
           'cafeOrderId': cafeOrderId,
+          'steps': [for (final s in steps) s.toJson()],
         },
       );
       return true;
@@ -95,9 +99,9 @@ Mission generatedCafeMissionFromJson(Map<String, dynamic> json) {
     // 한 줄 글이 모든 메뉴에 있을 때만 목록으로 보여 준다(없으면 goal 문장을 쓴다).
     steps: lines.every((l) => l['text'] is String)
         ? [
-            for (final l in lines) l['text'] as String,
-            takeOut ? '포장해 가세요' : '매장에서 드세요',
-          ]
+      for (final l in lines) l['text'] as String,
+      takeOut ? '포장해 가세요' : '매장에서 드세요',
+    ]
         : const [],
     level: switch (json['level']) {
       'hard' => MissionLevel.hard,

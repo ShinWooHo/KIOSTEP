@@ -10,6 +10,7 @@ import '../../data/cafe_models.dart';
 import '../../data/cafe_repository.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
+import '../../data/mission_tracker.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import 'cafe_dining_screen.dart';
 import 'cafe_done_screen.dart';
@@ -88,6 +89,7 @@ class CafePaymentScreen extends StatelessWidget {
         mission: mission,
         grade: grade,
         cafeOrderId: orderId,
+        steps: missionTracker.finish(),
       );
     }
     return CafeDoneResult(
