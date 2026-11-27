@@ -186,7 +186,7 @@ void main() {
     expect(tester.getCenter(find.text('병원')).dy, cafeY);
     expect(find.text('내 미션 기록'), findsOneWidget);
 
-    // 서버가 없으면 정해 둔 카페 미션이 나온다. 도전하면 카페 화면에 배너가 붙는다.
+    // 서버가 없으면 정해 둔 카페나 기차 미션이 나온다. 도전하면 그 화면에 배너가 붙는다.
     await tap(tester, '새 미션 받기');
     await tap(tester, '도전하기');
     await tap(tester, '말로 하기'); // 방식을 고르면 시작

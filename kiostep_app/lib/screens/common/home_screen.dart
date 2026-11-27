@@ -17,10 +17,13 @@ import 'mission_history_screen.dart';
 import 'mode_select_screen.dart';
 
 /// 로그인한 회원의 첫 화면.
-/// 맨 위에 '오늘의 미션'(서버의 AI가 새로 만든 카페 미션)을 크게 보여 주고,
+/// 맨 위에 '오늘의 미션'(카페 또는 기차 중 무작위)을 크게 보여 주고,
 /// 그 아래에 업종 세 개를 한 줄로, 맨 아래에 내 미션 기록을 둔다.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.random});
+
+  /// 오늘의 미션을 고를 때 쓰는 주사위. 테스트에서 결과를 정할 때 넣는다.
+  final Random? random;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -56,29 +59,38 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  /// 서버(AI)에 새 카페 미션을 부탁한다. 못 받으면 정해 둔 카페 미션 중 하나를 쓴다.
+  late final Random _random = widget.random ?? Random();
+
+  /// 오늘의 미션을 새로 고른다. 카페와 기차 중 하나를 무작위로 정한다.
+  /// 카페는 서버(AI)에 새 미션을 부탁하고, 못 받으면 정해 둔 카페 미션을 쓴다.
+  /// 기차는 정해 둔 기차 미션 중 하나를 쓴다. 병원은 아직 채점하지 않아 뺐다.
   Future<void> _makeToday() async {
     final before = _today;
     setState(() {
       _today = null;
       _doneToday = false;
     });
-    final made = await MissionRepository().generateCafeMission();
-    if (!mounted) return;
-    final mission = made ?? _fixedMission(not: before);
+    final Mission mission;
+    if (_random.nextBool()) {
+      final made = await MissionRepository().generateCafeMission();
+      if (!mounted) return;
+      mission = made ?? _fixedMission(BusinessType.cafe, not: before);
+    } else {
+      mission = _fixedMission(BusinessType.train, not: before);
+    }
     _cached = mission;
     _cachedFor = _todayKey;
     setState(() => _today = mission);
     _checkDone();
   }
 
-  /// 서버가 없을 때 쓰는, 채점할 수 있는 정해 둔 카페 미션. [not]과는 다른 것을 고른다.
-  Mission _fixedMission({Mission? not}) {
+  /// 채점할 수 있는 정해 둔 [type] 미션 하나. [not]과는 다른 것을 고른다.
+  Mission _fixedMission(BusinessType type, {Mission? not}) {
     final all = [
-      for (final m in MockMissions.all)
-        if (m.cafeGoal != null && m.id != not?.id) m,
+      for (final m in MockMissions.of(type))
+        if ((m.cafeGoal != null || m.trainGoal != null) && m.id != not?.id) m,
     ];
-    return all[Random().nextInt(all.length)];
+    return all[_random.nextInt(all.length)];
   }
 
   Future<void> _checkDone() async {
