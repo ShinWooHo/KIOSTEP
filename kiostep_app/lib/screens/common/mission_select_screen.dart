@@ -94,7 +94,10 @@ class MissionSelectScreen extends StatelessWidget {
         ),
       ),
     );
-    final mission = await MissionRepository().generateCafeMission();
+    final repository = MissionRepository();
+    final mission = type == BusinessType.cafe
+        ? await repository.generateCafeMission()
+        : await repository.generateTrainMission();
     if (!context.mounted) return;
     Navigator.of(context, rootNavigator: true).pop(); // 기다림 창 닫기
     if (mission == null) {
@@ -115,6 +118,8 @@ class MissionSelectScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final missions = MockMissions.of(type);
     final theme = Theme.of(context);
+    // 카페와 기차는 맨 위에 '새 미션 만들기'가 하나 더 있다(병원은 아직 못 만든다).
+    final canMake = type != BusinessType.hospital;
     return KioskScaffold(
       title: '${type.emoji} ${type.label} 미션',
       guide: '도전할 미션을 골라 주세요.',
@@ -127,12 +132,11 @@ class MissionSelectScreen extends StatelessWidget {
       ),
       body: ListView.separated(
         padding: const EdgeInsets.all(AppTheme.pagePadding),
-        // 카페는 맨 위에 '새 미션 만들기'가 하나 더 있다.
-        itemCount: missions.length + (type == BusinessType.cafe ? 1 : 0),
+        itemCount: missions.length + (canMake ? 1 : 0),
         separatorBuilder: (_, _) => const SizedBox(height: 14),
         itemBuilder: (context, index) {
           var i = index;
-          if (type == BusinessType.cafe) {
+          if (canMake) {
             if (index == 0) {
               return ElevatedButton.icon(
                 onPressed: () => _makeNew(context),

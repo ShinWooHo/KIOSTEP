@@ -61,23 +61,22 @@ class _HomeScreenState extends State<HomeScreen> {
 
   late final Random _random = widget.random ?? Random();
 
-  /// 오늘의 미션을 새로 고른다. 카페와 기차 중 하나를 무작위로 정한다.
-  /// 카페는 서버(AI)에 새 미션을 부탁하고, 못 받으면 정해 둔 카페 미션을 쓴다.
-  /// 기차는 정해 둔 기차 미션 중 하나를 쓴다. 병원은 아직 채점하지 않아 뺐다.
+  /// 오늘의 미션을 새로 고른다. 카페와 기차 중 하나를 무작위로 정해
+  /// 서버(AI)에 그 업종의 새 미션을 부탁하고, 못 받으면 정해 둔 미션을 쓴다.
+  /// 병원은 아직 채점하지 않아 뺐다.
   Future<void> _makeToday() async {
     final before = _today;
     setState(() {
       _today = null;
       _doneToday = false;
     });
-    final Mission mission;
-    if (_random.nextBool()) {
-      final made = await MissionRepository().generateCafeMission();
-      if (!mounted) return;
-      mission = made ?? _fixedMission(BusinessType.cafe, not: before);
-    } else {
-      mission = _fixedMission(BusinessType.train, not: before);
-    }
+    final type = _random.nextBool() ? BusinessType.cafe : BusinessType.train;
+    final repository = MissionRepository();
+    final made = type == BusinessType.cafe
+        ? await repository.generateCafeMission()
+        : await repository.generateTrainMission();
+    if (!mounted) return;
+    final mission = made ?? _fixedMission(type, not: before);
     _cached = mission;
     _cachedFor = _todayKey;
     setState(() => _today = mission);

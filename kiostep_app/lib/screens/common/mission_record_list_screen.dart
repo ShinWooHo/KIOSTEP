@@ -42,6 +42,7 @@ class _MissionRecordListScreenState extends State<MissionRecordListScreen> {
       if (m.id == missionId) return '${m.type.emoji} ${m.title}';
     }
     // 서버가 그때그때 만든 미션은 제목이 남아 있지 않다.
+    if (missionId.startsWith('${generatedMissionIdPrefix}train')) return '🚆 새로 만든 기차 미션';
     if (missionId.startsWith(generatedMissionIdPrefix)) return '☕ 새로 만든 카페 미션';
     return missionId;
   }
