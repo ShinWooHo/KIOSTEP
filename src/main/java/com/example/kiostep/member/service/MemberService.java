@@ -1,5 +1,7 @@
 package com.example.kiostep.member.service;
 
+import com.example.kiostep.face.dto.AgeVerifyResponse;
+import com.example.kiostep.face.service.FaceAgeService;
 import com.example.kiostep.member.domain.Member;
 import com.example.kiostep.member.dto.LoginRequest;
 import com.example.kiostep.member.dto.MemberResponse;
@@ -14,13 +16,14 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * 회원 서비스.
- * F-M01 회원가입 / F-M02 로그인.
+ * F-M01 회원가입 / F-M02 로그인 / F-A01 얼굴로 나이 확인.
  */
 @Service
 @RequiredArgsConstructor
 public class MemberService {
 
     private final MemberRepository memberRepository;
+    private final FaceAgeService faceAgeService;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     /** F-M01 회원가입. 아이디가 겹치면 409. */
@@ -47,5 +50,26 @@ public class MemberService {
                 .map(MemberResponse::from)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.UNAUTHORIZED, "아이디 또는 비밀번호가 맞지 않아요."));
+    }
+
+    /**
+     * F-A01 얼굴 사진이 회원의 출생연도와 맞는지 확인한다. 맞으면 크레딧을 쌓을 수 있는 회원으로 표시한다.
+     * 맞지 않거나 얼굴을 못 찾아도 오류는 아니다(가입은 그대로, 크레딧만 못 쌓는다). 다시 해 볼 수 있다.
+     * 얼굴을 찾았으면 어림한 나이를 회원에 남긴다(맞지 않았어도. 허용 폭을 조정할 때 본다).
+     * AI 답을 기다리는 동안 DB 연결을 잡고 있지 않도록 트랜잭션으로 묶지 않는다.
+     */
+    public AgeVerifyResponse verifyAge(Long memberId, byte[] image) {
+        Member member = memberRepository.findById(memberId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "회원을 찾지 못했어요."));
+        AgeVerifyResponse result = faceAgeService.verify(image, member.getBirthYear());
+        if (result.estimatedAge() != null) {
+            member.recordEstimatedAge(result.estimatedAge());
+            if (result.ageVerified()) {
+                member.confirmAge();
+            }
+            memberRepository.save(member);
+        }
+        return result;
     }
 }

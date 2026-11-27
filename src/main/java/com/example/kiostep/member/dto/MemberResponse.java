@@ -7,10 +7,12 @@ public record MemberResponse(
         Long memberId,
         String loginId,
         String name,
-        Integer birthYear
+        Integer birthYear,
+        boolean ageVerified
 ) {
     public static MemberResponse from(Member member) {
         return new MemberResponse(
-                member.getId(), member.getLoginId(), member.getName(), member.getBirthYear());
+                member.getId(), member.getLoginId(), member.getName(), member.getBirthYear(),
+                member.isAgeVerified());
     }
 }

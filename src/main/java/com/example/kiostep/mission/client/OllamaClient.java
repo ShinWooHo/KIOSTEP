@@ -1,6 +1,8 @@
 package com.example.kiostep.mission.client;
 
 import java.time.Duration;
+import java.util.Base64;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -16,7 +18,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 이 PC에서 도는 Ollama(로컬 AI 모델, 기본 qwen3.5:9b)에 글을 부탁한다.
+ * 이 PC에서 도는 Ollama(로컬 AI 모델, 기본 qwen3.5:9b)에 글을 부탁한다. 사진도 함께 보여 줄 수 있다.
  * Ollama가 꺼져 있거나 답이 늦으면 빈 값을 돌려주고, 부르는 쪽이 정해 둔 문장을 대신 쓴다.
  */
 @Slf4j
@@ -49,7 +51,15 @@ public class OllamaClient {
 
     /** [prompt]에 JSON 객체 하나로 답하게 한다. 실패하면 빈 값. */
     public Optional<JsonNode> chatJson(String prompt) {
-        return enabled ? call(restClient, prompt) : Optional.empty();
+        return enabled ? call(restClient, prompt, null, 0.7) : Optional.empty();
+    }
+
+    /**
+     * 사진([image], JPEG·PNG)을 함께 보여 주고 [prompt]에 JSON 객체 하나로 답하게 한다. 실패하면 빈 값.
+     * 같은 사진에는 같은 답이 나오도록 무작위성을 끈다.
+     */
+    public Optional<JsonNode> chatJson(String prompt, byte[] image) {
+        return enabled ? call(restClient, prompt, image, 0.0) : Optional.empty();
     }
 
     /** 서버가 켜지면 모델을 미리 올려 두어, 첫 미션이 느리지 않게 한다. */
@@ -59,24 +69,30 @@ public class OllamaClient {
             return;
         }
         Thread.ofVirtual().name("ollama-warm-up").start(() -> {
-            boolean ok = call(warmUpClient, "{\"ok\": true} 를 그대로 출력해라.").isPresent();
+            boolean ok = call(warmUpClient, "{\"ok\": true} 를 그대로 출력해라.", null, 0.7).isPresent();
             log.info("Ollama({}) 미리 올리기 {}", model, ok ? "완료" : "실패 - 미션은 정해 둔 문장으로 만든다");
         });
     }
 
-    private Optional<JsonNode> call(RestClient client, String prompt) {
+    private Optional<JsonNode> call(RestClient client, String prompt, byte[] image, double temperature) {
         try {
+            Map<String, Object> message = new HashMap<>();
+            message.put("role", "user");
+            message.put("content", prompt);
+            if (image != null) {
+                message.put("images", List.of(Base64.getEncoder().encodeToString(image)));
+            }
             JsonNode root = client.post()
                     .uri("/api/chat")
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of(
                             "model", model,
-                            "messages", List.of(Map.of("role", "user", "content", prompt)),
+                            "messages", List.of(message),
                             "format", "json",
                             "think", false,
                             "stream", false,
                             "keep_alive", "30m",
-                            "options", Map.of("temperature", 0.7)))
+                            "options", Map.of("temperature", temperature)))
                     .retrieve()
                     .body(JsonNode.class);
             if (root == null) {
