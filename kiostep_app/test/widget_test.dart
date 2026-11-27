@@ -147,7 +147,8 @@ void main() {
     expect(find.text('도전할 미션을 골라 주세요.'), findsOneWidget);
 
     await tap(tester, '아메리카노 한 잔');
-    await tap(tester, '미션 시작');
+    await tap(tester, '버튼으로 하기'); // 고르면 바로 시작
+    expect(currentInputMode, InputMode.touch);
     expect(find.text('드시고 가세요, 가져가세요?'), findsOneWidget);
     expect(find.textContaining('미션: 따뜻한 아메리카노'), findsOneWidget);
 
@@ -185,9 +186,11 @@ void main() {
     expect(tester.getCenter(find.text('병원')).dy, cafeY);
     expect(find.text('내 미션 기록'), findsOneWidget);
 
-    // 서버가 없으면 정해 둔 카페 미션이 나온다. 도전하면 카페 화면에 배너가 붙는다.
+    // 서버가 없으면 정해 둔 카페나 기차 미션이 나온다. 도전하면 그 화면에 배너가 붙는다.
     await tap(tester, '새 미션 받기');
     await tap(tester, '도전하기');
+    await tap(tester, '말로 하기'); // 방식을 고르면 시작
+    expect(currentInputMode, InputMode.voice);
     expect(currentMission.value, isNotNull);
     expect(
       find.textContaining('미션: ${currentMission.value!.goal}'),

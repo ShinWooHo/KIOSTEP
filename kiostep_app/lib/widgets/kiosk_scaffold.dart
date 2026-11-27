@@ -6,6 +6,7 @@ import '../core/app_settings.dart';
 import '../core/app_theme.dart';
 import '../core/voice_service.dart';
 import '../data/mission_models.dart';
+import '../data/mission_tracker.dart';
 import 'ad_banner.dart';
 import '../screens/common/settings_screen.dart';
 
@@ -28,6 +29,7 @@ class KioskScaffold extends StatefulWidget {
     this.brandIcon = Icons.local_cafe,
     this.stepLabels,
     this.onVoice,
+    this.stepName,
   });
 
   final String title;
@@ -62,6 +64,10 @@ class KioskScaffold extends StatefulWidget {
   /// 음성 인식 결과를 화면에서 처리. 알아들었으면 true를 돌려주세요.
   final Future<bool> Function(String heard)? onVoice;
 
+  /// 미션 기록에 남길 단계 이름. 없으면 [stepLabels]의 [step]번째 이름을 쓰고,
+  /// 그것도 없으면 이 화면은 기록하지 않는다.
+  final String? stepName;
+
   @override
   State<KioskScaffold> createState() => _KioskScaffoldState();
 }
@@ -70,7 +76,20 @@ class _KioskScaffoldState extends State<KioskScaffold> {
   @override
   void initState() {
     super.initState();
+    final name = _stepName;
+    if (name != null) missionTracker.enter(this, name);
     WidgetsBinding.instance.addPostFrameCallback((_) => _speakGuide());
+  }
+
+  /// 미션 기록에 쓸 이 화면의 단계 이름.
+  String? get _stepName {
+    if (widget.stepName != null) return widget.stepName;
+    final labels = widget.stepLabels;
+    final step = widget.step;
+    if (labels == null || step == null || step < 1 || step > labels.length) {
+      return null;
+    }
+    return labels[step - 1];
   }
 
   void _speakGuide() {
@@ -113,17 +132,19 @@ class _KioskScaffoldState extends State<KioskScaffold> {
     if (!mounted) return;
     Navigator.of(context, rootNavigator: true).pop();
     partial.dispose();
+    var handled = false;
     if (heard != null && widget.onVoice != null) {
-      final handled = await widget.onVoice!(heard);
-      if (!mounted || handled) return;
+      handled = await widget.onVoice!(heard);
     }
+    missionTracker.voice(this, ok: handled);
+    if (!mounted || handled) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           heard != null
               ? (widget.onVoice != null
-                    ? '"$heard" 라고 들었어요. 다시 말씀해 주세요.'
-                    : '"$heard" 라고 들었어요')
+              ? '"$heard" 라고 들었어요. 다시 말씀해 주세요.'
+              : '"$heard" 라고 들었어요')
               : (voice.lastError ?? '다시 말씀해 주세요.'),
           style: const TextStyle(fontSize: 20),
         ),
@@ -133,6 +154,7 @@ class _KioskScaffoldState extends State<KioskScaffold> {
 
   @override
   void dispose() {
+    missionTracker.leave(this);
     voice.stopGuide();
     super.dispose();
   }
@@ -143,118 +165,124 @@ class _KioskScaffoldState extends State<KioskScaffold> {
     final brand = widget.brand;
     final kiosk = brand != null;
     final hasStep = widget.step != null && widget.totalSteps != null;
-    return Scaffold(
-      appBar: AppBar(
-        title: kiosk
-            ? Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(widget.brandIcon, size: 28),
-                  const SizedBox(width: 8),
-                  Flexible(child: Text(brand, overflow: TextOverflow.ellipsis)),
-                ],
-              )
-            : Text(widget.title),
-        actions: [
-          IconButton(
-            tooltip: '안내 다시 듣기',
-            iconSize: 32,
-            icon: const Icon(Icons.volume_up),
-            onPressed: _speakGuide,
-          ),
-          IconButton(
-            tooltip: '글씨 크기 설정',
-            iconSize: 32,
-            icon: const Icon(Icons.text_fields),
-            onPressed: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (hasStep && kiosk && widget.stepLabels != null)
-              _StepTrack(labels: widget.stepLabels!, current: widget.step!)
-            else if (hasStep)
-              LinearProgressIndicator(
-                value: widget.step! / widget.totalSteps!,
-                minHeight: 8,
+    return Listener(
+      onPointerDown: (_) => missionTracker.touch(this),
+      child: Scaffold(
+        appBar: AppBar(
+          title: kiosk
+              ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(widget.brandIcon, size: 28),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(brand, overflow: TextOverflow.ellipsis),
               ),
-            if (kiosk)
-              _CoachBar(
-                guide: widget.guide,
-                onMic: widget.showMic ? _listen : null,
-              )
-            else
-              Container(
-                color: AppTheme.accent.withValues(alpha: 0.18),
-                width: double.infinity,
-                padding: const EdgeInsets.all(AppTheme.pagePadding),
-                child: Row(
-                  children: [
-                    if (widget.step != null && widget.totalSteps != null)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 12),
-                        child: Text(
-                          '${widget.step}/${widget.totalSteps}',
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            color: theme.colorScheme.primary,
+            ],
+          )
+              : Text(widget.title),
+          actions: [
+            IconButton(
+              tooltip: '안내 다시 듣기',
+              iconSize: 32,
+              icon: const Icon(Icons.volume_up),
+              onPressed: _speakGuide,
+            ),
+            IconButton(
+              tooltip: '글씨 크기 설정',
+              iconSize: 32,
+              icon: const Icon(Icons.text_fields),
+              onPressed: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
+            ),
+          ],
+        ),
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (hasStep && kiosk && widget.stepLabels != null)
+                _StepTrack(labels: widget.stepLabels!, current: widget.step!)
+              else if (hasStep)
+                LinearProgressIndicator(
+                  value: widget.step! / widget.totalSteps!,
+                  minHeight: 8,
+                ),
+              if (kiosk)
+                _CoachBar(
+                  guide: widget.guide,
+                  onMic: widget.showMic ? _listen : null,
+                )
+              else
+                Container(
+                  color: AppTheme.accent.withValues(alpha: 0.18),
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(AppTheme.pagePadding),
+                  child: Row(
+                    children: [
+                      if (widget.step != null && widget.totalSteps != null)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 12),
+                          child: Text(
+                            '${widget.step}/${widget.totalSteps}',
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              color: theme.colorScheme.primary,
+                            ),
                           ),
                         ),
-                      ),
-                    Expanded(
-                      child: Text(
-                        widget.guide,
-                        style: theme.textTheme.titleLarge,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            const _MissionBanner(),
-            Expanded(child: widget.body),
-            if (widget.showAd) const AdBanner(),
-            if (kiosk && widget.bottom != null)
-              Container(
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black12,
-                      blurRadius: 8,
-                      offset: Offset(0, -2),
-                    ),
-                  ],
-                ),
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                child: widget.bottom,
-              ),
-            if (!kiosk && (widget.bottom != null || widget.showMic))
-              Padding(
-                padding: const EdgeInsets.all(AppTheme.pagePadding),
-                child: Row(
-                  children: [
-                    if (widget.showMic) ...[
-                      SizedBox(
-                        height: AppTheme.buttonHeight,
-                        width: AppTheme.buttonHeight,
-                        child: IconButton.filledTonal(
-                          tooltip: '말로 하기',
-                          iconSize: 36,
-                          icon: const Icon(Icons.mic),
-                          onPressed: _listen,
+                      Expanded(
+                        child: Text(
+                          widget.guide,
+                          style: theme.textTheme.titleLarge,
                         ),
                       ),
-                      const SizedBox(width: 12),
                     ],
-                    if (widget.bottom != null) Expanded(child: widget.bottom!),
-                  ],
+                  ),
                 ),
-              ),
-          ],
+              const _MissionBanner(),
+              Expanded(child: widget.body),
+              if (widget.showAd) const AdBanner(),
+              if (kiosk && widget.bottom != null)
+                Container(
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black12,
+                        blurRadius: 8,
+                        offset: Offset(0, -2),
+                      ),
+                    ],
+                  ),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: widget.bottom,
+                ),
+              if (!kiosk && (widget.bottom != null || widget.showMic))
+                Padding(
+                  padding: const EdgeInsets.all(AppTheme.pagePadding),
+                  child: Row(
+                    children: [
+                      if (widget.showMic) ...[
+                        SizedBox(
+                          height: AppTheme.buttonHeight,
+                          width: AppTheme.buttonHeight,
+                          child: IconButton.filledTonal(
+                            tooltip: '말로 하기',
+                            iconSize: 36,
+                            icon: const Icon(Icons.mic),
+                            onPressed: _listen,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+                      if (widget.bottom != null)
+                        Expanded(child: widget.bottom!),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -299,14 +327,14 @@ class _StepTrack extends StatelessWidget {
               child: i + 1 < current
                   ? const Icon(Icons.check, size: 16, color: Colors.white)
                   : Text(
-                      '${i + 1}',
-                      textScaler: TextScaler.noScaling,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
+                '${i + 1}',
+                textScaler: TextScaler.noScaling,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
             ),
             const SizedBox(width: 4),
             Text(

@@ -163,6 +163,9 @@ class TrainKioskScaffold extends StatelessWidget {
         brandIcon: Icons.train,
         guide: guide,
         showMic: true,
+        stepName: step != null && step! <= trainStepLabels.length
+            ? trainStepLabels[step! - 1]
+            : null,
         onVoice: (heard) => _handleVoice(context, heard),
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
