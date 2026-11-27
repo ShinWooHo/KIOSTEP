@@ -16,7 +16,11 @@ class CafeRepository {
   final Dio _dio;
 
   /// 서버 주소. Android 에뮬레이터에서 호스트는 10.0.2.2.
+  /// 실제 휴대폰에서는 서버 PC의 주소를 넣어 실행한다:
+  /// `flutter run --dart-define=SERVER_URL=http://192.168.0.10:8080`
   static String get baseUrl {
+    const custom = String.fromEnvironment('SERVER_URL');
+    if (custom.isNotEmpty) return custom;
     if (kIsWeb) return 'http://localhost:8080';
     try {
       if (Platform.isAndroid) return 'http://10.0.2.2:8080';

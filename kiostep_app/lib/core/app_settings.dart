@@ -13,7 +13,10 @@ class AppSettings extends ChangeNotifier {
   ];
 
   double _textScale = 1.2; // 고령층 대상이므로 기본값을 '크게'로 둡니다.
-  bool _voiceGuideEnabled = true;
+
+  /// 음성 안내는 꺼 둔 채로 시작한다. 회원가입 때 얼굴로 나이를 확인(F-A01)해
+  /// 쉰 살 이상으로 보이면 켜기를 권하고, 설정에서도 언제든 켤 수 있다.
+  bool _voiceGuideEnabled = false;
 
   double get textScale => _textScale;
   bool get voiceGuideEnabled => _voiceGuideEnabled;
