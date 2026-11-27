@@ -4,6 +4,7 @@ import 'auth_repository.dart';
 import 'cafe_models.dart';
 import 'cafe_repository.dart';
 import 'mission_models.dart';
+import 'mission_stats.dart';
 import 'mission_tracker.dart';
 import 'models.dart';
 
@@ -78,6 +79,23 @@ class MissionRepository {
       return res.data!
           .map((e) => MissionRecord.fromJson(e as Map<String, dynamic>))
           .toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// F-MS04 한 회원의 미션 통계. [type]이 null이면 모든 업종을 합친다.
+  /// 서버에 못 붙으면 null.
+  Future<MissionStats?> fetchStats(int memberId, {BusinessType? type}) async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>(
+        '/api/missions/stats',
+        queryParameters: {
+          'memberId': memberId,
+          if (type != null) 'businessType': type.name,
+        },
+      );
+      return MissionStats.fromJson(res.data!);
     } catch (_) {
       return null;
     }
