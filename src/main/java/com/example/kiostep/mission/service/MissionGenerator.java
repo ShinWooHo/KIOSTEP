@@ -119,7 +119,7 @@ public class MissionGenerator {
         return new GeneratedMissionResponse(
                 id, "cafe", title(picked.get(0), lines, takeOut), situation, order,
                 level.code, level.timeLimitSec,
-                hints, takeOut ? "TAKE_OUT" : "DINE_IN", lines, written.isPresent());
+                hints, takeOut ? "TAKE_OUT" : "DINE_IN", lines, written.isPresent(), null);
     }
 
     /** 예: "차가운 카페라떼 큰 사이즈 2잔" */

@@ -1,0 +1,99 @@
+package com.example.kiostep.mission;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.example.kiostep.mission.dto.GeneratedMissionResponse;
+import com.example.kiostep.mission.service.TrainMissionGenerator;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
+/**
+ * 기차 미션 만들기 테스트 (F-MS03).
+ * 테스트에서는 AI를 끄므로 정해 둔 문장으로 만들어지는 길을 본다.
+ */
+@SpringBootTest
+class TrainMissionGeneratorTest {
+
+    @Autowired
+    TrainMissionGenerator trainMissionGenerator;
+
+    /** 앱의 인원 표시와 같은 차례. 예: "경로 1명 · 어른 1명" */
+    private static String people(GeneratedMissionResponse.Train t) {
+        List<String> parts = new ArrayList<>();
+        if (t.seniors() > 0) parts.add("경로 " + t.seniors() + "명");
+        if (t.adults() > 0) parts.add("어른 " + t.adults() + "명");
+        if (t.children() > 0) parts.add("어린이 " + t.children() + "명");
+        return String.join(" · ", parts);
+    }
+
+    @Test
+    void F_MS03_만든_기차_미션은_서울에서_갈_수_있고_지시문과_정답이_맞는다() {
+        Set<String> seenLevels = new HashSet<>();
+        Set<Integer> seenDays = new HashSet<>();
+        for (int i = 0; i < 80; i++) {
+            GeneratedMissionResponse m = trainMissionGenerator.generateTrain();
+            GeneratedMissionResponse.Train t = m.train();
+            seenLevels.add(m.level());
+            seenDays.add(t.dayOffset());
+
+            assertThat(m.id()).startsWith("ai-train-").hasSizeLessThanOrEqualTo(30);
+            assertThat(m.businessType()).isEqualTo("train");
+            assertThat(m.aiWritten()).isFalse();
+            assertThat(m.dining()).isNull();
+            assertThat(m.lines()).isEmpty();
+            assertThat(t.arrival()).isIn("수원", "대전", "동대구", "부산", "광주송정", "강릉");
+            assertThat(t.dayOffset()).isBetween(1, 2);
+            assertThat(t.adults() + t.children() + t.seniors()).isBetween(1, 2);
+
+            switch (m.level()) {
+                case "easy" -> {
+                    // 쉬움: 내일, 어른 1명, 종류·시각 상관없음, 제한 시간 없음
+                    assertThat(t.dayOffset()).isEqualTo(1);
+                    assertThat(people(t)).isEqualTo("어른 1명");
+                    assertThat(t.kind()).isNull();
+                    assertThat(t.departBeforeHour()).isNull();
+                    assertThat(m.timeLimitSec()).isNull();
+                }
+                case "normal" -> {
+                    assertThat(people(t)).isNotEqualTo("어른 1명");
+                    assertThat(t.kind()).isNull();
+                    assertThat(t.departBeforeHour()).isNull();
+                    assertThat(m.timeLimitSec()).isEqualTo(240);
+                }
+                default -> {
+                    assertThat(m.level()).isEqualTo("hard");
+                    assertThat(t.kind()).isEqualTo("fast");
+                    assertThat(t.departBeforeHour()).isIn(11, 12);
+                    assertThat(m.timeLimitSec()).isEqualTo(300);
+                }
+            }
+
+            // 지시문과 한 줄 글에 정답이 그대로 적혀 있다.
+            String when = t.dayOffset() == 1 ? "내일" : "모레";
+            assertThat(m.goal()).startsWith(when + " " + t.arrival() + " 가는 ")
+                    .contains(people(t) + "으로 사세요.");
+            assertThat(m.title()).startsWith(when + " " + t.arrival());
+            assertThat(t.texts()).contains(t.arrival() + " 가는 표", when + " 출발", people(t));
+            if ("fast".equals(t.kind())) {
+                assertThat(m.goal()).contains("빠른 열차 표");
+                assertThat(t.texts()).contains("빠른 열차");
+            }
+            if (t.departBeforeHour() != null) {
+                String hour = t.departBeforeHour() == 11 ? "오전 11시" : "낮 12시";
+                assertThat(m.goal()).contains(hour + " 전에 떠나는");
+                assertThat(t.texts()).contains(hour + " 전에 출발");
+            }
+            // 상황 문장에는 도착역이 나오지 않는다.
+            assertThat(m.situation()).isNotBlank().endsWith("요.").doesNotContain(t.arrival());
+            assertThat(m.hints()).isNotEmpty().first().asString().contains("승차권 사기");
+        }
+        // 여러 번 만들면 난이도와 날짜가 골고루 나온다.
+        assertThat(seenLevels).containsExactlyInAnyOrder("easy", "normal", "hard");
+        assertThat(seenDays).containsExactlyInAnyOrder(1, 2);
+    }
+}
