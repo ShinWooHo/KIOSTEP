@@ -7,6 +7,7 @@ import '../../data/cafe_models.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
 import '../../widgets/kiosk_scaffold.dart';
+import '../../widgets/mission_result_box.dart';
 import 'cafe_dining_screen.dart';
 import 'cafe_widgets.dart';
 
@@ -67,7 +68,11 @@ class CafeDoneScreen extends StatelessWidget {
             children: [
               // 미션 중에는 주문이 됐다는 말보다 미션 성공/실패가 먼저 보여야 한다.
               if (grade != null) ...[
-                _MissionResultBox(grade: grade),
+                MissionResultBox(
+                  grade: grade,
+                  okText: '미션대로 주문했어요.',
+                  failText: '미션과 다르게 주문했어요.',
+                ),
                 const SizedBox(height: 16),
                 if (result.credit != MissionCredit.none) ...[
                   _CreditBox(
@@ -172,65 +177,6 @@ class CafeDoneScreen extends StatelessWidget {
               fontWeight: FontWeight.bold,
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 주문 완료 화면 위에 붙는 미션 채점 결과.
-class _MissionResultBox extends StatelessWidget {
-  const _MissionResultBox({required this.grade});
-
-  final MissionGrade grade;
-
-  static const green = Color(0xFF1E6B45);
-  static const red = Color(0xFF9C2B2B);
-
-  @override
-  Widget build(BuildContext context) {
-    final ok = grade.success;
-    final color = ok ? green : red;
-    final min = grade.elapsedSec ~/ 60;
-    final sec = grade.elapsedSec % 60;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(color.withValues(alpha: 0.08), Colors.white),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: color, width: 2),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            ok ? '🎉 미션 성공!' : '😢 미션 실패',
-            style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            ok ? '미션대로 주문했어요.' : '미션과 다르게 주문했어요.',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            '걸린 시간: ${min > 0 ? '$min분 ' : ''}$sec초',
-            style: const TextStyle(fontSize: 20),
-          ),
-          for (final reason in grade.reasons)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text('• $reason', style: const TextStyle(fontSize: 20)),
-            ),
         ],
       ),
     );

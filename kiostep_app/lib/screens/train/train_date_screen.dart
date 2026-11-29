@@ -1,0 +1,389 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/tap_voice.dart';
+import '../../core/voice_match.dart';
+import '../../data/models.dart';
+import 'train_kind_screen.dart';
+import 'train_kiosk.dart';
+
+const Color _sundayColor = Color(0xFFB3261E);
+const Color _inkColor = Color(0xFF1A1D23);
+const Color _offColor = Color(0xFFA0A7B3);
+const Color _lineColor = Color(0xFFC3CAD5);
+const double _rowGap = 4;
+
+bool _sameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+/// 기차 키오스크 2단계: 날짜 고르기.
+/// 오늘·내일 단추와 달력(오늘부터 한 달 뒤까지 고를 수 있다).
+class TrainDateScreen extends StatefulWidget {
+  const TrainDateScreen({super.key, required this.draft});
+
+  final TrainBookingDraft draft;
+
+  @override
+  State<TrainDateScreen> createState() => _TrainDateScreenState();
+}
+
+class _TrainDateScreenState extends State<TrainDateScreen> {
+  late final DateTime _today;
+  late final DateTime _last;
+
+  /// 고를 수 있는 날(오늘 ~ 한 달 뒤). [1]은 내일.
+  late final List<DateTime> _days;
+
+  /// 달력에 보이는 달(그달 1일).
+  late DateTime _month;
+
+  TrainBookingDraft get _draft => widget.draft;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _today = DateTime(now.year, now.month, now.day);
+    _last = DateTime(_today.year, _today.month + 1, _today.day);
+    _days = [
+      for (var d = _today;
+      !d.isAfter(_last);
+      d = DateTime(d.year, d.month, d.day + 1))
+        d,
+    ];
+    _draft.date ??= _today;
+    _month = DateTime(_draft.date!.year, _draft.date!.month);
+  }
+
+  bool get _canPrev => _month.isAfter(DateTime(_today.year, _today.month));
+  bool get _canNext => _month.isBefore(DateTime(_last.year, _last.month));
+
+  /// 날짜를 고른다. 오늘·내일이면 그 말도 붙여 읽는다.
+  void _pick(DateTime d) {
+    final when = _sameDay(d, _today)
+        ? '오늘, '
+        : (_sameDay(d, _days[1]) ? '내일, ' : '');
+    sayChoice(context, '$when${spokenDate(d)}');
+    setState(() {
+      _draft.date = d;
+      _month = DateTime(d.year, d.month);
+    });
+  }
+
+  void _moveMonth(int delta) {
+    final m = DateTime(_month.year, _month.month + delta);
+    sayChoice(context, '',
+        sentence: '${delta > 0 ? '다음 달' : '지난달'}로 넘겼어요. ${m.month}월이에요.');
+    setState(() => _month = m);
+  }
+
+  /// 다음 화면: 열차 종류 고르기.
+  void _goNext() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => TrainKindScreen(draft: _draft),
+    ));
+  }
+
+  /// "12월 3일"처럼 달까지 말하면 그 날, 아니면 "내일", "3일", "금요일".
+  DateTime? _dateFromVoice(String heard) {
+    final text = heard.replaceAll(RegExp(r'\s+'), '');
+    final md = RegExp(r'(\d{1,2})월(\d{1,2})일').firstMatch(text);
+    if (md != null) {
+      final month = int.parse(md.group(1)!);
+      final day = int.parse(md.group(2)!);
+      for (final d in _days) {
+        if (d.month == month && d.day == day) return d;
+      }
+      return null;
+    }
+    return VoiceMatch.date(heard, _days);
+  }
+
+  Future<bool> _onVoice(String heard) async {
+    if (VoiceMatch.hasAny(heard, ['다음달'])) {
+      if (_canNext) {
+        _moveMonth(1);
+      } else {
+        sayChoice(context, '', sentence: '더 넘길 달이 없어요.');
+      }
+      return true;
+    }
+    if (VoiceMatch.hasAny(heard, ['지난달', '이전달', '앞달'])) {
+      if (_canPrev) {
+        _moveMonth(-1);
+      } else {
+        sayChoice(context, '', sentence: '더 넘길 달이 없어요.');
+      }
+      return true;
+    }
+    final d = _dateFromVoice(heard);
+    if (d == null) return false;
+    _pick(d);
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final date = _draft.date!;
+    return TrainKioskScaffold(
+      guide: '언제 가시나요? 날짜를 누르고 확인을 눌러 주세요.',
+      step: 2,
+      summary: trainSummary(_draft, 2),
+      onVoice: _onVoice,
+      onConfirm: _goNext,
+      bottom: TrainConfirmButton(
+        label: '${dateText(date)} · 확인',
+        onPressed: _goNext,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: _QuickDay(
+                    title: '오늘',
+                    date: _today,
+                    selected: _sameDay(date, _today),
+                    onPressed: () => _pick(_today),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _QuickDay(
+                    title: '내일',
+                    date: _days[1],
+                    selected: _sameDay(date, _days[1]),
+                    onPressed: () => _pick(_days[1]),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Expanded(child: _calendar(date)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 흰 달력 판: 달 넘기기 줄, 요일 줄, 날짜 칸.
+  Widget _calendar(DateTime selected) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              _monthButton(Icons.chevron_left, '지난달',
+                  _canPrev ? () => _moveMonth(-1) : null),
+              Expanded(
+                child: Text(
+                  '${_month.year}년 ${_month.month}월',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+                ),
+              ),
+              _monthButton(Icons.chevron_right, '다음 달',
+                  _canNext ? () => _moveMonth(1) : null),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              for (final (i, w) in const ['일', '월', '화', '수', '목', '금', '토'].indexed)
+                Expanded(
+                  child: Text(
+                    w,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: i == 0
+                          ? _sundayColor
+                          : (i == 6 ? primary : const Color(0xFF4A5160)),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) => _dayGrid(box, selected),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _monthButton(IconData icon, String label, VoidCallback? onPressed) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return SizedBox(
+      width: 52,
+      height: 44,
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          minimumSize: Size.zero,
+          padding: EdgeInsets.zero,
+          side: BorderSide(
+            color: onPressed == null ? const Color(0xFFD5DAE1) : primary,
+            width: 2,
+          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+        onPressed: onPressed,
+        child: Icon(icon, size: 26, semanticLabel: label),
+      ),
+    );
+  }
+
+  /// 날짜 칸(일요일부터). 남은 높이에 맞춰 칸 높이를 정한다(28~48).
+  Widget _dayGrid(BoxConstraints box, DateTime selected) {
+    final offset = _month.weekday % 7; // 1일이 무슨 요일인지(일요일 = 0)
+    final count = DateTime(_month.year, _month.month + 1, 0).day;
+    final rows = ((offset + count) / 7).ceil();
+    final cellH =
+    ((box.maxHeight - (rows - 1) * _rowGap) / rows).clamp(28.0, 48.0);
+    return Column(
+      children: [
+        for (var r = 0; r < rows; r++)
+          Padding(
+            padding: EdgeInsets.only(top: r == 0 ? 0 : _rowGap),
+            child: SizedBox(
+              height: cellH,
+              child: Row(
+                children: [
+                  for (var c = 0; c < 7; c++)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: _cell(r * 7 + c - offset + 1, count, selected),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// [day]일 칸. 그달 날짜가 아니면 빈칸(null).
+  Widget? _cell(int day, int count, DateTime selected) {
+    if (day < 1 || day > count) return null;
+    final d = DateTime(_month.year, _month.month, day);
+    final canPick = !d.isBefore(_today) && !d.isAfter(_last);
+    return _DayCell(
+      date: d,
+      selected: _sameDay(d, selected),
+      isToday: _sameDay(d, _today),
+      onPressed: canPick ? () => _pick(d) : null,
+    );
+  }
+}
+
+/// 오늘·내일 단추. 위에 "오늘", 아래에 날짜.
+class _QuickDay extends StatelessWidget {
+  const _QuickDay({
+    required this.title,
+    required this.date,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  final String title;
+  final DateTime date;
+  final bool selected;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 60),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        backgroundColor: selected ? primary : Colors.white,
+        foregroundColor: selected ? Colors.white : primary,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      onPressed: onPressed,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+            Text(dateText(date), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 달력 한 칸. 고를 수 없는 날([onPressed]가 null)은 회색 숫자만.
+class _DayCell extends StatelessWidget {
+  const _DayCell({
+    required this.date,
+    required this.selected,
+    required this.isToday,
+    required this.onPressed,
+  });
+
+  final DateTime date;
+  final bool selected;
+  final bool isToday;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    if (onPressed == null) {
+      return Center(
+        child: Text(
+          '${date.day}',
+          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: _offColor),
+        ),
+      );
+    }
+    final primary = Theme.of(context).colorScheme.primary;
+    final dayColor = date.weekday == DateTime.sunday
+        ? _sundayColor
+        : (date.weekday == DateTime.saturday ? primary : _inkColor);
+    return Semantics(
+      label: spokenDate(date),
+      selected: selected,
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          minimumSize: Size.zero,
+          padding: EdgeInsets.zero,
+          backgroundColor: selected ? primary : Colors.white,
+          foregroundColor: selected ? Colors.white : dayColor,
+          side: BorderSide(color: selected ? primary : _lineColor, width: 2),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+        onPressed: onPressed,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('${date.day}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+              if (isToday)
+                const Text('오늘', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

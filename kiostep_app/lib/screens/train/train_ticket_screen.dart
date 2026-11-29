@@ -1,151 +1,173 @@
-import 'dart:math';
-
 import 'package:material_ui/material_ui.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
-import '../../core/app_theme.dart';
 import '../../core/format.dart';
-import '../../core/practice_flow.dart';
-import '../../core/voice_match.dart';
+import '../../data/mission_models.dart';
 import '../../data/models.dart';
-import '../../widgets/kiosk_scaffold.dart';
-import 'date_people_screen.dart';
+import '../../widgets/mission_result_box.dart';
+import 'train_kiosk.dart';
 
-/// 기차 연습 마지막: 모의 승차권(QR). 실제 결제·발권은 하지 않습니다.
-class TrainTicketScreen extends StatefulWidget {
-  const TrainTicketScreen({super.key, required this.draft});
+const Color _mutedColor = Color(0xFF4A5160);
+const Color _doneColor = Color(0xFF1E6B45);
+
+/// 기차 키오스크 마지막: 종이 승차권(연습). 결제가 끝나서 뒤로 갈 수 없다.
+class TrainTicketScreen extends StatelessWidget {
+  const TrainTicketScreen({super.key, required this.draft, this.grade});
 
   final TrainBookingDraft draft;
 
-  @override
-  State<TrainTicketScreen> createState() => _TrainTicketScreenState();
-}
+  /// 미션 채점 결과. 미션 중이 아니면 null.
+  final MissionGrade? grade;
 
-class _TrainTicketScreenState extends State<TrainTicketScreen> {
-  late final int _car;
-  late final List<String> _seats;
-  late final String _ticketNo;
-
-  @override
-  void initState() {
-    super.initState();
-    final rnd = Random();
-    final d = widget.draft;
-    _car = rnd.nextInt(8) + 1; // 1~8호차 (연습용 임의 배정)
-    final row = rnd.nextInt(15) + 1; // 1~15열
-    const cols = ['A', 'B', 'C', 'D'];
-    _seats = [
-      for (var i = 0; i < d.totalPeople; i++) '${row + i ~/ 4}${cols[i % 4]}',
-    ];
-    _ticketNo = '${d.date!.year}${_two(d.date!.month)}${_two(d.date!.day)}'
-        '-${d.train!.number}-${rnd.nextInt(9000) + 1000}';
-  }
-
-  static String _two(int v) => v.toString().padLeft(2, '0');
-
-  /// 어린이 50%, 경로 30% 할인 (연습용 단순 계산)
-  int get _totalPrice {
-    final d = widget.draft;
-    final p = d.train!.adultPrice;
-    return d.adults * p + (d.children * p * 0.5).round() + (d.seniors * p * 0.7).round();
-  }
-
-  String get _peopleText {
-    final d = widget.draft;
-    return [
-      if (d.adults > 0) '어른 ${d.adults}',
-      if (d.children > 0) '어린이 ${d.children}',
-      if (d.seniors > 0) '경로 ${d.seniors}',
-    ].join(' · ');
-  }
-
-  void _goHome() => exitPracticeFlow(Navigator.of(context));
-
-  Future<bool> _onVoice(String heard) async {
-    if (!VoiceMatch.hasAny(heard, ['처음', '홈', '끝', '완료', '확인'])) return false;
-    _goHome();
-    return true;
-  }
+  /// 챙길 것 안내. 카드면 카드, 현금이면 거스름돈.
+  String get _takeText => draft.payMethod == PayMethod.card
+      ? '승차권과 카드를 꼭 챙기세요.'
+      : '승차권과 거스름돈을 꼭 챙기세요.';
 
   @override
   Widget build(BuildContext context) {
-    final d = widget.draft;
-    final t = d.train!;
-    final theme = Theme.of(context);
-    final qrData = 'KIOSTEP|$_ticketNo|${d.departure!.id}|${d.arrival!.id}'
-        '|${t.departTime}|$_car|${_seats.join(',')}';
-
-    return KioskScaffold(
-      title: '승차권',
-      guide: '예매가 끝났어요. 기차를 탈 때 이 QR코드를 보여 주세요.',
-      showMic: true,
-      onVoice: _onVoice,
-      body: ListView(
-        padding: const EdgeInsets.all(AppTheme.pagePadding),
-        children: [
-          Card(
-            color: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: AppTheme.primary, width: 2),
+    final t = draft.train!;
+    final primary = Theme.of(context).colorScheme.primary;
+    final grade = this.grade;
+    return TrainKioskScaffold(
+      guide: '승차권이 나왔어요. $_takeText',
+      step: 7,
+      summary: '결제가 끝났어요',
+      summaryDone: true,
+      canGoBack: false,
+      onConfirm: () => leaveTrainKiosk(context),
+      bottom: ElevatedButton(
+        onPressed: () => leaveTrainKiosk(context),
+        child: const Text('처음으로'),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 미션 중에는 승차권보다 미션 성공/실패가 먼저 보여야 한다.
+            if (grade != null) ...[
+              MissionResultBox(
+                grade: grade,
+                okText: '미션대로 표를 샀어요.',
+                failText: '미션과 다른 표를 샀어요.',
+              ),
+              const SizedBox(height: 14),
+            ],
+            const Text(
+              '승차권이 나왔어요!',
+              style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: _doneColor),
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  Text('${t.type} ${t.number}', style: theme.textTheme.titleLarge),
-                  const SizedBox(height: 4),
-                  Text(formatDate(d.date!), style: theme.textTheme.bodyLarge),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(child: _stop(theme, d.departure!.name, t.departTime)),
-                      Icon(Icons.arrow_forward, size: 36, color: AppTheme.primary),
-                      Expanded(
-                        child: _stop(theme, d.arrival!.name,
-                            t.arrivesNextDay ? '${t.arriveTime} (+1)' : t.arriveTime),
-                      ),
-                    ],
-                  ),
-                  const Divider(height: 32),
-                  _row(theme, '좌석', '$_car호차 ${_seats.join(', ')}'),
-                  _row(theme, '인원', _peopleText),
-                  _row(theme, '결제 금액', won(_totalPrice)),
-                  const Divider(height: 32),
-                  QrImageView(data: qrData, size: 200),
-                  const SizedBox(height: 8),
-                  Text('승차권 번호 $_ticketNo', style: theme.textTheme.bodyMedium),
-                ],
+            const SizedBox(height: 4),
+            Text(_takeText, style: const TextStyle(fontSize: 19)),
+            const SizedBox(height: 12),
+            _ticket(t, primary),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF4DC),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Text(
+                '타는 곳 번호는 역 안 전광판에서 볼 수 있어요. 출발 10분 전까지 가 계세요.',
+                style: TextStyle(fontSize: 18, height: 1.5, color: Color(0xFF3D2E00)),
               ),
             ),
-          ),
-        ],
-      ),
-      bottom: ElevatedButton(
-        onPressed: _goHome,
-        child: const Text('처음으로'),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _stop(ThemeData theme, String name, String time) => Column(
-    children: [
-      Text(name, style: theme.textTheme.headlineMedium),
-      Text(time, style: theme.textTheme.titleLarge),
-    ],
-  );
+  /// 종이 승차권 모양.
+  Widget _ticket(Train t, Color primary) {
+    final d = draft.date!;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFF9AA3B0), width: 2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                '승차권 (연습)',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _mutedColor),
+              ),
+              Flexible(
+                child: Text(
+                  '${d.year}년 ${dateText(d)}',
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(fontSize: 16, color: _mutedColor),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: _stop(draft.departure!.name, t.departTime, primary)),
+              Icon(Icons.arrow_forward, size: 34, color: primary),
+              Expanded(
+                child: _stop(
+                  draft.arrival!.name,
+                  '${t.arriveTime}${t.arrivesNextDay ? ' (+1)' : ''}',
+                  primary,
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 22),
+          _infoRow('열차', '${t.label} · ${draft.seatClass.label}'),
+          _infoRow('자리', seatText(draft)),
+          _infoRow('인원', '${draft.peopleText} · ${won(draft.totalPrice)}'),
+        ],
+      ),
+    );
+  }
 
-  Widget _row(ThemeData theme, String label, String value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    child: Row(
+  /// 역 이름과 시각.
+  Widget _stop(String name, String time, Color primary) {
+    return Column(
       children: [
-        Text(label, style: theme.textTheme.bodyLarge),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Text(value,
-              textAlign: TextAlign.right, style: theme.textTheme.titleLarge),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            name,
+            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+          ),
+        ),
+        Text(
+          time,
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: primary),
         ),
       ],
-    ),
-  );
+    );
+  }
+
+  Widget _infoRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 56,
+            child: Text(label, style: const TextStyle(fontSize: 18, color: _mutedColor)),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
