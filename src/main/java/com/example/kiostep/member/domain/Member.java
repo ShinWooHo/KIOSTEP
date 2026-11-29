@@ -36,10 +36,13 @@ public class Member {
     /** 출생연도. 예전에 가입한 회원은 비어 있을 수 있다. */
     private Integer birthYear;
 
-    /** F-A01 얼굴이 출생연도와 맞는다고 확인됐는지. 확인된 회원만 크레딧을 쌓을 수 있다. */
+    /** F-A01 얼굴이 출생연도와 맞는다고 확인된 적이 있는지. 지금도 유효한지는 {@link #isAgeValid}로 본다. */
     @Column(nullable = false)
     @ColumnDefault("false")
     private boolean ageVerified;
+
+    /** F-A01 마지막으로 얼굴이 맞는다고 확인된 때. 이때부터 정해진 날수가 지나면 다시 확인해야 한다. */
+    private LocalDateTime ageVerifiedAt;
 
     /** F-A01 얼굴을 보고 마지막으로 어림한 나이. 아직 얼굴을 확인한 적이 없으면 비어 있다. 사진은 남기지 않는다. */
     private Integer estimatedAge;
@@ -56,9 +59,24 @@ public class Member {
 
     public void confirmAge() {
         this.ageVerified = true;
+        this.ageVerifiedAt = LocalDateTime.now();
     }
 
     public void recordEstimatedAge(int age) {
         this.estimatedAge = age;
+    }
+
+    /**
+     * F-A02 나이 확인이 지금도 유효한지. 확인한 지 [validDays]일이 지나지 않았어야 한다.
+     * 유효한 회원만 크레딧을 쌓고 쓸 수 있다.
+     */
+    public boolean isAgeValid(LocalDateTime now, int validDays) {
+        return ageVerified && ageVerifiedAt != null
+                && now.isBefore(ageVerifiedAt.plusDays(validDays));
+    }
+
+    /** F-A02 확인한 적은 있지만 기한이 지나 다시 확인해야 하는지. */
+    public boolean isAgeExpired(LocalDateTime now, int validDays) {
+        return ageVerified && !isAgeValid(now, validDays);
     }
 }

@@ -8,14 +8,14 @@ import com.example.kiostep.mission.service.MissionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -29,15 +29,22 @@ public class MissionController {
     private final MissionService missionService;
     private final MissionGenerator missionGenerator;
 
-    /** F-MS03 새 미션 만들기. 부를 때마다 다른 미션이 나온다. 지금은 카페만 된다. */
+    /**
+     * F-MS03 새 미션 만들기. 부를 때마다 다른 미션이 나온다. 지금은 카페만 된다.
+     * brand(paik | mega | compose)를 주지 않으면 세 카페 중 하나를 고른다.
+     * daily=true이고 memberId가 있으면 그 회원의 오늘의 미션이 되어, 해내면 크레딧을 준다(F-CR02).
+     */
     @Operation(summary = "새 미션 만들기(카페)")
     @PostMapping("/generate")
     public GeneratedMissionResponse generate(
-            @RequestParam(defaultValue = "cafe") String businessType) {
+            @RequestParam(defaultValue = "cafe") String businessType,
+            @RequestParam(required = false) String brand,
+            @RequestParam(required = false) Long memberId,
+            @RequestParam(defaultValue = "false") boolean daily) {
         if (!"cafe".equals(businessType)) {
             throw new IllegalArgumentException("아직 카페 미션만 만들 수 있습니다.");
         }
-        return missionGenerator.generateCafe();
+        return missionGenerator.generateCafe(brand, memberId, daily);
     }
 
     /** F-MS01 미션 결과 저장 */

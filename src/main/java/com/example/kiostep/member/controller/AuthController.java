@@ -9,16 +9,18 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 회원가입·로그인 API. */
-@Tag(name = "Auth", description = "회원가입·로그인")
+/** 회원가입·로그인·내 정보 API. */
+@Tag(name = "Auth", description = "회원가입·로그인·내 정보")
 @RestController
-@RequestMapping("/api/auth")
+@RequestMapping("/api")
 @RequiredArgsConstructor
 public class AuthController {
 
@@ -26,7 +28,7 @@ public class AuthController {
 
     /** F-M01 회원가입 */
     @Operation(summary = "회원가입")
-    @PostMapping("/signup")
+    @PostMapping("/auth/signup")
     @ResponseStatus(HttpStatus.CREATED)
     public MemberResponse signup(@Valid @RequestBody SignupRequest request) {
         return memberService.signup(request);
@@ -34,8 +36,15 @@ public class AuthController {
 
     /** F-M02 로그인 */
     @Operation(summary = "로그인")
-    @PostMapping("/login")
+    @PostMapping("/auth/login")
     public MemberResponse login(@Valid @RequestBody LoginRequest request) {
         return memberService.login(request);
+    }
+
+    /** F-M03 내 정보(가진 크레딧, 나이 확인이 유효한지) */
+    @Operation(summary = "내 정보(크레딧·나이 확인 상태)")
+    @GetMapping("/members/{memberId}")
+    public MemberResponse member(@PathVariable Long memberId) {
+        return memberService.getMember(memberId);
     }
 }

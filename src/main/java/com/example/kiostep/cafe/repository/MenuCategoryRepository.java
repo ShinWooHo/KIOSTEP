@@ -6,5 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 /** F-C01 분류 저장소 */
 public interface MenuCategoryRepository extends JpaRepository<MenuCategory, String> {
-    List<MenuCategory> findAllByOrderBySortOrderAsc();
+    List<MenuCategory> findAllByOrderByBrandIdAscSortOrderAsc();
+
+    List<MenuCategory> findByBrandIdOrderBySortOrderAsc(String brandId);
 }

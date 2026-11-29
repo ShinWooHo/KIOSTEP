@@ -1,7 +1,13 @@
 package com.example.kiostep.mission.service;
 
+import com.example.kiostep.cafe.config.CafeMenuData;
 import com.example.kiostep.cafe.domain.MenuItem;
 import com.example.kiostep.cafe.repository.MenuItemRepository;
+import com.example.kiostep.credit.service.CreditService;
+import com.example.kiostep.member.domain.Member;
+import com.example.kiostep.member.repository.MemberRepository;
+import com.example.kiostep.mission.domain.GeneratedMission;
+import com.example.kiostep.mission.repository.GeneratedMissionRepository;
 import com.example.kiostep.mission.client.OllamaClient;
 import com.example.kiostep.mission.dto.GeneratedMissionResponse;
 import java.util.ArrayList;
@@ -11,15 +17,15 @@ import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
 /**
  * F-MS03 카페 미션 만들기.
  *
- * 정답(무엇을 몇 개, 따뜻하게/차갑게, 크기, 매장/포장)은 서버가 메뉴에서 무작위로 뽑는다.
+ * 정답(어느 카페에서 무엇을 몇 개, 따뜻하게/차갑게, 매장/포장)은 서버가 그 카페 메뉴에서 무작위로 뽑는다.
  * AI에게는 카페에 오게 된 '상황' 한 문장만 맡긴다(제목은 주문 내용으로 만든다).
  * 주문 내용 문장은 정답에서 그대로 만들기 때문에, 화면의 지시문과 채점 기준이 어긋나지 않는다.
+ * 만든 미션과 정답은 DB에 남겨, 크레딧을 줄 때 서버가 실제 주문과 다시 맞춰 본다(F-CR02).
  */
 @Service
 @RequiredArgsConstructor
@@ -46,6 +52,9 @@ public class MissionGenerator {
             "아이스", "사이즈", "주문", "커피", "음료", "케이크", "디저트", "마시", "먹");
 
     private final MenuItemRepository menuItemRepository;
+    private final GeneratedMissionRepository generatedMissionRepository;
+    private final MemberRepository memberRepository;
+    private final CreditService creditService;
     private final OllamaClient ollamaClient;
 
     private enum Level {
@@ -64,10 +73,25 @@ public class MissionGenerator {
         }
     }
 
-    @Transactional(readOnly = true)
-    public GeneratedMissionResponse generateCafe() {
+    /**
+     * 카페 미션 하나를 만든다. AI 답을 기다리는 동안 DB 연결을 잡고 있지 않도록 트랜잭션으로 묶지 않는다.
+     *
+     * @param brandId  어느 카페 미션인지(paik | mega | compose). null이면 세 카페 중 하나를 고른다
+     * @param memberId 미션을 받는 회원. 로그인 없이 받으면 null
+     * @param daily    오늘의 미션으로 받는 것인지. 회원이 받은 오늘의 미션만 크레딧을 준다
+     */
+    public GeneratedMissionResponse generateCafe(String brandId, Long memberId, boolean daily) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
-        List<MenuItem> menu = new ArrayList<>(menuItemRepository.findAll().stream()
+        String brand = brandId != null ? brandId
+                : CafeMenuData.BRANDS.get(random.nextInt(CafeMenuData.BRANDS.size()));
+        String brandName = CafeMenuData.brandName(brand);
+        if (brandName == null) {
+            throw new IllegalArgumentException("없는 카페입니다: " + brand);
+        }
+        Member member = memberId == null ? null
+                : memberRepository.findById(memberId)
+                        .orElseThrow(() -> new IllegalArgumentException("없는 회원입니다: " + memberId));
+        List<MenuItem> menu = new ArrayList<>(menuItemRepository.findByBrandId(brand).stream()
                 .filter(m -> !m.isSoldOut())
                 .toList());
         if (menu.isEmpty()) {
@@ -84,15 +108,11 @@ public class MissionGenerator {
         for (MenuItem item : picked) {
             String temperature = item.isHasTemperature()
                     ? (random.nextBoolean() ? "hot" : "iced") : null;
-            // 쉬운 미션은 기본 크기 1개만. 어려워질수록 큰 크기·여러 개가 섞인다.
-            // 디저트는 크기를 고르지 않는다(음료만 보통/크게).
-            boolean hasSize = !"dessert".equals(item.getCategoryId());
-            boolean large = hasSize && level != Level.EASY && random.nextInt(3) == 0;
+            // 쉬운 미션은 1개만. 어려운 미션은 2개짜리가 섞인다.
             int quantity = level == Level.HARD && random.nextInt(3) == 0 ? 2 : 1;
-            String text = phrase(item, quantity, temperature, large);
+            String text = phrase(item, quantity, temperature);
             lines.add(new GeneratedMissionResponse.Line(
-                    item.getId(), item.getName(), quantity, temperature,
-                    hasSize ? (large ? "large" : "regular") : null, text));
+                    item.getId(), item.getName(), quantity, temperature, text));
             phrases.add(text);
         }
 
@@ -108,22 +128,33 @@ public class MissionGenerator {
 
         List<String> hints = new ArrayList<>();
         hints.add(takeOut ? "처음에 \"포장해 갈게요\"를 고르세요." : "처음에 \"매장에서 먹어요\"를 고르세요.");
-        if (lines.stream().anyMatch(l -> "large".equals(l.size()))) {
-            hints.add("큰 사이즈는 메뉴를 누른 뒤 크기에서 \"크게\"를 고르세요.");
+        if (lines.stream().anyMatch(l -> l.temperature() != null)) {
+            hints.add("메뉴를 누른 뒤 \"따뜻하게\"와 \"차갑게\" 중에서 고르세요.");
         }
         if (lines.stream().anyMatch(l -> l.quantity() > 1)) {
             hints.add("여러 개는 수량의 + 버튼으로 늘리세요.");
         }
 
         String id = "ai-cafe-" + System.currentTimeMillis() / 1000 + random.nextInt(10, 100);
+        String dining = takeOut ? "TAKE_OUT" : "DINE_IN";
+        // 회원이 받은 오늘의 미션만 크레딧이 걸린다.
+        boolean rewarded = daily && member != null;
+        generatedMissionRepository.save(new GeneratedMission(
+                id, member, brand, dining, level.timeLimitSec,
+                GeneratedMission.answerOf(lines.stream()
+                        .map(l -> new GeneratedMission.Part(
+                                l.menuItemId(), l.temperature(), l.quantity()))
+                        .toList()),
+                rewarded));
         return new GeneratedMissionResponse(
-                id, "cafe", title(picked.get(0), lines, takeOut), situation, order,
+                id, "cafe", brand, brandName, title(picked.get(0), lines, takeOut), situation, order,
                 level.code, level.timeLimitSec,
-                hints, takeOut ? "TAKE_OUT" : "DINE_IN", lines, written.isPresent());
+                hints, dining, lines, written.isPresent(),
+                rewarded ? creditService.dailyMissionCredit() : 0);
     }
 
-    /** 예: "차가운 카페라떼 큰 사이즈 2잔" */
-    private static String phrase(MenuItem item, int quantity, String temperature, boolean large) {
+    /** 예: "차가운 카페라떼 2잔", "감자빵 1개" */
+    private static String phrase(MenuItem item, int quantity, String temperature) {
         StringBuilder sb = new StringBuilder();
         if ("hot".equals(temperature)) {
             sb.append("따뜻한 ");
@@ -131,10 +162,7 @@ public class MissionGenerator {
             sb.append("차가운 ");
         }
         sb.append(item.getName());
-        if (large) {
-            sb.append(" 큰 사이즈");
-        }
-        sb.append(' ').append(quantity).append("dessert".equals(item.getCategoryId()) ? "개" : "잔");
+        sb.append(' ').append(quantity).append(item.isFood() ? "개" : "잔");
         return sb.toString();
     }
 
@@ -145,7 +173,7 @@ public class MissionGenerator {
     private static String title(MenuItem first, List<GeneratedMissionResponse.Line> lines, boolean takeOut) {
         String what;
         if (lines.size() == 1) {
-            String unit = "dessert".equals(first.getCategoryId()) ? "개" : "잔";
+            String unit = first.isFood() ? "개" : "잔";
             what = first.getName() + (lines.get(0).quantity() == 1 ? " 한 " : " 두 ") + unit;
         } else {
             what = first.getName() + " 외 " + (lines.size() - 1) + "가지";

@@ -36,7 +36,7 @@ class MissionServiceTest {
         Long memberId = memberService.signup(
                 new SignupRequest("missionuser", "pw1234", "미션회원", 1955)).memberId();
         Long orderId = cafeService.createOrder(new OrderRequest("DINE_IN", List.of(
-                new OrderRequest.Line("americano", "hot", "regular", 1)
+                new OrderRequest.Line("mega-americano", "hot", null, 1)
         ), memberId)).orderId();
 
         MissionResultResponse res = missionService.saveResult(new MissionResultRequest(
@@ -48,6 +48,9 @@ class MissionServiceTest {
         assertThat(res.success()).isTrue();
         assertThat(res.elapsedSec()).isEqualTo(42);
         assertThat(res.failReason()).isNull();
+        // 정해 둔 미션(cafe1)은 크레딧이 걸린 오늘의 미션이 아니다.
+        assertThat(res.credit()).isNull();
+        assertThat(res.creditEarned()).isZero();
     }
 
     @Test

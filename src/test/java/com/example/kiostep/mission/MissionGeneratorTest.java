@@ -1,7 +1,9 @@
 package com.example.kiostep.mission;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.example.kiostep.cafe.config.CafeMenuData;
 import com.example.kiostep.cafe.domain.MenuItem;
 import com.example.kiostep.cafe.repository.MenuItemRepository;
 import com.example.kiostep.mission.dto.GeneratedMissionResponse;
@@ -26,15 +28,19 @@ class MissionGeneratorTest {
     MenuItemRepository menuItemRepository;
 
     @Test
-    void F_MS03_만든_미션은_실제_메뉴로_채점할_수_있고_지시문과_정답이_맞는다() {
+    void F_MS03_만든_미션은_한_카페의_실제_메뉴로_채점할_수_있고_지시문과_정답이_맞는다() {
         Set<String> seenLevels = new HashSet<>();
-        for (int i = 0; i < 60; i++) {
-            GeneratedMissionResponse m = missionGenerator.generateCafe();
+        Set<String> seenBrands = new HashSet<>();
+        for (int i = 0; i < 90; i++) {
+            GeneratedMissionResponse m = missionGenerator.generateCafe(null, null, false);
             seenLevels.add(m.level());
+            seenBrands.add(m.brand());
 
             assertThat(m.id()).startsWith("ai-cafe-").hasSizeLessThanOrEqualTo(30);
             assertThat(m.businessType()).isEqualTo("cafe");
+            assertThat(m.brandName()).isEqualTo(CafeMenuData.brandName(m.brand()));
             assertThat(m.aiWritten()).isFalse();
+            assertThat(m.credit()).isZero(); // 오늘의 미션이 아니면 크레딧이 없다
             // 제목은 첫 메뉴 이름으로 시작하고 매장/포장으로 끝난다.
             assertThat(m.title()).startsWith(m.lines().get(0).menuName())
                     .endsWith("DINE_IN".equals(m.dining()) ? " 매장" : " 포장");
@@ -47,33 +53,44 @@ class MissionGeneratorTest {
 
             for (GeneratedMissionResponse.Line line : m.lines()) {
                 MenuItem item = menuItemRepository.findById(line.menuItemId()).orElseThrow();
+                // 한 미션의 메뉴는 모두 같은 카페 것이다.
+                assertThat(item.getBrandId()).isEqualTo(m.brand());
                 assertThat(item.isSoldOut()).isFalse();
                 assertThat(line.quantity()).isBetween(1, 2);
-                // 디저트는 크기가 없고, 음료만 보통/크게가 정해진다.
-                if ("dessert".equals(item.getCategoryId())) {
-                    assertThat(line.size()).isNull();
-                } else {
-                    assertThat(line.size()).isIn("regular", "large");
-                }
                 // 온도를 고르는 메뉴만 온도가 정해진다.
                 if (item.isHasTemperature()) {
                     assertThat(line.temperature()).isIn("hot", "iced");
                 } else {
                     assertThat(line.temperature()).isNull();
                 }
-                // 한 줄 글과 지시문에 이 메뉴와 수량이 그대로 적혀 있다.
+                // 한 줄 글과 지시문에 이 메뉴와 수량이 그대로 적혀 있다. 먹을거리는 "개", 음료는 "잔".
                 assertThat(m.goal()).contains(line.text());
-                assertThat(m.goal()).contains(item.getName() + ("large".equals(line.size()) ? " 큰 사이즈 " : " ")
-                        + line.quantity());
+                assertThat(line.text()).endsWith(
+                        item.getName() + " " + line.quantity() + (item.isFood() ? "개" : "잔"));
                 if ("hot".equals(line.temperature())) {
-                    assertThat(m.goal()).contains("따뜻한 " + item.getName());
+                    assertThat(line.text()).startsWith("따뜻한 ");
                 }
                 if ("iced".equals(line.temperature())) {
-                    assertThat(m.goal()).contains("차가운 " + item.getName());
+                    assertThat(line.text()).startsWith("차가운 ");
                 }
             }
         }
-        // 여러 번 만들면 난이도가 골고루 나온다.
+        // 여러 번 만들면 난이도와 카페가 골고루 나온다.
         assertThat(seenLevels).containsExactlyInAnyOrder("easy", "normal", "hard");
+        assertThat(seenBrands).containsExactlyInAnyOrderElementsOf(CafeMenuData.BRANDS);
+    }
+
+    @Test
+    void F_MS03_카페를_정하면_그_카페_미션만_나온다() {
+        for (int i = 0; i < 10; i++) {
+            assertThat(missionGenerator.generateCafe("compose", null, false).brand()).isEqualTo("compose");
+        }
+    }
+
+    @Test
+    void F_MS03_없는_카페로는_만들_수_없다() {
+        assertThatThrownBy(() -> missionGenerator.generateCafe("starbucks", null, false))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("카페");
     }
 }

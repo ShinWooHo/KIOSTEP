@@ -8,7 +8,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * F-C01 메뉴 분류. 앱의 MenuCategory(id, name)와 1:1로 맞춘다.
+ * F-C01 메뉴 분류. 카페(brandId)마다 분류가 따로 있다.
  */
 @Entity
 @Table(name = "cafe_category")
@@ -17,9 +17,12 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class MenuCategory {
 
-    /** 앱과 동일한 문자열 키(coffee, tea, ...) */
+    /** 문자열 키(mega-c1, paik-c2, ...) */
     @Id
     private String id;
+
+    /** 어느 카페의 분류인지(paik / mega / compose) */
+    private String brandId;
 
     private String name;
 
