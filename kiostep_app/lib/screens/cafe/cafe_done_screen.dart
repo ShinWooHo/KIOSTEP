@@ -5,6 +5,7 @@ import '../../core/practice_flow.dart';
 import '../../data/cafe_kiosk_layout.dart';
 import '../../data/cafe_models.dart';
 import '../../data/mission_models.dart';
+import '../../data/mission_repository.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import 'cafe_dining_screen.dart';
 import 'cafe_widgets.dart';
@@ -15,6 +16,8 @@ class CafeDoneResult {
     required this.orderNo,
     required this.payLabel,
     this.grade,
+    this.credit = MissionCredit.none,
+    this.creditAmount = 0,
   });
 
   /// 화면에 크게 보여 줄 주문 번호.
@@ -25,6 +28,12 @@ class CafeDoneResult {
 
   /// 미션 채점 결과. 미션 중이 아니면 null.
   final MissionGrade? grade;
+
+  /// F-CR02 이번 미션으로 크레딧이 어떻게 됐는지.
+  final MissionCredit credit;
+
+  /// 받은(받을 수 있었던) 크레딧.
+  final int creditAmount;
 }
 
 /// 카페 연습 마지막: 주문 완료(번호표 + 주문 내역).
@@ -60,6 +69,13 @@ class CafeDoneScreen extends StatelessWidget {
               if (grade != null) ...[
                 _MissionResultBox(grade: grade),
                 const SizedBox(height: 16),
+                if (result.credit != MissionCredit.none) ...[
+                  _CreditBox(
+                    credit: result.credit,
+                    amount: result.creditAmount,
+                  ),
+                  const SizedBox(height: 16),
+                ],
               ],
               KioskPanel(
                 padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
@@ -215,6 +231,71 @@ class _MissionResultBox extends StatelessWidget {
               padding: const EdgeInsets.only(top: 6),
               child: Text('• $reason', style: const TextStyle(fontSize: 20)),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// F-CR02 미션 결과 아래에 붙는 크레딧 안내. 받았는지, 못 받았다면 왜인지 알려 준다.
+class _CreditBox extends StatelessWidget {
+  const _CreditBox({required this.credit, required this.amount});
+
+  final MissionCredit credit;
+  final int amount;
+
+  @override
+  Widget build(BuildContext context) {
+    final (emoji, title, note) = switch (credit) {
+      MissionCredit.earned => (
+        '💰',
+        '${credits(amount)}을 받았어요!',
+        '크레딧은 크레딧샵에서 교환권으로 바꿀 수 있어요.',
+      ),
+      MissionCredit.alreadyToday => (
+        '📅',
+        '오늘 크레딧은 이미 받았어요',
+        '크레딧은 하루에 한 번 받아요. 내일 또 도전해 보세요.',
+      ),
+      _ => (
+        '🙂',
+        '크레딧은 받지 못했어요',
+        '나이 확인이 되지 않아서예요. 첫 화면에서 얼굴로 나이를 확인하면 받을 수 있어요.',
+      ),
+    };
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF6D6),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE0A800), width: 2),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            emoji,
+            textScaler: TextScaler.noScaling,
+            style: const TextStyle(fontSize: 36),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(note, style: const TextStyle(fontSize: 19)),
+              ],
+            ),
+          ),
         ],
       ),
     );

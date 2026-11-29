@@ -23,8 +23,10 @@ class Mission {
     this.timeLimitSec,
     this.hints = const [],
     this.cafeGoal,
+    this.cafeBrand,
     this.story,
     this.steps = const [],
+    this.credit = 0,
   });
 
   final String id;
@@ -41,6 +43,12 @@ class Mission {
 
   /// 카페 미션의 정답(채점 기준). 없으면 채점하지 않는 미션이다.
   final CafeMissionGoal? cafeGoal;
+
+  /// 카페 미션을 하는 카페(paik / mega / compose). 카페 미션이 아니면 null.
+  final String? cafeBrand;
+
+  /// 해내면 받는 크레딧. 크레딧이 걸린 미션(오늘의 미션)이 아니면 0.
+  final int credit;
 
   /// 미션에 곁들이는 짧은 이야기(예: "손주와 공원에 다녀오는 길이에요."). 없을 수 있다.
   /// 미션 소개 화면에만 보여 주고, 연습 중 배너에는 [goal]만 보인다.
@@ -67,7 +75,6 @@ class CafeMissionLine {
     this.menuName,
     this.quantity, {
     this.temperature,
-    this.size,
   });
 
   final String menuItemId;
@@ -77,20 +84,13 @@ class CafeMissionLine {
   /// null이면 따뜻하게/차갑게 아무거나 괜찮다.
   final Temperature? temperature;
 
-  /// null이면 사이즈는 아무거나 괜찮다.
-  final CupSize? size;
-
   bool matches(CartItem c) =>
       c.item.id == menuItemId &&
-      (temperature == null || c.temperature == temperature) &&
-      (size == null || c.size == size);
+      (temperature == null || c.temperature == temperature);
 
-  /// 예: "차갑게 카페라떼", "크게 아메리카노"
-  String get label => [
-    if (temperature != null) temperature!.label,
-    if (size != null) size!.label,
-    menuName,
-  ].join(' ');
+  /// 예: "차갑게 카페라떼"
+  String get label =>
+      [if (temperature != null) temperature!.label, menuName].join(' ');
 }
 
 /// 채점 결과.

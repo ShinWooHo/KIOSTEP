@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_theme.dart';
 import '../../core/practice_flow.dart';
+import '../../data/cafe_kiosk_layout.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
 import '../../data/mock/mock_missions.dart';
@@ -35,6 +36,13 @@ class MissionSelectScreen extends StatelessWidget {
           children: [
             if (m.story != null) ...[
               Text(m.story!, style: theme.textTheme.bodyLarge),
+              const SizedBox(height: 8),
+            ],
+            if (CafeBrand.byId(m.cafeBrand) case final brand?) ...[
+              Text(
+                '☕ ${brand.name}에서 주문해요',
+                style: theme.textTheme.titleLarge,
+              ),
               const SizedBox(height: 8),
             ],
             MissionSteps(mission: m, color: Colors.black87),
@@ -173,7 +181,10 @@ class MissionSelectScreen extends StatelessWidget {
                             style: theme.textTheme.bodyMedium,
                           ),
                           Text(
-                            '${m.level.label} ${'★' * m.level.stars}',
+                            [
+                              ?CafeBrand.byId(m.cafeBrand)?.name,
+                              '${m.level.label} ${'★' * m.level.stars}',
+                            ].join(' · '),
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: AppTheme.primary,
                             ),

@@ -5,15 +5,22 @@ import '../../core/practice_flow.dart';
 import '../../data/models.dart';
 import '../../widgets/big_choice_button.dart';
 import '../../widgets/kiosk_scaffold.dart';
+import '../../data/cafe_kiosk_layout.dart';
+import '../../data/mission_models.dart';
+import '../cafe/cafe_brand_screen.dart';
 import '../cafe/cafe_dining_screen.dart';
 import '../hospital/hospital_home_screen.dart';
 import '../train/departure_screen.dart';
 import 'mission_select_screen.dart';
 
 /// 업종별 연습 첫 화면 (연습하기·미션하기 공통).
+/// 카페는 어느 카페인지부터 고른다. 카페가 정해진 미션을 하는 중이면 그 카페로 바로 들어간다.
 Widget practiceFirstScreen(BusinessType type) => switch (type) {
   BusinessType.train => const DepartureScreen(),
-  BusinessType.cafe => const CafeDiningScreen(),
+  BusinessType.cafe => switch (CafeBrand.byId(currentMission.value?.cafeBrand)) {
+    final brand? => CafeDiningScreen(brand: brand),
+    null => const CafeBrandScreen(),
+  },
   BusinessType.hospital => const HospitalHomeScreen(),
 };
 

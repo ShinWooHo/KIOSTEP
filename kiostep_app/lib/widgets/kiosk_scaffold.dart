@@ -27,6 +27,7 @@ class KioskScaffold extends StatefulWidget {
     this.brand,
     this.stepLabels,
     this.onVoice,
+    this.trailing,
   });
 
   final String title;
@@ -57,6 +58,9 @@ class KioskScaffold extends StatefulWidget {
 
   /// 음성 인식 결과를 화면에서 처리. 알아들었으면 true를 돌려주세요.
   final Future<bool> Function(String heard)? onVoice;
+
+  /// 맨 위 줄 오른쪽, 버튼들 앞에 두는 작은 위젯(예: 가진 크레딧).
+  final Widget? trailing;
 
   @override
   State<KioskScaffold> createState() => _KioskScaffoldState();
@@ -152,6 +156,7 @@ class _KioskScaffoldState extends State<KioskScaffold> {
               )
             : Text(widget.title),
         actions: [
+          ?widget.trailing,
           IconButton(
             tooltip: '안내 다시 듣기',
             iconSize: 32,

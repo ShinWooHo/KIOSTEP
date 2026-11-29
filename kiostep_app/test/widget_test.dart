@@ -11,7 +11,7 @@ import 'package:kiostep_app/data/mission_models.dart';
 import 'package:kiostep_app/main.dart';
 import 'package:kiostep_app/screens/common/home_screen.dart';
 import 'package:kiostep_app/widgets/number_pad.dart';
-import 'package:material_ui/material_ui.dart' show MaterialApp;
+import 'package:material_ui/material_ui.dart' show MaterialApp, Scrollable;
 
 const phone = Size(1080, 2400); // 약 415x923dp
 const tablet = Size(2560, 1600); // 가로 태블릿, 약 1280x800dp
@@ -64,17 +64,18 @@ void main() {
   testWidgets('카페: 포장 → 메뉴·옵션 → 주문 확인 → 결제', (tester) async {
     await openApp(tester, phone);
     await toMode(tester, '카페');
+    await tap(tester, '메가MGC커피');
     await tap(tester, '포장해\n갈게요');
     expect(find.text('메뉴를 골라 주세요'), findsOneWidget);
 
     await tap(tester, '아메리카노');
     expect(find.text('따뜻하게/차갑게를 골라 주세요'), findsOneWidget);
     await tap(tester, '차갑게');
-    await tap(tester, '3,000원 담기');
-    expect(find.text('1개 · 3,000원 주문하기'), findsOneWidget);
+    await tap(tester, '2,000원 담기');
+    expect(find.text('1개 · 2,000원 주문하기'), findsOneWidget);
 
-    await tap(tester, '1개 · 3,000원 주문하기');
-    expect(find.text('차갑게 · 보통'), findsOneWidget);
+    await tap(tester, '1개 · 2,000원 주문하기');
+    expect(find.text('차갑게'), findsOneWidget);
     await tap(tester, '결제하기');
     expect(find.text('포인트를 적립하시겠어요?'), findsOneWidget);
     await tap(tester, '적립 안 함');
@@ -104,11 +105,13 @@ void main() {
     testWidgets('카페: $method 은 한 번 대면 주문이 끝난다', (tester) async {
       await openApp(tester, phone);
       await toMode(tester, '카페');
+      await tap(tester, '메가MGC커피');
+    await tap(tester, '메가MGC커피');
       await tap(tester, '포장해\n갈게요');
       await tap(tester, '아메리카노');
       await tap(tester, '차갑게');
-      await tap(tester, '3,000원 담기');
-      await tap(tester, '1개 · 3,000원 주문하기');
+      await tap(tester, '2,000원 담기');
+      await tap(tester, '1개 · 2,000원 주문하기');
       await tap(tester, '결제하기');
       await tap(tester, '적립 안 함');
       await tap(tester, method);
@@ -123,23 +126,46 @@ void main() {
     });
   }
 
-  testWidgets('카페: 디저트는 크기를 고르지 않는다', (tester) async {
+  testWidgets('카페: 크기는 고르지 않고, 차가운 아메리카노는 값이 더 붙는다', (tester) async {
     await openApp(tester, phone);
     await toMode(tester, '카페');
+    await tap(tester, '메가MGC커피');
     await tap(tester, '포장해\n갈게요');
 
     await tap(tester, '커피');
     await tap(tester, '아메리카노');
-    expect(find.text('크기'), findsOneWidget);
+    expect(find.text('크기'), findsNothing);
+    expect(find.text('+300원'), findsOneWidget); // 차갑게는 300원 더
+    await tap(tester, '따뜻하게');
+    expect(find.text('1,700원 담기'), findsOneWidget);
+    await tap(tester, '차갑게');
+    expect(find.text('2,000원 담기'), findsOneWidget);
     await tap(tester, '취소');
 
+    // 먹을거리는 온도도 고르지 않는다.
     await tap(tester, '디저트');
-    await tap(tester, '쿠키');
-    expect(find.text('크기'), findsNothing);
+    await tap(tester, '감자빵');
+    expect(find.text('온도'), findsNothing);
     expect(find.text('수량'), findsOneWidget);
-    await tap(tester, '2,500원 담기');
-    expect(find.text('1개 · 2,500원 주문하기'), findsOneWidget);
-    expect(find.text('보통'), findsNothing); // 담은 메뉴에도 크기가 안 붙는다
+    await tap(tester, '3,500원 담기');
+    expect(find.text('1개 · 3,500원 주문하기'), findsOneWidget);
+  });
+
+  testWidgets('카페: 세 카페 중 하나를 골라 그 카페의 메뉴로 연습한다 (F-C05)', (tester) async {
+    await openApp(tester, phone);
+    await toMode(tester, '카페');
+    expect(find.text('어느 카페에서 주문해 볼까요?'), findsOneWidget);
+    expect(find.text('빽다방'), findsOneWidget);
+    expect(find.text('메가MGC커피'), findsOneWidget);
+    expect(find.text('컴포즈커피'), findsOneWidget);
+
+    await tap(tester, '빽다방');
+    expect(find.text('드시고 가세요, 가져가세요?'), findsOneWidget);
+    await tap(tester, '매장에서\n먹어요');
+    // 빽다방에만 있는 메뉴가 보이고, 다른 카페 메뉴는 없다.
+    expect(find.text('원조커피'), findsOneWidget);
+    expect(find.text('메가리카노'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('미션하기: 미션 선택 → 시작하면 연습 화면에 미션 배너', (tester) async {
@@ -188,7 +214,13 @@ void main() {
     final cafeY = tester.getCenter(find.text('카페')).dy;
     expect(tester.getCenter(find.text('기차')).dy, cafeY);
     expect(tester.getCenter(find.text('병원')).dy, cafeY);
+    // 오른쪽 위에 가진 크레딧이 작게 보인다(F-CR01).
+    expect(find.byTooltip('내 크레딧 0 크레딧'), findsOneWidget);
+    final list = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(find.text('내 미션 기록'), 300, scrollable: list);
+    expect(find.text('크레딧샵'), findsOneWidget);
     expect(find.text('내 미션 기록'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('새 미션 받기'), -300, scrollable: list);
 
     // 서버가 없으면 정해 둔 카페 미션이 나온다. 도전하면 카페 화면에 배너가 붙는다.
     await tap(tester, '새 미션 받기');

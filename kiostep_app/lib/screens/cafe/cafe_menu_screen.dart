@@ -40,7 +40,7 @@ class _CafeMenuScreenState extends State<CafeMenuScreen> {
   }
 
   Future<void> _loadMenu() async {
-    final menu = await _repository.loadMenu();
+    final menu = await _repository.loadMenu(_layout.brand.id);
     if (!mounted) return;
     setState(() {
       _categories = menu.categories;

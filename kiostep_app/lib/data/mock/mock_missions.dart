@@ -2,7 +2,7 @@ import '../cafe_models.dart';
 import '../mission_models.dart';
 import '../models.dart';
 
-/// 임시 미션 목록. 실제 미션 내용은 팀 회의 후 확정.
+/// 정해 둔 미션 목록. 카페 미션은 카페마다 하나씩 있고, 그 카페의 실제 메뉴로 채점한다.
 class MockMissions {
   MockMissions._();
 
@@ -13,8 +13,9 @@ class MockMissions {
       title: '아메리카노 한 잔',
       goal: '따뜻한 아메리카노 1잔을 매장에서 먹고 가게 주문하세요.',
       hints: ['처음에 "매장에서 먹어요"를 고르세요.', '커피 탭에서 아메리카노를 찾으세요.'],
+      cafeBrand: 'mega',
       cafeGoal: CafeMissionGoal(dining: DiningOption.dineIn, lines: [
-        CafeMissionLine('americano', '아메리카노', 1, temperature: Temperature.hot),
+        CafeMissionLine('mega-americano', '아메리카노', 1, temperature: Temperature.hot),
       ]),
     ),
     Mission(
@@ -22,20 +23,23 @@ class MockMissions {
       title: '손주와 함께',
       goal: '차가운 카페라떼 1잔과 딸기라떼 1잔을 포장 주문하세요.',
       timeLimitSec: 180,
+      cafeBrand: 'compose',
       cafeGoal: CafeMissionGoal(dining: DiningOption.takeOut, lines: [
-        CafeMissionLine('latte', '카페라떼', 1, temperature: Temperature.iced),
-        CafeMissionLine('strawberry', '딸기라떼', 1),
+        CafeMissionLine('compose-latte', '카페라떼', 1, temperature: Temperature.iced),
+        CafeMissionLine('compose-strawberry', '딸기라떼', 1),
       ]),
     ),
     Mission(
       id: 'cafe3', type: BusinessType.cafe, level: MissionLevel.hard,
       title: '친구들 몫까지',
-      goal: '유자차 2잔, 큰 사이즈 아메리카노 1잔, 치즈케이크 1개를 주문하세요.',
+      goal: '유자티 2잔, 빽사이즈 아메리카노 1잔, 사라다빵 1개를 주문하세요.',
       timeLimitSec: 240,
+      hints: ['빽사이즈 아메리카노는 커피 탭에 따로 있어요.', '사라다빵은 디저트 탭에 있어요.'],
+      cafeBrand: 'paik',
       cafeGoal: CafeMissionGoal(lines: [
-        CafeMissionLine('citron', '유자차', 2),
-        CafeMissionLine('americano', '아메리카노', 1, size: CupSize.large),
-        CafeMissionLine('cake', '치즈케이크', 1),
+        CafeMissionLine('paik-yuja', '유자티', 2),
+        CafeMissionLine('paik-big-americano', '빽사이즈 아메리카노(ICED)', 1),
+        CafeMissionLine('paik-salad-bread', '사라다빵', 1),
       ]),
     ),
     // 기차

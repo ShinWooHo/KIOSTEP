@@ -4,29 +4,28 @@ import 'package:material_ui/material_ui.dart';
 
 import 'cafe_models.dart';
 
-/// 분류(커피·차…) 버튼이 놓이는 자리.
-enum CategoryNav { top, side }
-
-/// 메뉴를 보여 주는 방식.
-enum MenuDisplay { grid, list }
-
-/// 카페 키오스크 화면 구성 한 벌.
-///
-/// 실제 매장마다 키오스크 생김새가 다르므로, 연습을 시작할 때마다
-/// [CafeKioskLayout.next]로 새 구성을 뽑아 주문이 끝날 때까지 그대로 쓴다.
-/// 바뀌는 것: 매장(색·이름), 분류 위치(위/왼쪽), 메뉴 모양(격자/목록), 매장·포장 버튼 순서.
-/// 매장 색은 실제로 자주 보는 카페 키오스크의 색 느낌을 참고했다(이름·로고는 가상).
-/// 글씨 크기와 버튼 크기는 바꾸지 않는다(고령층 가독성 유지).
-class CafeKioskLayout {
-  const CafeKioskLayout({
+/// 연습할 수 있는 카페 한 곳. 시연용으로 실제 저가 커피 세 곳의 이름·메뉴·값을 쓴다.
+/// 간판 색은 각 매장의 색 느낌을 따랐고, 로고와 메뉴 사진은 쓰지 않는다(앱이 그린 그림을 쓴다).
+class CafeBrand {
+  const CafeBrand({
+    required this.id,
+    required this.name,
+    required this.mark,
+    required this.tagline,
     required this.color,
-    required this.storeName,
-    Color? brandColor,
-    this.onBrand = Colors.white,
-    required this.categoryNav,
-    required this.menuStyle,
-    required this.takeOutFirst,
-  }) : brandColor = brandColor ?? color;
+    required this.brandColor,
+    required this.onBrand,
+  });
+
+  /// 서버와 같은 키(paik / mega / compose).
+  final String id;
+  final String name;
+
+  /// 로고 이미지가 없을 때 로고 자리에 적는 한두 글자(실제 로고가 아니다).
+  final String mark;
+
+  /// 첫 화면 간판 아래 한 줄.
+  final String tagline;
 
   /// 흰 바탕 위의 글씨·테두리·작은 채움에 쓰는 진한 색. 흰 글씨가 잘 보여야 한다.
   final Color color;
@@ -37,61 +36,114 @@ class CafeKioskLayout {
   /// [brandColor] 위에 올리는 글씨 색.
   final Color onBrand;
 
-  /// 화면 맨 위에 보이는 매장 이름(가상의 매장).
-  final String storeName;
+  // 파란 간판 + 노란 글씨
+  static const paik = CafeBrand(
+    id: 'paik',
+    name: '빽다방',
+    mark: '빽',
+    tagline: '원조커피와 빽스치노',
+    color: Color(0xFF17358A),
+    brandColor: Color(0xFF17358A),
+    onBrand: Color(0xFFFFE04A),
+  );
+
+  // 노란 간판 + 짙은 갈색 글씨
+  static const mega = CafeBrand(
+    id: 'mega',
+    name: '메가MGC커피',
+    mark: 'M',
+    tagline: '크게 마시는 메가리카노',
+    color: Color(0xFF3A2413),
+    brandColor: Color(0xFFFDD000),
+    onBrand: Color(0xFF3A2413),
+  );
+
+  // 검은 간판 + 노란 글씨
+  static const compose = CafeBrand(
+    id: 'compose',
+    name: '컴포즈커피',
+    mark: 'C',
+    tagline: '갓 내린 커피 한 잔',
+    color: Color(0xFF1C1C1C),
+    brandColor: Color(0xFF1C1C1C),
+    onBrand: Color(0xFFFFDD00),
+  );
+
+  static const List<CafeBrand> all = [paik, mega, compose];
+
+  /// 서버가 준 키로 찾는다. 모르는 키면 null.
+  static CafeBrand? byId(String? id) {
+    for (final b in all) {
+      if (b.id == id) return b;
+    }
+    return null;
+  }
+}
+
+/// 분류(커피·차…) 버튼이 놓이는 자리.
+enum CategoryNav { top, side }
+
+/// 메뉴를 보여 주는 방식.
+enum MenuDisplay { grid, list }
+
+/// 카페 키오스크 화면 구성 한 벌.
+///
+/// 실제 매장마다 키오스크 생김새가 다르므로, 연습을 시작할 때마다
+/// [CafeKioskLayout.next]로 새 구성을 뽑아 주문이 끝날 때까지 그대로 쓴다.
+/// 카페(이름·색·메뉴)는 고른 대로이고, 바뀌는 것은 분류 위치(위/왼쪽), 메뉴 모양(격자/목록),
+/// 매장·포장 버튼 순서다.
+/// 글씨 크기와 버튼 크기는 바꾸지 않는다(고령층 가독성 유지).
+class CafeKioskLayout {
+  const CafeKioskLayout({
+    required this.brand,
+    required this.categoryNav,
+    required this.menuStyle,
+    required this.takeOutFirst,
+  });
+
+  /// 어느 카페인지.
+  final CafeBrand brand;
   final CategoryNav categoryNav;
   final MenuDisplay menuStyle;
 
   /// true면 첫 화면에서 '포장'이 '매장'보다 위에 나온다.
   final bool takeOutFirst;
 
-  /// 기본 구성(앱 원래 모습).
+  Color get color => brand.color;
+  Color get brandColor => brand.brandColor;
+  Color get onBrand => brand.onBrand;
+
+  /// 화면 맨 위에 보이는 매장 이름.
+  String get storeName => brand.name;
+
+  /// 기본 구성.
   static const CafeKioskLayout standard = CafeKioskLayout(
-    color: Color(0xFF1B4F9C),
-    storeName: '스텝 커피',
+    brand: CafeBrand.mega,
     categoryNav: CategoryNav.top,
     menuStyle: MenuDisplay.grid,
     takeOutFirst: false,
   );
 
-  /// 매장 한 곳의 색 묶음: (글씨 색, 간판 색, 간판 글씨 색, 이름).
-  /// 저가 커피 세 곳(메가커피·컴포즈커피·빽다방)의 색 조합을 참고했다.
-  /// 이름과 로고는 모두 가상이다.
-  static const List<(Color, Color, Color, String)> _stores = [
-    // 노란 간판 + 짙은 갈색 글씨 (메가커피 색 느낌)
-    (Color(0xFF3A2413), Color(0xFFFFD400), Color(0xFF3A2413), '옐로 커피'),
-    // 검은 간판 + 노란 글씨 (컴포즈커피 색 느낌)
-    (Color(0xFF1C1C1C), Color(0xFF1C1C1C), Color(0xFFFFDD00), '까망 커피'),
-    // 파란 간판 + 노란 글씨 (빽다방 색 느낌)
-    (Color(0xFF17358A), Color(0xFF17358A), Color(0xFFFFE04A), '파랑다방'),
-  ];
-
   static final Random _random = Random();
   static CafeKioskLayout? _last;
 
-  /// 새 구성을 뽑는다. 바로 전 연습과는 색도, 화면 배치도 다르게 나온다.
-  static CafeKioskLayout next() {
+  /// [brand] 카페의 새 구성을 뽑는다. 바로 전 연습과는 화면 배치가 다르게 나온다.
+  static CafeKioskLayout next(CafeBrand brand) {
     final last = _last;
     while (true) {
-      final (color, brandColor, onBrand, storeName) =
-          _stores[_random.nextInt(_stores.length)];
       final layout = CafeKioskLayout(
-        color: color,
-        brandColor: brandColor,
-        onBrand: onBrand,
-        storeName: storeName,
+        brand: brand,
         categoryNav:
             CategoryNav.values[_random.nextInt(CategoryNav.values.length)],
         menuStyle:
             MenuDisplay.values[_random.nextInt(MenuDisplay.values.length)],
         takeOutFirst: _random.nextBool(),
       );
-      final sameColor = last != null && layout.storeName == last.storeName;
       final sameArrangement =
           last != null &&
           layout.categoryNav == last.categoryNav &&
           layout.menuStyle == last.menuStyle;
-      if (sameColor || sameArrangement) continue;
+      if (sameArrangement) continue;
       return _last = layout;
     }
   }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_settings.dart';
 import '../../core/voice_service.dart';
+import '../../data/cafe_kiosk_layout.dart';
 
 /// 방금 누른 것의 이름을 소리 내어 읽는다(음성 안내를 켰을 때만).
 /// 실제 키오스크에는 없는, 눌린 것을 귀로 확인하게 돕는 기능이다.
@@ -159,6 +160,47 @@ class KioskPanel extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(padding: padding, child: child),
+      ),
+    );
+  }
+}
+
+/// 카페 로고 자리.
+///
+/// `assets/brand/<카페 id>.png`(paik / mega / compose) 이미지가 있으면 그 이미지를,
+/// 없으면 그 카페의 글자 표시([CafeBrand.mark])를 동그라미 안에 보여 준다.
+/// 로고는 각 회사의 상표라 앱에 넣어 두지 않았다.
+class BrandLogo extends StatelessWidget {
+  const BrandLogo({super.key, required this.brand, this.size = 56});
+
+  final CafeBrand brand;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Image.asset(
+        'assets/brand/${brand.id}.png',
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => Container(
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: brand.onBrand,
+          ),
+          child: Text(
+            brand.mark,
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(
+              fontSize: size * 0.5,
+              fontWeight: FontWeight.w900,
+              color: brand.brandColor,
+              height: 1.0,
+            ),
+          ),
+        ),
       ),
     );
   }
