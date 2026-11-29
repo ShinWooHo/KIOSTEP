@@ -6,9 +6,10 @@ import '../data/mission_models.dart';
 /// 미션을 "말로 하기 / 버튼으로 하기" 중 어떻게 할지 고르는 큰 버튼 두 개.
 /// 누르면 고른 것을 읽어 주고 바로 [onPick]을 부른다.
 class InputModeButtons extends StatelessWidget {
-  const InputModeButtons({super.key, required this.onPick});
+  const InputModeButtons({super.key, required this.onPick, this.touchOnly = false});
 
   final ValueChanged<InputMode> onPick;
+  final bool touchOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -17,7 +18,7 @@ class InputModeButtons extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text('어떻게 해 볼까요?', style: Theme.of(context).textTheme.titleLarge),
-        for (final mode in InputMode.values) ...[
+        for (final mode in touchOnly ? const [InputMode.touch] : InputMode.values) ...[
           const SizedBox(height: 10),
           OutlinedButton(
             style: OutlinedButton.styleFrom(
@@ -60,12 +61,13 @@ class InputModeButtons extends StatelessWidget {
 }
 
 /// 방식을 고르는 창을 띄운다. 고르지 않고 닫으면 null.
-Future<InputMode?> askInputMode(BuildContext context) {
+Future<InputMode?> askInputMode(BuildContext context, {bool touchOnly = false}) {
   return showDialog<InputMode>(
     context: context,
     builder: (dialogContext) => AlertDialog(
       scrollable: true,
       content: InputModeButtons(
+          touchOnly: touchOnly,
         onPick: (mode) => Navigator.of(dialogContext).pop(mode),
       ),
       actions: [
