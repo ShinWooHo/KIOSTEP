@@ -7,9 +7,12 @@ import 'cafe_menu_screen.dart';
 import 'cafe_widgets.dart';
 
 /// 카페 연습 1단계: 매장/포장 선택.
-/// 연습을 시작할 때마다 키오스크 화면 구성(색·배치)을 새로 뽑는다.
+/// [brand] 카페의 키오스크로 열고, 연습을 시작할 때마다 화면 배치를 새로 뽑는다.
 class CafeDiningScreen extends StatefulWidget {
-  const CafeDiningScreen({super.key});
+  const CafeDiningScreen({super.key, required this.brand});
+
+  /// 어느 카페에서 주문하는지.
+  final CafeBrand brand;
 
   static const int totalSteps = 4;
 
@@ -19,7 +22,7 @@ class CafeDiningScreen extends StatefulWidget {
 
 class _CafeDiningScreenState extends State<CafeDiningScreen> {
   /// 이 화면에 들어올 때 한 번 뽑아, 주문이 끝날 때까지 같은 구성을 쓴다.
-  final CafeKioskLayout _layout = CafeKioskLayout.next();
+  late final CafeKioskLayout _layout = CafeKioskLayout.next(widget.brand);
 
   void _choose(DiningOption d) {
     sayTap(context, d.label);
@@ -130,7 +133,7 @@ class _WelcomeBanner extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    '갓 내린 커피와 따뜻한 차',
+                    layout.brand.tagline,
                     style: TextStyle(fontSize: 17, color: ink),
                   ),
                 ),
@@ -138,11 +141,7 @@ class _WelcomeBanner extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          const Text(
-            '☕',
-            textScaler: TextScaler.noScaling,
-            style: TextStyle(fontSize: 72),
-          ),
+          BrandLogo(brand: layout.brand, size: 84),
         ],
       ),
     );

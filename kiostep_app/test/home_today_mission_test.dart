@@ -79,7 +79,7 @@ void main() {
 
   testWidgets('오늘의 미션: 카페가 나오면 서버가 없을 때 정해 둔 카페 미션', (tester) async {
     await openHome(tester, 102, _FixedRandom(cafe: true));
-    expect(find.text('☕ 카페'), findsOneWidget);
+    expect(find.text('☕ 메가MGC커피'), findsOneWidget); // 카페 미션은 어느 카페인지 보여 준다
     expect(find.text('아메리카노 한 잔'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

@@ -18,7 +18,7 @@ void main() {
     final grade = gradeCafeMission(
       mission('cafe1'),
       order(DiningOption.dineIn, [
-        CartItem(item: menu('americano'), temperature: Temperature.hot),
+        CartItem(item: menu('mega-americano'), temperature: Temperature.hot),
       ]),
       30,
     )!;
@@ -30,7 +30,7 @@ void main() {
     final grade = gradeCafeMission(
       mission('cafe1'),
       order(DiningOption.takeOut, [
-        CartItem(item: menu('americano'), temperature: Temperature.iced),
+        CartItem(item: menu('mega-americano'), temperature: Temperature.iced),
       ]),
       30,
     )!;
@@ -42,8 +42,8 @@ void main() {
     final grade = gradeCafeMission(
       mission('cafe1'),
       order(DiningOption.dineIn, [
-        CartItem(item: menu('americano'), temperature: Temperature.hot),
-        CartItem(item: menu('cookie')),
+        CartItem(item: menu('mega-americano'), temperature: Temperature.hot),
+        CartItem(item: menu('mega-macaron')),
       ]),
       30,
     )!;
@@ -55,7 +55,7 @@ void main() {
     final grade = gradeCafeMission(
       mission('cafe2'),
       order(DiningOption.takeOut, [
-        CartItem(item: menu('americano'), temperature: Temperature.hot),
+        CartItem(item: menu('mega-americano'), temperature: Temperature.hot),
       ]),
       30,
     )!;
@@ -67,8 +67,8 @@ void main() {
     final grade = gradeCafeMission(
       mission('cafe1'),
       order(DiningOption.dineIn, [
-        CartItem(item: menu('americano'), temperature: Temperature.hot),
-        CartItem(item: menu('americano'), temperature: Temperature.iced),
+        CartItem(item: menu('mega-americano'), temperature: Temperature.hot),
+        CartItem(item: menu('mega-americano'), temperature: Temperature.iced),
       ]),
       30,
     )!;
@@ -80,13 +80,10 @@ void main() {
     final grade = gradeCafeMission(
       mission('cafe3'),
       order(DiningOption.takeOut, [
-        CartItem(item: menu('citron'), temperature: Temperature.hot),
-        CartItem(item: menu('citron'), temperature: Temperature.iced),
-        CartItem(
-            item: menu('americano'),
-            temperature: Temperature.hot,
-            size: CupSize.large),
-        CartItem(item: menu('cake')),
+        CartItem(item: menu('paik-yuja'), temperature: Temperature.hot),
+        CartItem(item: menu('paik-yuja'), temperature: Temperature.iced),
+        CartItem(item: menu('paik-big-americano')),
+        CartItem(item: menu('paik-salad-bread')),
       ]),
       100,
     )!;
@@ -97,8 +94,8 @@ void main() {
     final grade = gradeCafeMission(
       mission('cafe2'),
       order(DiningOption.takeOut, [
-        CartItem(item: menu('latte'), temperature: Temperature.iced),
-        CartItem(item: menu('strawberry'), temperature: Temperature.iced),
+        CartItem(item: menu('compose-latte'), temperature: Temperature.iced),
+        CartItem(item: menu('compose-strawberry')),
       ]),
       181,
     )!;

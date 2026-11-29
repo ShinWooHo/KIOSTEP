@@ -106,8 +106,10 @@ class CafePaymentScreen extends StatelessWidget {
     final grade = mission == null
         ? null
         : gradeCafeMission(mission, order, elapsedSec);
+    // 크레딧이 걸린 미션을 해냈으면 서버가 주문을 다시 확인해 크레딧을 준다(F-CR02).
+    MissionCredit? credit;
     if (mission != null && grade != null) {
-      await MissionRepository().saveResult(
+      credit = await MissionRepository().saveResult(
         mission: mission,
         grade: grade,
         cafeOrderId: orderId,
@@ -118,6 +120,8 @@ class CafePaymentScreen extends StatelessWidget {
       orderNo: orderId?.toString() ?? '127',
       payLabel: method.label,
       grade: grade,
+      credit: credit ?? MissionCredit.none,
+      creditAmount: mission?.credit ?? 0,
     );
   }
 

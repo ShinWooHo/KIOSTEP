@@ -3,8 +3,11 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_theme.dart';
+import '../../core/format.dart';
 import '../../core/practice_flow.dart';
 import '../../data/auth_repository.dart';
+import '../../data/cafe_kiosk_layout.dart';
+import '../../data/credit_repository.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
 import '../../data/mock/mock_missions.dart';
@@ -14,6 +17,8 @@ import '../../widgets/big_choice_button.dart';
 import '../../widgets/input_mode_buttons.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import '../../widgets/mission_steps.dart';
+import 'credit_shop_screen.dart';
+import 'face_check_dialog.dart';
 import 'mission_history_screen.dart';
 import 'mode_select_screen.dart';
 
@@ -21,7 +26,9 @@ import 'mode_select_screen.dart';
 /// 맨 위에 '오늘의 미션'(카페 또는 기차 중 무작위)을 크게 보여 주고,
 /// 그 아래에 업종 세 개를 한 줄로, 맨 아래에 내 미션 기록을 둔다.
 /// 나이가 확인되지 않은 회원에게는 맨 위에 '크레딧을 쌓을 수 없어요' 카드를 보여 주고,
-/// 거기서 언제든 얼굴로 다시 확인할 수 있다(F-A01).
+/// 거기서 언제든 얼굴로 다시 확인할 수 있다(F-A01). 확인한 지 일주일이 지난 회원에게는
+/// 들어오자마자 다시 확인하겠냐고 묻는다(F-A02).
+/// 오늘의 미션을 해내면 하루에 한 번 크레딧을 받고(F-CR02), 가진 크레딧은 오른쪽 위에 보인다.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.random});
 
@@ -45,6 +52,12 @@ class _HomeScreenState extends State<HomeScreen> {
   /// 오늘의 미션을 오늘 이미 성공했는지. 서버 기록으로 확인한다.
   bool _doneToday = false;
 
+  /// 오늘 미션 크레딧을 이미 받았는지(하루 한 번).
+  bool _earnedToday = false;
+
+  /// 일주일이 지나 다시 확인하겠냐고 이미 물어본 회원. 앱을 켜 둔 동안 한 번만 묻는다.
+  static int? _askedReverifyFor;
+
   /// 오늘 날짜 + 회원. 날이 바뀌거나 다른 회원이 로그인하면 미션을 새로 만든다.
   String get _todayKey {
     final now = DateTime.now();
@@ -60,6 +73,35 @@ class _HomeScreenState extends State<HomeScreen> {
     } else {
       _makeToday();
     }
+    _refreshMember(askReverify: true);
+  }
+
+  /// 가진 크레딧과 나이 확인 상태를 서버에서 다시 읽는다. 서버에 못 붙으면 그대로 둔다.
+  Future<void> _refreshMember({bool askReverify = false}) async {
+    final id = _member?.memberId;
+    if (id == null) return;
+    final fresh = await AuthRepository().refresh();
+    final credit = await CreditRepository().fetch(id);
+    if (!mounted) return;
+    setState(() {
+      if (fresh != null) _member = fresh;
+      if (credit != null) _earnedToday = credit.earnedToday;
+    });
+    if (askReverify && fresh != null && fresh.ageVerifyExpired) {
+      _askReverify(fresh);
+    }
+  }
+
+  /// F-A02 나이를 확인한 지 일주일이 지난 회원에게 다시 확인하겠냐고 묻는다.
+  /// 건너뛰어도 앱은 그대로 쓸 수 있고, 맨 위 카드에서 언제든 다시 할 수 있다.
+  Future<void> _askReverify(Member member) async {
+    if (_askedReverifyFor == member.memberId) return;
+    _askedReverifyFor = member.memberId;
+    final verified = await showFaceCheckDialog(
+      context,
+      memberId: member.memberId,
+    );
+    if (verified && mounted) _ageVerified();
   }
 
   late final Random _random = widget.random ?? Random();
@@ -75,8 +117,9 @@ class _HomeScreenState extends State<HomeScreen> {
     });
     final type = _random.nextBool() ? BusinessType.cafe : BusinessType.train;
     final repository = MissionRepository();
+    // 카페는 오늘의 미션으로 받아야 해냈을 때 크레딧이 쌓인다. 기차 미션에는 아직 크레딧이 없다.
     final made = type == BusinessType.cafe
-        ? await repository.generateCafeMission()
+        ? await repository.generateCafeMission(daily: true)
         : await repository.generateTrainMission();
     if (!mounted) return;
     final mission = made ?? _fixedMission(type, not: before);
@@ -123,7 +166,23 @@ class _HomeScreenState extends State<HomeScreen> {
     await Navigator.of(context)
         .push(practiceFlowRoute((_) => practiceFirstScreen(mission.type)));
     endMission(); // 이 화면으로 돌아오면 미션 종료
-    if (mounted) _checkDone();
+    if (!mounted) return;
+    _checkDone();
+    _refreshMember(); // 크레딧을 받았으면 오른쪽 위 숫자가 바뀐다
+  }
+
+  Future<void> _openShop() async {
+    final member = _member;
+    if (member == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CreditShopScreen(
+          memberId: member.memberId,
+          ageVerified: member.ageVerified,
+        ),
+      ),
+    );
+    if (mounted) _refreshMember();
   }
 
   /// 나이가 확인됐다. 다른 화면도 알 수 있게 로그인한 회원 정보까지 바꿔 둔다.
@@ -131,6 +190,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final verified = _member?.withAgeVerified();
     AuthRepository.current = verified;
     setState(() => _member = verified);
+    _refreshMember();
   }
 
   void _logout() {
@@ -145,6 +205,9 @@ class _HomeScreenState extends State<HomeScreen> {
     return KioskScaffold(
       title: '키오스텝',
       guide: name == null ? '오늘의 미션에 도전해 보세요.' : '$name님, 오늘의 미션에 도전해 보세요.',
+      trailing: member == null
+          ? null
+          : _CreditChip(credit: member.credit, onTap: _openShop),
       body: ListView(
         padding: const EdgeInsets.all(AppTheme.pagePadding),
         children: [
@@ -152,12 +215,15 @@ class _HomeScreenState extends State<HomeScreen> {
             AgeVerifyCard(
               memberId: member.memberId,
               onVerified: _ageVerified,
+              expired: member.ageVerifyExpired,
             ),
             const SizedBox(height: 16),
           ],
           _TodayMissionCard(
             mission: _today,
             done: _doneToday,
+            earnedToday: _earnedToday,
+            canEarn: member != null && member.ageVerified,
             onStart: _startToday,
             onReroll: _makeToday,
           ),
@@ -193,6 +259,15 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const SizedBox(height: 24),
+          if (member != null) ...[
+            BigChoiceButton(
+              leading: '🎁',
+              label: '크레딧샵',
+              subtitle: '모은 크레딧을 교환권으로 바꿔요',
+              onTap: _openShop,
+            ),
+            const SizedBox(height: 16),
+          ],
           BigChoiceButton(
             leading: '📋',
             label: '내 미션 기록',
@@ -264,6 +339,8 @@ class _TodayMissionCard extends StatelessWidget {
   const _TodayMissionCard({
     required this.mission,
     required this.done,
+    required this.earnedToday,
+    required this.canEarn,
     required this.onStart,
     required this.onReroll,
   });
@@ -271,6 +348,12 @@ class _TodayMissionCard extends StatelessWidget {
   /// 만드는 중이면 null.
   final Mission? mission;
   final bool done;
+
+  /// 오늘 미션 크레딧을 이미 받았는지.
+  final bool earnedToday;
+
+  /// 나이 확인이 유효해 크레딧을 받을 수 있는 회원인지.
+  final bool canEarn;
   final VoidCallback onStart;
   final VoidCallback onReroll;
 
@@ -340,7 +423,9 @@ class _TodayMissionCard extends StatelessWidget {
               ),
               const Spacer(),
               Text(
-                '${mission.type.emoji} ${mission.type.label}',
+                // 카페 미션은 어느 카페에서 하는지 보여 준다.
+                '${mission.type.emoji} '
+                '${CafeBrand.byId(mission.cafeBrand)?.name ?? mission.type.label}',
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
@@ -376,6 +461,21 @@ class _TodayMissionCard extends StatelessWidget {
             ].join('  ·  '),
             style: const TextStyle(fontSize: 18, color: Colors.white70),
           ),
+          if (mission.credit > 0) ...[
+            const SizedBox(height: 10),
+            Text(
+              earnedToday
+                  ? '💰 오늘 크레딧은 받았어요. 내일 또 받을 수 있어요.'
+                  : canEarn
+                  ? '💰 해내면 ${credits(mission.credit)}을 받아요 (하루 한 번)'
+                  : '💰 나이를 확인하면 ${credits(mission.credit)}을 받을 수 있어요',
+              style: const TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.accent,
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           if (done)
             const Padding(
@@ -408,6 +508,41 @@ class _TodayMissionCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 맨 위 줄 오른쪽에 작게 보이는 가진 크레딧(F-CR01). 누르면 크레딧샵으로 간다.
+class _CreditChip extends StatelessWidget {
+  const _CreditChip({required this.credit, required this.onTap});
+
+  final int credit;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final amount = credits(credit);
+    return Padding(
+      padding: const EdgeInsets.only(right: 4),
+      child: Tooltip(
+        message: '내 크레딧 $amount',
+        child: ActionChip(
+          onPressed: onTap,
+          avatar: const Text('💰', textScaler: TextScaler.noScaling),
+          label: Text(
+            // 좁은 자리라 숫자만 보여 준다.
+            amount.replaceAll(' 크레딧', ''),
+            textScaler: TextScaler.noScaling,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: Colors.black87,
+            ),
+          ),
+          backgroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+        ),
       ),
     );
   }

@@ -10,6 +10,8 @@ class Member {
     required this.name,
     this.birthYear,
     this.ageVerified = false,
+    this.ageVerifyExpired = false,
+    this.credit = 0,
   });
 
   final int memberId;
@@ -17,8 +19,15 @@ class Member {
   final String name;
   final int? birthYear;
 
-  /// F-A01 얼굴이 출생연도와 맞는다고 확인됐는지. 확인된 회원만 크레딧을 쌓을 수 있다.
+  /// F-A01 얼굴이 출생연도와 맞는다고 확인됐고, 그 확인이 아직 유효한지(일주일).
+  /// 유효한 회원만 크레딧을 쌓고 쓸 수 있다.
   final bool ageVerified;
+
+  /// F-A02 확인한 적은 있지만 일주일이 지나 다시 확인해야 하는지.
+  final bool ageVerifyExpired;
+
+  /// F-CR01 지금 가진 크레딧.
+  final int credit;
 
   factory Member.fromJson(Map<String, dynamic> json) => Member(
         memberId: json['memberId'] as int,
@@ -26,6 +35,8 @@ class Member {
         name: json['name'] as String,
         birthYear: json['birthYear'] as int?,
         ageVerified: json['ageVerified'] as bool? ?? false,
+        ageVerifyExpired: json['ageVerifyExpired'] as bool? ?? false,
+        credit: json['credit'] as int? ?? 0,
       );
 
   /// 나이 확인을 마친 같은 회원.
@@ -35,6 +46,7 @@ class Member {
         name: name,
         birthYear: birthYear,
         ageVerified: true,
+        credit: credit,
       );
 }
 
@@ -45,7 +57,7 @@ class AuthException implements Exception {
 }
 
 /// 회원 백엔드(Spring Boot) 연동.
-/// F-M01 회원가입 / F-M02 로그인.
+/// F-M01 회원가입 / F-M02 로그인 / F-M03 내 정보.
 /// 카페 메뉴와 달리 목업으로 떨어지지 않는다. 서버에 못 붙으면 실패로 알린다.
 class AuthRepository {
   AuthRepository({Dio? dio}) : _dio = dio ?? _defaultDio();
@@ -87,6 +99,24 @@ class AuthRepository {
     });
     current = member;
     return member;
+  }
+
+  /// F-M03 로그인한 회원의 지금 정보(가진 크레딧, 나이 확인이 유효한지)를 서버에서 다시 읽어
+  /// [current]를 바꾼다. 로그인하지 않았거나 서버에 못 붙으면 null.
+  Future<Member?> refresh() async {
+    final member = current;
+    if (member == null) return null;
+    try {
+      final res = await _dio.get<Map<String, dynamic>>(
+        '/api/members/${member.memberId}',
+      );
+      final fresh = Member.fromJson(res.data!);
+      // 기다리는 사이에 로그아웃했거나 다른 회원이 됐으면 건드리지 않는다.
+      if (current?.memberId != fresh.memberId) return null;
+      return current = fresh;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<Member> _post(String path, Map<String, dynamic> body) async {

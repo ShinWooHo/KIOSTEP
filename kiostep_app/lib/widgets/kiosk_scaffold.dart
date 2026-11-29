@@ -29,6 +29,7 @@ class KioskScaffold extends StatefulWidget {
     this.brandIcon = Icons.local_cafe,
     this.stepLabels,
     this.onVoice,
+    this.trailing,
     this.stepName,
   });
 
@@ -63,6 +64,9 @@ class KioskScaffold extends StatefulWidget {
 
   /// 음성 인식 결과를 화면에서 처리. 알아들었으면 true를 돌려주세요.
   final Future<bool> Function(String heard)? onVoice;
+
+  /// 맨 위 줄 오른쪽, 버튼들 앞에 두는 작은 위젯(예: 가진 크레딧).
+  final Widget? trailing;
 
   /// 미션 기록에 남길 단계 이름. 없으면 [stepLabels]의 [step]번째 이름을 쓰고,
   /// 그것도 없으면 이 화면은 기록하지 않는다.
@@ -182,6 +186,7 @@ class _KioskScaffoldState extends State<KioskScaffold> {
           )
               : Text(widget.title),
           actions: [
+            ?widget.trailing,
             IconButton(
               tooltip: '안내 다시 듣기',
               iconSize: 32,

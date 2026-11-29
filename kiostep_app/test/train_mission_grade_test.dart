@@ -140,7 +140,7 @@ void main() {
         ..dining = DiningOption.takeOut
         ..cart.add(
           CartItem(
-            item: MockCafeData.items.firstWhere((m) => m.id == 'americano'),
+            item: MockCafeData.items.firstWhere((m) => m.id == 'mega-americano'),
             temperature: Temperature.iced,
           ),
         ),

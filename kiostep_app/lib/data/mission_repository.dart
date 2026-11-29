@@ -9,7 +9,7 @@ import 'mission_tracker.dart';
 import 'models.dart';
 
 /// 미션 백엔드(Spring Boot) 연동.
-/// F-MS01 미션 결과 저장 / F-MS02 기록 조회 / F-MS03 새 미션 만들기.
+/// F-MS01 미션 결과 저장 / F-MS02 기록 조회 / F-MS03 새 미션 만들기 / F-CR02 오늘의 미션 크레딧.
 class MissionRepository {
   MissionRepository({Dio? dio}) : _dio = dio ?? _defaultDio();
 
@@ -23,16 +23,17 @@ class MissionRepository {
     ),
   );
 
-  /// F-MS01 채점 결과를 서버에 남긴다. 저장됐으면 true.
-  /// 서버에 못 붙어도 화면은 그대로 진행한다(결과는 화면에만 보인다).
-  Future<bool> saveResult({
+  /// F-MS01 채점 결과를 서버에 남긴다. 서버에 못 붙으면 null(화면은 그대로 진행한다).
+  /// 크레딧이 걸린 오늘의 미션을 해냈으면 서버가 주문을 다시 확인해 크레딧을 주고,
+  /// 그 결과([MissionCredit])를 돌려준다. 크레딧과 상관없는 결과면 [MissionCredit.none].
+  Future<MissionCredit?> saveResult({
     required Mission mission,
     required MissionGrade grade,
     int? cafeOrderId,
     List<MissionStepRecord> steps = const [],
   }) async {
     try {
-      await _dio.post<Map<String, dynamic>>(
+      final res = await _dio.post<Map<String, dynamic>>(
         '/api/missions/results',
         data: {
           'memberId': AuthRepository.current?.memberId,
@@ -47,19 +48,30 @@ class MissionRepository {
           'steps': [for (final s in steps) s.toJson()],
         },
       );
-      return true;
+      return switch (res.data?['credit']) {
+        'EARNED' => MissionCredit.earned,
+        'ALREADY_TODAY' => MissionCredit.alreadyToday,
+        'NOT_VERIFIED' => MissionCredit.notVerified,
+        _ => MissionCredit.none,
+      };
     } catch (_) {
-      return false;
+      return null;
     }
   }
 
-  /// F-MS03 서버(AI)가 새로 만든 카페 미션. 부를 때마다 다른 미션이 온다.
+  /// F-MS03 서버(AI)가 새로 만든 카페 미션. 부를 때마다 다른 미션이 온다(카페도 서버가 고른다).
   /// 서버에 못 붙으면 null(호출부가 정해 둔 미션을 대신 쓴다).
-  Future<Mission?> generateCafeMission() async {
+  /// [daily]가 true이고 로그인한 회원이면 그 회원의 오늘의 미션이 되어, 해내면 크레딧을 받는다.
+  Future<Mission?> generateCafeMission({bool daily = false}) async {
+    final memberId = AuthRepository.current?.memberId;
     try {
       final res = await _dio.post<Map<String, dynamic>>(
         '/api/missions/generate',
-        queryParameters: {'businessType': 'cafe'},
+        queryParameters: {
+          'businessType': 'cafe',
+          'memberId': ?memberId,
+          if (daily) 'daily': true,
+        },
         // 서버가 AI 답을 기다리는 시간(15초)보다 조금 길게 잡는다.
         options: Options(receiveTimeout: const Duration(seconds: 20)),
       );
@@ -118,6 +130,21 @@ class MissionRepository {
   }
 }
 
+/// F-CR02 미션 결과를 보냈을 때 크레딧이 어떻게 됐는지.
+enum MissionCredit {
+  /// 크레딧과 상관없는 결과(오늘의 미션이 아니거나 실패)
+  none,
+
+  /// 크레딧을 받았다
+  earned,
+
+  /// 오늘은 이미 받았다
+  alreadyToday,
+
+  /// 나이 확인이 안 됐거나 일주일이 지나 받지 못했다
+  notVerified,
+}
+
 /// 서버가 만든 미션의 번호는 이 말로 시작한다(예: ai-cafe-1795354164, ai-train-1795354164).
 const String generatedMissionIdPrefix = 'ai-';
 
@@ -131,6 +158,8 @@ Mission generatedCafeMissionFromJson(Map<String, dynamic> json) {
     title: json['title'] as String,
     goal: json['goal'] as String,
     story: json['situation'] as String?,
+    cafeBrand: json['brand'] as String?,
+    credit: json['credit'] as int? ?? 0,
     // 한 줄 글이 모든 메뉴에 있을 때만 목록으로 보여 준다(없으면 goal 문장을 쓴다).
     steps: lines.every((l) => l['text'] is String)
         ? [
@@ -160,11 +189,6 @@ Mission generatedCafeMissionFromJson(Map<String, dynamic> json) {
             temperature: switch (l['temperature']) {
               'hot' => Temperature.hot,
               'iced' => Temperature.iced,
-              _ => null,
-            },
-            size: switch (l['size']) {
-              'large' => CupSize.large,
-              'regular' => CupSize.regular,
               _ => null,
             },
           ),
