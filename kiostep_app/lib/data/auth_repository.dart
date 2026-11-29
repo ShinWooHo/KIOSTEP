@@ -9,6 +9,7 @@ class Member {
     required this.loginId,
     required this.name,
     this.birthYear,
+    this.ageVerified = false,
   });
 
   final int memberId;
@@ -16,11 +17,24 @@ class Member {
   final String name;
   final int? birthYear;
 
+  /// F-A01 얼굴이 출생연도와 맞는다고 확인됐는지. 확인된 회원만 크레딧을 쌓을 수 있다.
+  final bool ageVerified;
+
   factory Member.fromJson(Map<String, dynamic> json) => Member(
         memberId: json['memberId'] as int,
         loginId: json['loginId'] as String,
         name: json['name'] as String,
         birthYear: json['birthYear'] as int?,
+        ageVerified: json['ageVerified'] as bool? ?? false,
+      );
+
+  /// 나이 확인을 마친 같은 회원.
+  Member withAgeVerified() => Member(
+        memberId: memberId,
+        loginId: loginId,
+        name: name,
+        birthYear: birthYear,
+        ageVerified: true,
       );
 }
 
@@ -53,7 +67,7 @@ class AuthRepository {
     required String loginId,
     required String password,
     required String name,
-    int? birthYear,
+    required int birthYear,
   }) =>
       _post('/api/auth/signup', {
         'loginId': loginId,

@@ -1,19 +1,36 @@
+import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_theme.dart';
 import '../../data/auth_repository.dart';
+import '../../data/face_repository.dart';
 import '../../widgets/kiosk_scaffold.dart';
+import 'face_check_dialog.dart';
 
-/// F-M01 회원가입. 서버(DB)에 회원을 저장한다. 출생연도는 선택.
+/// F-M01 회원가입. 서버(DB)에 회원을 저장한다.
+///
+/// 가입하면 곧바로 작은 창을 띄워 얼굴이 출생연도와 맞는지 확인한다(F-A01).
+/// 확인되지 않아도 가입은 되지만 크레딧은 쌓을 수 없고, 그렇다고 알려 준다.
 class SignupScreen extends StatefulWidget {
-  const SignupScreen({super.key});
+  const SignupScreen({
+    super.key,
+    this.repository,
+    this.faceRepository,
+    this.takePhoto,
+  });
+
+  /// 테스트에서 가짜 서버와 카메라를 넣는 자리.
+  final AuthRepository? repository;
+  final FaceRepository? faceRepository;
+  final Future<Uint8List> Function()? takePhoto;
 
   @override
   State<SignupScreen> createState() => _SignupScreenState();
 }
 
 class _SignupScreenState extends State<SignupScreen> {
-  final _repository = AuthRepository();
+  late final AuthRepository _repository =
+      widget.repository ?? AuthRepository();
   final _name = TextEditingController();
   final _id = TextEditingController();
   final _pw = TextEditingController();
@@ -36,11 +53,10 @@ class _SignupScreenState extends State<SignupScreen> {
     if (name.isEmpty) return '이름을 입력해 주세요.';
     if (id.length < 4) return '아이디는 4자 이상으로 정해 주세요.';
     if (pw.length < 4) return '비밀번호는 4자 이상으로 정해 주세요.';
-    if (birthYear.isNotEmpty) {
-      final year = int.tryParse(birthYear);
-      if (year == null || year < 1900 || year > DateTime.now().year) {
-        return '출생연도를 다시 확인해 주세요. (예: 1955)';
-      }
+    if (birthYear.isEmpty) return '출생연도를 입력해 주세요. (예: 1955)';
+    final year = int.tryParse(birthYear);
+    if (year == null || year < 1900 || year > DateTime.now().year) {
+      return '출생연도를 다시 확인해 주세요. (예: 1955)';
     }
     return null;
   }
@@ -61,20 +77,32 @@ class _SignupScreenState extends State<SignupScreen> {
       _error = null;
     });
     try {
-      await _repository.signup(
+      final member = await _repository.signup(
         loginId: id,
         password: pw,
         name: name,
-        birthYear: birthYear.isEmpty ? null : int.parse(birthYear),
+        birthYear: int.parse(birthYear),
       );
       if (!mounted) return;
+      final verified = await showFaceCheckDialog(
+        context,
+        memberId: member.memberId,
+        repository: widget.faceRepository,
+        takePhoto: widget.takePhoto,
+      );
+      if (!mounted) return;
+      final credit = verified
+          ? '나이가 확인되어 미션을 깨면 크레딧이 쌓여요.'
+          : '얼굴 인식이 되지 않아서 크레딧은 쌓을 수 없어요.';
       await showDialog<void>(
         context: context,
         barrierDismissible: false,
         builder: (context) => AlertDialog(
           title: const Text('가입이 끝났어요'),
-          content: Text('$name 님, 환영합니다.\n이제 "시작하기"를 눌러 로그인해 주세요.',
-              style: const TextStyle(fontSize: 20)),
+          content: Text(
+            '$name 님, 환영합니다.\n$credit\n이제 "시작하기"를 눌러 로그인해 주세요.',
+            style: const TextStyle(fontSize: 20),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
@@ -98,7 +126,7 @@ class _SignupScreenState extends State<SignupScreen> {
   Widget build(BuildContext context) {
     return KioskScaffold(
       title: '회원가입',
-      guide: '이름과 아이디, 비밀번호를 정해 주세요.',
+      guide: '이름과 아이디, 비밀번호, 출생연도를 적어 주세요.',
       body: ListView(
         padding: const EdgeInsets.all(AppTheme.pagePadding),
         children: [
@@ -133,8 +161,7 @@ class _SignupScreenState extends State<SignupScreen> {
             enabled: !_busy,
             keyboardType: TextInputType.number,
             style: const TextStyle(fontSize: 22),
-            decoration:
-                const InputDecoration(labelText: '출생연도 (선택, 예: 1955)'),
+            decoration: const InputDecoration(labelText: '출생연도 (예: 1955)'),
           ),
           if (_error != null) ...[
             const SizedBox(height: 16),

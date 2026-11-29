@@ -9,6 +9,7 @@ import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
 import '../../data/mock/mock_missions.dart';
 import '../../data/models.dart';
+import '../../widgets/age_verify_card.dart';
 import '../../widgets/big_choice_button.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import '../../widgets/mission_steps.dart';
@@ -18,6 +19,8 @@ import 'mode_select_screen.dart';
 /// 로그인한 회원의 첫 화면.
 /// 맨 위에 '오늘의 미션'(서버의 AI가 새로 만든 카페 미션)을 크게 보여 주고,
 /// 그 아래에 업종 세 개를 한 줄로, 맨 아래에 내 미션 기록을 둔다.
+/// 나이가 확인되지 않은 회원에게는 맨 위에 '크레딧을 쌓을 수 없어요' 카드를 보여 주고,
+/// 거기서 언제든 얼굴로 다시 확인할 수 있다(F-A01).
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -26,7 +29,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final Member? _member = AuthRepository.current;
+  Member? _member = AuthRepository.current;
 
   /// 한 번 만든 오늘의 미션은 앱을 켜 둔 동안 그대로 둔다(화면을 오갈 때마다 바뀌지 않게).
   static Mission? _cached;
@@ -108,6 +111,13 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) _checkDone();
   }
 
+  /// 나이가 확인됐다. 다른 화면도 알 수 있게 로그인한 회원 정보까지 바꿔 둔다.
+  void _ageVerified() {
+    final verified = _member?.withAgeVerified();
+    AuthRepository.current = verified;
+    setState(() => _member = verified);
+  }
+
   void _logout() {
     AuthRepository.current = null;
     Navigator.of(context).popUntil((route) => route.isFirst);
@@ -115,13 +125,21 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final name = _member?.name;
+    final member = _member;
+    final name = member?.name;
     return KioskScaffold(
       title: '키오스텝',
       guide: name == null ? '오늘의 미션에 도전해 보세요.' : '$name님, 오늘의 미션에 도전해 보세요.',
       body: ListView(
         padding: const EdgeInsets.all(AppTheme.pagePadding),
         children: [
+          if (member != null && !member.ageVerified) ...[
+            AgeVerifyCard(
+              memberId: member.memberId,
+              onVerified: _ageVerified,
+            ),
+            const SizedBox(height: 16),
+          ],
           _TodayMissionCard(
             mission: _today,
             done: _doneToday,
