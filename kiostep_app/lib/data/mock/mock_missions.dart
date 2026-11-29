@@ -38,24 +38,31 @@ class MockMissions {
         CafeMissionLine('cake', '치즈케이크', 1),
       ]),
     ),
-    // 기차
+    // 기차 (연습에서는 늘 서울역에서 출발한다)
     Mission(
       id: 'train1', type: BusinessType.train, level: MissionLevel.easy,
       title: '서울에서 대전까지',
-      goal: '오늘 서울 → 대전 기차표를 어른 1명으로 고르세요.',
-      hints: ['출발역은 "서울"이에요.'],
+      goal: '내일 대전 가는 기차표를 어른 1명으로 사세요.',
+      hints: ['처음 화면에서 "승차권 사기"를 누르세요.', '날짜 화면에서 "내일"을 누르세요.'],
+      trainGoal: TrainMissionGoal(arrival: '대전', dayOffset: 1, adults: 1),
     ),
     Mission(
       id: 'train2', type: BusinessType.train, level: MissionLevel.normal,
       title: '부부 여행',
-      goal: '내일 용산 → 광주송정 기차표를 경로 2명으로 고르세요.',
+      goal: '내일 동대구 가는 기차표를 경로 2명으로 사세요.',
       timeLimitSec: 240,
+      hints: ['인원 화면에서 어른은 0명, 경로는 2명으로 바꾸세요.'],
+      trainGoal: TrainMissionGoal(arrival: '동대구', dayOffset: 1, seniors: 2),
     ),
     Mission(
       id: 'train3', type: BusinessType.train, level: MissionLevel.hard,
       title: '오전 KTX 타기',
-      goal: '모레 서울 → 부산, 오전 11시 이전 KTX를 어른 1명·어린이 1명으로 고르세요.',
+      goal: '모레 부산 가는 오전 11시 전 빠른 열차를 어른 1명·어린이 1명으로 사세요.',
       timeLimitSec: 300,
+      trainGoal: TrainMissionGoal(
+        arrival: '부산', dayOffset: 2, adults: 1, children: 1,
+        kind: TrainKind.fast, departBeforeHour: 11,
+      ),
     ),
     // 병원
     Mission(
