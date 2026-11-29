@@ -39,10 +39,13 @@ CREATE TABLE cafe_menu_item
 CREATE TABLE cafe_order
 (
     id          BIGINT NOT NULL AUTO_INCREMENT,
+    member_id   BIGINT NULL,
     created_at  DATETIME(6) NULL,
     dining      ENUM('DINE_IN','TAKE_OUT') NULL,
     total_price INT    NOT NULL,
-    PRIMARY KEY (id)
+    PRIMARY KEY (id),
+    KEY idx_cafe_order_member (member_id),
+    CONSTRAINT fk_cafe_order_member FOREIGN KEY (member_id) REFERENCES member (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE cafe_order_line
@@ -117,4 +120,43 @@ CREATE TABLE train_reservation
     KEY                 idx_train_reservation_member (member_id),
     CONSTRAINT fk_train_reservation_member FOREIGN KEY (member_id) REFERENCES member (id),
     CONSTRAINT fk_train_reservation_schedule FOREIGN KEY (schedule_id) REFERENCES train_schedule (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- ── 미션 ─────────────────────────────────────────────
+CREATE TABLE mission_result
+(
+    id            BIGINT       NOT NULL AUTO_INCREMENT,
+    member_id     BIGINT       NULL,
+    mission_id    VARCHAR(30)  NOT NULL,
+    business_type VARCHAR(20)  NOT NULL,
+    success       BIT(1)       NOT NULL,
+    elapsed_sec   INT          NOT NULL,
+    fail_reason   VARCHAR(500) NULL,
+    cafe_order_id BIGINT       NULL,
+    input_mode    VARCHAR(10)  NULL,
+    created_at    DATETIME(6)  NULL,
+    PRIMARY KEY (id),
+    KEY idx_mission_result_member (member_id),
+    CONSTRAINT fk_mission_result_member FOREIGN KEY (member_id) REFERENCES member (id),
+    CONSTRAINT fk_mission_result_cafe_order FOREIGN KEY (cafe_order_id) REFERENCES cafe_order (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+
+-- 미션 단계별 기록 (머문 시간, 실수, 누른 횟수, 음성 시도/성공)
+CREATE TABLE mission_step_log
+(
+    id                BIGINT      NOT NULL AUTO_INCREMENT,
+    mission_result_id BIGINT      NOT NULL,
+    step_order        INT         NOT NULL,
+    step_name         VARCHAR(20) NOT NULL,
+    duration_ms       INT         NOT NULL,
+    mistake_count     INT         NOT NULL DEFAULT 0,
+    touch_count       INT         NOT NULL DEFAULT 0,
+    voice_try         INT         NOT NULL DEFAULT 0,
+    voice_ok          INT         NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    KEY idx_mission_step_log_result (mission_result_id),
+    CONSTRAINT fk_mission_step_log_result FOREIGN KEY (mission_result_id) REFERENCES mission_result (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

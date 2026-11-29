@@ -1,8 +1,10 @@
 package com.example.kiostep.mission;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+import com.example.kiostep.mission.domain.MissionStepLog;
+import com.example.kiostep.mission.repository.MissionStepLogRepository;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
 import com.example.kiostep.cafe.dto.OrderRequest;
 import com.example.kiostep.cafe.service.CafeService;
 import com.example.kiostep.member.dto.SignupRequest;
@@ -30,6 +32,27 @@ class MissionServiceTest {
 
     @Autowired
     CafeService cafeService;
+
+    @Autowired
+    MissionStepLogRepository stepLogRepository;
+
+    @Test
+    void F_MS01_도전_방식과_단계별_기록이_순서대로_저장된다() {
+        Long memberId = memberService.signup(
+                new SignupRequest("stepuser", "pw1234", "단계회원", 1950)).memberId();
+
+        MissionResultResponse res = missionService.saveResult(new MissionResultRequest(
+                memberId, "cafe1", "cafe", true, 30, null, null, "VOICE", List.of(
+                new MissionResultRequest.Step("방법", 4000, 0, 1, 1, 1),
+                new MissionResultRequest.Step("메뉴", 9000, 1, 3, 2, 1))));
+
+        assertThat(res.inputMode()).isEqualTo("VOICE");
+        List<MissionStepLog> logs = stepLogRepository.findByMissionResultMemberId(memberId);
+        assertThat(logs)
+                .extracting(MissionStepLog::getStepOrder, MissionStepLog::getStepName,
+                        MissionStepLog::getMistakeCount)
+                .containsExactlyInAnyOrder(tuple(1, "방법", 0), tuple(2, "메뉴", 1));
+    }
 
     @Test
     void F_MS01_성공한_미션이_회원과_주문에_연결되어_저장된다() {

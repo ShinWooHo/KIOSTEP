@@ -3,8 +3,11 @@ package com.example.kiostep.mission.controller;
 import com.example.kiostep.mission.dto.GeneratedMissionResponse;
 import com.example.kiostep.mission.dto.MissionResultRequest;
 import com.example.kiostep.mission.dto.MissionResultResponse;
+import com.example.kiostep.mission.dto.MissionStatsResponse;
 import com.example.kiostep.mission.service.MissionGenerator;
 import com.example.kiostep.mission.service.MissionService;
+import com.example.kiostep.mission.service.MissionStatsService;
+import com.example.kiostep.mission.service.TrainMissionGenerator;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -28,23 +31,27 @@ public class MissionController {
 
     private final MissionService missionService;
     private final MissionGenerator missionGenerator;
+    private final MissionStatsService missionStatsService;
+    private final TrainMissionGenerator trainMissionGenerator;
 
     /**
-     * F-MS03 새 미션 만들기. 부를 때마다 다른 미션이 나온다. 지금은 카페만 된다.
-     * brand(paik | mega | compose)를 주지 않으면 세 카페 중 하나를 고른다.
+     * F-MS03 새 미션 만들기. 부를 때마다 다른 미션이 나온다. 카페와 기차가 된다.
+     * 카페: brand(paik | mega | compose)를 주지 않으면 세 카페 중 하나를 고른다.
      * daily=true이고 memberId가 있으면 그 회원의 오늘의 미션이 되어, 해내면 크레딧을 준다(F-CR02).
+     * 크레딧은 카페 미션에만 걸린다.
      */
-    @Operation(summary = "새 미션 만들기(카페)")
+    @Operation(summary = "새 미션 만들기(카페 / 기차)")
     @PostMapping("/generate")
     public GeneratedMissionResponse generate(
             @RequestParam(defaultValue = "cafe") String businessType,
             @RequestParam(required = false) String brand,
             @RequestParam(required = false) Long memberId,
             @RequestParam(defaultValue = "false") boolean daily) {
-        if (!"cafe".equals(businessType)) {
-            throw new IllegalArgumentException("아직 카페 미션만 만들 수 있습니다.");
-        }
-        return missionGenerator.generateCafe(brand, memberId, daily);
+        return switch (businessType) {
+            case "cafe" -> missionGenerator.generateCafe(brand, memberId, daily);
+            case "train" -> trainMissionGenerator.generateTrain();
+            default -> throw new IllegalArgumentException("카페와 기차 미션만 만들 수 있습니다.");
+        };
     }
 
     /** F-MS01 미션 결과 저장 */
@@ -60,5 +67,14 @@ public class MissionController {
     @GetMapping("/results")
     public List<MissionResultResponse> getResults(@RequestParam Long memberId) {
         return missionService.getResults(memberId);
+    }
+
+
+    /** F-MS04 회원별 미션 통계. businessType(cafe / train / hospital)을 안 주면 모두 합친다. */
+    @Operation(summary = "회원별 미션 통계")
+    @GetMapping("/stats")
+    public MissionStatsResponse getStats(@RequestParam Long memberId,
+                                         @RequestParam(required = false) String businessType) {
+        return missionStatsService.getStats(memberId, businessType);
     }
 }

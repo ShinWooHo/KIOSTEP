@@ -150,7 +150,7 @@ public class MissionGenerator {
                 id, "cafe", brand, brandName, title(picked.get(0), lines, takeOut), situation, order,
                 level.code, level.timeLimitSec,
                 hints, dining, lines, written.isPresent(),
-                rewarded ? creditService.dailyMissionCredit() : 0);
+                rewarded ? creditService.dailyMissionCredit() : 0, null);
     }
 
     /** 예: "차가운 카페라떼 2잔", "감자빵 1개" */

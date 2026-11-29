@@ -19,6 +19,7 @@ public record MissionResultResponse(
         int elapsedSec,
         String failReason,
         Long cafeOrderId,
+        String inputMode,
         LocalDateTime createdAt,
         String credit,
         int creditEarned
@@ -37,6 +38,7 @@ public record MissionResultResponse(
                 r.getElapsedSec(),
                 r.getFailReason(),
                 r.getCafeOrder() == null ? null : r.getCafeOrder().getId(),
+                r.getInputMode(),
                 r.getCreatedAt(),
                 credit,
                 creditEarned);
