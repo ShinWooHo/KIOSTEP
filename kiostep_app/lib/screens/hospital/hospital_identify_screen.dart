@@ -1,16 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_theme.dart';
-import '../../core/responsive.dart';
 import '../../data/hospital_models.dart';
-import '../../widgets/kiosk_scaffold.dart';
 import '../../widgets/number_pad.dart';
+import '../../widgets/korean_guide_text.dart';
 import 'hospital_department_screen.dart';
-import 'hospital_done_screen.dart';
-import 'hospital_home_screen.dart';
+import 'hospital_steps.dart';
 
 /// 병원 연습 2단계: 본인 확인 (생년월일 6자리 → 휴대폰 뒷자리 4자리).
-/// 태블릿: 왼쪽 입력칸 / 오른쪽 키패드. 폰: 위아래.
 class HospitalIdentifyScreen extends StatefulWidget {
   const HospitalIdentifyScreen({super.key, required this.visit});
 
@@ -25,34 +22,35 @@ class _HospitalIdentifyScreenState extends State<HospitalIdentifyScreen> {
   bool get _done => _onPhone && widget.visit.phoneTail.length == 4;
 
   void _digit(String d) => setState(() {
-        final v = widget.visit;
-        if (!_onPhone) {
-          v.birth += d;
-        } else if (v.phoneTail.length < 4) {
-          v.phoneTail += d;
-        }
-      });
+    final v = widget.visit;
+    if (!_onPhone) {
+      v.birth += d;
+    } else if (v.phoneTail.length < 4) {
+      v.phoneTail += d;
+    }
+  });
 
   void _backspace() => setState(() {
-        final v = widget.visit;
-        if (v.phoneTail.isNotEmpty) {
-          v.phoneTail = v.phoneTail.substring(0, v.phoneTail.length - 1);
-        } else if (v.birth.isNotEmpty) {
-          v.birth = v.birth.substring(0, v.birth.length - 1);
-        }
-      });
+    final v = widget.visit;
+    if (v.phoneTail.isNotEmpty) {
+      v.phoneTail = v.phoneTail.substring(0, v.phoneTail.length - 1);
+    } else if (v.birth.isNotEmpty) {
+      v.birth = v.birth.substring(0, v.birth.length - 1);
+    }
+  });
 
   void _clear() => setState(() {
-        widget.visit
-          ..birth = ''
-          ..phoneTail = '';
-      });
+    widget.visit
+      ..birth = ''
+      ..phoneTail = '';
+  });
 
   void _next() {
     final v = widget.visit;
-    final Widget next = v.service == HospitalService.reception
+    final Widget next =
+        v.service == HospitalService.reception && !v.hasReservation
         ? HospitalDepartmentScreen(visit: v)
-        : HospitalDoneScreen(visit: v);
+        : HospitalConfirmScreen(visit: v);
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => next));
   }
 
@@ -64,35 +62,41 @@ class _HospitalIdentifyScreenState extends State<HospitalIdentifyScreen> {
       focusPhone: _onPhone,
     );
     final pad = NumberPad(
-        onDigit: _digit, onBackspace: _backspace, onClear: _clear);
+      onDigit: _digit,
+      onBackspace: _backspace,
+      onClear: _clear,
+    );
 
-    return KioskScaffold(
-      title: widget.visit.service?.label ?? '본인 확인',
-      guide: _onPhone
-          ? '휴대폰 번호 뒤 4자리를 눌러 주세요.'
-          : '생년월일 6자리를 눌러 주세요. (예: 550312)',
+    return HospitalStep(
+      title: '환자 확인',
+      guide: _onPhone ? '휴대폰 번호 뒤 4자리를 눌러 주세요.' : '연습 환자의 생년월일 6자리를 눌러 주세요.',
       step: 2,
-      totalSteps: HospitalHomeScreen.totalSteps,
-      body: context.isTablet
-          ? Padding(
-              padding: const EdgeInsets.all(32),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(child: inputs),
-                  const SizedBox(width: 40),
-                  Expanded(child: pad),
-                ],
-              ),
-            )
-          : ListView(
-              padding: const EdgeInsets.all(AppTheme.pagePadding),
-              children: [inputs, const SizedBox(height: 16), pad],
-            ),
+      service: widget.visit.service,
       bottom: ElevatedButton(
         onPressed: _done ? _next : null,
-        child: Text(_done ? '확인' : '번호를 모두 눌러 주세요'),
+        child: const Text('환자 확인'),
       ),
+      children: [
+        KoreanGuideText(
+          '연습할 숫자를 자유롭게 입력하세요.',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final scale = MediaQuery.textScalerOf(context).scale(20) / 20;
+            if (constraints.maxWidth >= 540 * scale) {
+              return Row(
+                children: [
+                  Expanded(child: inputs),
+                  const SizedBox(width: 20),
+                  Expanded(child: pad),
+                ],
+              );
+            }
+            return Column(children: [inputs, const SizedBox(height: 12), pad]);
+          },
+        ),
+      ],
     );
   }
 }
@@ -117,11 +121,12 @@ class _Inputs extends StatelessWidget {
         _Box(label: '생년월일', value: birth, length: 6, active: !focusPhone),
         const SizedBox(height: 16),
         _Box(
-            label: '휴대폰 뒷자리',
-            value: phoneTail,
-            length: 4,
-            active: focusPhone,
-            masked: true),
+          label: '휴대폰 뒷자리',
+          value: phoneTail,
+          length: 4,
+          active: focusPhone,
+          masked: true,
+        ),
       ],
     );
   }
@@ -179,10 +184,15 @@ class _Box extends StatelessWidget {
                         ),
                       ),
                     ),
-                    child: Text(
-                      i < value.length ? (masked ? '●' : value[i]) : '',
-                      style: const TextStyle(
-                          fontSize: 30, fontWeight: FontWeight.bold),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        i < value.length ? (masked ? '●' : value[i]) : '',
+                        style: const TextStyle(
+                          fontSize: 30,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                   ),
                 ),

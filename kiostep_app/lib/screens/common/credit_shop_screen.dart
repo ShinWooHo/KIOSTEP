@@ -159,7 +159,7 @@ class _CreditShopScreenState extends State<CreditShopScreen> {
           if (!widget.ageVerified) ...[
             const SizedBox(height: 12),
             Text(
-              '얼굴로 나이를 확인한 뒤에 바꿀 수 있어요. 첫 화면에서 확인해 주세요.',
+              '교환권은 얼굴로 나이를 확인한 뒤에 바꿀 수 있어요.',
               style: theme.textTheme.bodyLarge,
             ),
           ],

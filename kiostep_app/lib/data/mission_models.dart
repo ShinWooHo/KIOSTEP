@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'mission_tracker.dart';
 import 'cafe_models.dart';
+import 'hospital_models.dart';
 import 'models.dart';
 
 enum MissionLevel {
@@ -25,6 +26,7 @@ class Mission {
     this.cafeGoal,
     this.cafeBrand,
     this.trainGoal,
+    this.hospitalGoal,
     this.story,
     this.steps = const [],
     this.credit = 0,
@@ -53,6 +55,7 @@ class Mission {
 
   /// 기차 미션의 정답(채점 기준). 없으면 채점하지 않는 미션이다.
   final TrainMissionGoal? trainGoal;
+  final HospitalMissionGoal? hospitalGoal;
 
   /// 미션에 곁들이는 짧은 이야기(예: "손주와 공원에 다녀오는 길이에요."). 없을 수 있다.
   /// 미션 소개 화면에만 보여 주고, 연습 중 배너에는 [goal]만 보인다.
@@ -132,6 +135,35 @@ class TrainMissionGoal {
     if (adults > 0) '어른 $adults명',
     if (children > 0) '어린이 $children명',
   ].join(' · ');
+}
+
+class HospitalMissionGoal {
+  const HospitalMissionGoal(this.service, {this.reserved = false, this.departmentId});
+
+  final HospitalService service;
+  final bool reserved;
+  final String? departmentId;
+}
+
+/// 완료 화면에 도달한 방문만 채점한다. 본인 확인용 숫자는 채점·저장하지 않는다.
+MissionGrade? gradeHospitalMission(Mission mission, HospitalVisit visit, int seconds) {
+  final goal = mission.hospitalGoal;
+  if (goal == null) return null;
+  final reasons = <String>[];
+  final wrongSteps = <String>[];
+  if (visit.service != goal.service || visit.hasReservation != goal.reserved) {
+    final action = goal.reserved ? '예약 확인' : goal.service.label;
+    reasons.add('첫 화면에서 ‘$action’을 선택해 보세요.');
+    wrongSteps.add('외래 무인창구');
+  } else if (goal.departmentId != null && visit.department?.id != goal.departmentId) {
+    reasons.add('접수할 진료과를 다시 확인해 보세요. ${mission.goal}');
+    wrongSteps.add('진료과 선택');
+  }
+  final limit = mission.timeLimitSec;
+  if (limit != null && seconds > limit) {
+    reasons.add('제한 시간 ${limit ~/ 60}분을 넘겼어요.');
+  }
+  return MissionGrade(reasons: reasons, elapsedSec: seconds, wrongSteps: wrongSteps);
 }
 
 /// 채점 결과.

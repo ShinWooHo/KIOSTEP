@@ -1,4 +1,5 @@
 import '../cafe_models.dart';
+import '../hospital_models.dart';
 import '../mission_models.dart';
 import '../models.dart';
 
@@ -72,19 +73,22 @@ class MockMissions {
     Mission(
       id: 'hosp1', type: BusinessType.hospital, level: MissionLevel.easy,
       title: '안과 접수',
-      goal: '생년월일 550312, 휴대폰 뒷자리 1234로 안과에 접수하세요.',
+      goal: '연습용 숫자로 본인 확인을 하고 안과에 접수하세요.',
+      hospitalGoal: HospitalMissionGoal(HospitalService.reception, departmentId: 'eye'),
       hints: ['처음 화면에서 "진료 접수"를 누르세요.'],
     ),
     Mission(
       id: 'hosp2', type: BusinessType.hospital, level: MissionLevel.normal,
       title: '진료비 내기',
       goal: '본인 확인 후 오늘 진료비를 수납하세요.',
+      hospitalGoal: HospitalMissionGoal(HospitalService.payment),
       timeLimitSec: 120,
     ),
     Mission(
       id: 'hosp3', type: BusinessType.hospital, level: MissionLevel.hard,
       title: '어디로 가야 하나',
       goal: '무릎이 아파요. 알맞은 진료과를 찾아 접수하세요.',
+      hospitalGoal: HospitalMissionGoal(HospitalService.reception, departmentId: 'ortho'),
       timeLimitSec: 120,
     ),
   ];

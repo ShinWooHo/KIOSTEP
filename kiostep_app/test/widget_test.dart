@@ -14,7 +14,7 @@ import 'package:kiostep_app/screens/common/home_screen.dart';
 import 'package:kiostep_app/screens/train/train_kiosk.dart' show dateText;
 import 'package:kiostep_app/widgets/number_pad.dart';
 import 'package:material_ui/material_ui.dart'
-    show Draggable, MaterialApp, Scrollable;
+    show Draggable, ElevatedButton, MaterialApp, Scrollable;
 
 const phone = Size(1080, 2400); // 약 415x923dp
 const tablet = Size(2560, 1600); // 가로 태블릿, 약 1280x800dp
@@ -199,7 +199,8 @@ void main() {
     await openApp(tester, phone);
     await tap(tester, '시작하기');
     await tap(tester, '로그인 없이 둘러보기');
-    expect(find.text('광고'), findsOneWidget); // 업종 선택 화면의 임시 광고
+    expect(find.text('업종 선택'), findsOneWidget);
+    expect(find.text('광고'), findsOneWidget);
     await tap(tester, '카페');
     await tap(tester, '미션하기');
     expect(find.text('도전할 미션을 골라 주세요.'), findsOneWidget);
@@ -237,7 +238,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('김연습님, 오늘의 미션에 도전해 보세요.'), findsOneWidget);
-    expect(find.text('🎯 오늘의 미션'), findsOneWidget);
+    expect(find.text('오늘의 미션'), findsOneWidget);
     // 그 아래 업종 세 개가 한 줄에, 맨 아래에 미션 기록이 있다.
     final cafeY = tester.getCenter(find.text('카페')).dy;
     expect(tester.getCenter(find.text('기차')).dy, cafeY);
@@ -245,16 +246,18 @@ void main() {
     // 오른쪽 위에 가진 크레딧이 작게 보인다(F-CR01).
     expect(find.byTooltip('내 크레딧 0 크레딧'), findsOneWidget);
     final list = find.byType(Scrollable).first;
+    final bannerPosition = tester.getCenter(find.text('광고'));
     await tester.scrollUntilVisible(find.text('내 미션 기록'), 300, scrollable: list);
     expect(find.text('크레딧샵'), findsOneWidget);
     expect(find.text('내 미션 기록'), findsOneWidget);
+    expect(tester.getCenter(find.text('광고')), bannerPosition);
     await tester.scrollUntilVisible(find.text('새 미션 받기'), -300, scrollable: list);
 
-    // 서버가 없으면 정해 둔 카페나 기차 미션이 나온다. 도전하면 그 화면에 배너가 붙는다.
+    // 서버 없이도 도전하면 해당 업종의 연습 화면에 배너가 붙는다.
     await tap(tester, '새 미션 받기');
     await tap(tester, '도전하기');
-    await tap(tester, '말로 하기'); // 방식을 고르면 시작
-    expect(currentInputMode, InputMode.voice);
+    await tap(tester, '버튼으로 하기');
+    expect(currentInputMode, InputMode.touch);
     expect(currentMission.value, isNotNull);
     expect(
       find.textContaining('미션: ${currentMission.value!.goal}'),
@@ -267,29 +270,34 @@ void main() {
     testWidgets('병원($name): 접수 → 본인 확인 → 진료과 → 번호표', (tester) async {
       await openApp(tester, size);
       await toMode(tester, '병원');
-      expect(find.text('어떤 일로 오셨나요?'), findsOneWidget);
+      expect(find.bySemanticsLabel('연습할 업무를 선택해 주세요.'), findsOneWidget);
 
       await tap(tester, '진료 접수');
       Future<void> press(String digits) async {
         for (final d in digits.split('')) {
           final key = find.descendant(
             of: find.byType(NumberPad),
-            matching: find.text(d),
+            matching: find.widgetWithText(ElevatedButton, d),
           );
-          await tester.ensureVisible(key);
+          if (key.evaluate().isEmpty) {
+            await tester.scrollUntilVisible(key, 160);
+          }
+          await Scrollable.ensureVisible(tester.element(key), alignment: 0.5);
+          await tester.pumpAndSettle();
           await tester.tap(key);
           await tester.pumpAndSettle();
         }
       }
 
       await press('550312');
-      expect(find.text('휴대폰 번호 뒤 4자리를 눌러 주세요.'), findsOneWidget);
+      expect(find.bySemanticsLabel('휴대폰 번호 뒤 4자리를 눌러 주세요.'), findsOneWidget);
       await press('1234');
-      await tap(tester, '확인');
+      await tester.tap(find.widgetWithText(ElevatedButton, '환자 확인'));
+      await tester.pumpAndSettle();
 
       await tap(tester, '안과');
-      await tap(tester, '안과 접수하기');
-      expect(find.text('접수가 끝났어요.'), findsOneWidget);
+      await tap(tester, '접수하기');
+      expect(find.text('대기 번호 23번'), findsOneWidget);
       expect(tester.takeException(), isNull); // 화면 넘침 등 오류 없음
     });
   }
