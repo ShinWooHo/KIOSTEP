@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_settings.dart';
 import '../../core/format.dart';
 import '../../core/responsive.dart';
+import '../../core/voice_match.dart';
+import '../../core/voice_service.dart';
 import '../../data/cafe_kiosk_layout.dart';
 import '../../data/cafe_models.dart';
 import '../../data/cafe_repository.dart';
@@ -60,6 +63,115 @@ class _CafeMenuScreenState extends State<CafeMenuScreen> {
       theme: _layout.themed(Theme.of(context)),
     );
     if (added != null) setState(() => widget.order.cart.add(added));
+  }
+
+  /// 말로 메뉴를 골랐는데 따뜻하게/차갑게를 아직 듣지 못한 메뉴와 수량.
+  /// 다음에 "따뜻하게"나 "차갑게"라고 하면 이 메뉴를 담는다.
+  MenuItem? _waitingItem;
+  int _waitingQuantity = 1;
+
+  static Temperature? _temperatureFromVoice(String heard) {
+    if (VoiceMatch.hasAny(heard, ['차갑', '차가', '아이스', '시원', '찬'])) {
+      return Temperature.iced;
+    }
+    if (VoiceMatch.hasAny(heard, ['따뜻', '뜨거', '뜨겁', '핫'])) {
+      return Temperature.hot;
+    }
+    return null;
+  }
+
+  /// 말로 고른 메뉴를 옵션 창 없이 바로 담는다. 같은 메뉴·같은 온도가 있으면 수량만 늘린다.
+  void _addByVoice(MenuItem item, Temperature? temperature, int quantity) {
+    final cart = widget.order.cart;
+    final same = cart.where(
+      (c) => c.item.id == item.id && c.temperature == temperature,
+    );
+    setState(() {
+      if (same.isEmpty) {
+        cart.add(
+          CartItem(item: item, temperature: temperature, quantity: quantity),
+        );
+      } else {
+        same.first.quantity += quantity;
+      }
+      _categoryId = item.categoryId; // 담은 메뉴가 화면에 보이게 한다
+      _waitingItem = null;
+    });
+    final option = temperature == null ? '' : '${temperature.label} ';
+    _say('$option${item.name} $quantity개를 담았어요.');
+  }
+
+  void _say(String sentence) {
+    if (AppSettingsScope.of(context).voiceGuideEnabled) voice.speakTap(sentence);
+  }
+
+  Future<void> _toCart() async {
+    sayTap(context, '주문하기');
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => CafeCartScreen(order: widget.order)),
+    );
+    if (mounted) setState(() {}); // 주문 확인에서 바뀐 내용 반영
+  }
+
+  /// 말로 주문하기. "차가운 아메리카노 두 잔", "커피"(분류), "주문할게요", "모두 지워".
+  Future<bool> _onVoice(String heard) async {
+    if (_loading) return false;
+    final temperature = _temperatureFromVoice(heard);
+    final quantity = VoiceMatch.quantity(heard);
+
+    // 메뉴 이름. 다 팔린 메뉴는 고를 수 없다.
+    final i = VoiceMatch.bestName(heard, [for (final m in _allItems) m.name]);
+    if (i >= 0) {
+      final item = _allItems[i];
+      if (item.soldOut) {
+        _say('${item.name}는 지금 다 팔렸어요. 다른 메뉴를 골라 주세요.');
+        return true;
+      }
+      if (item.hasTemperature && temperature == null) {
+        setState(() {
+          _waitingItem = item;
+          _waitingQuantity = quantity ?? 1;
+          _categoryId = item.categoryId;
+        });
+        _say('${item.name}, 따뜻하게와 차갑게 중에 말해 주세요.');
+        return true;
+      }
+      _addByVoice(
+        item,
+        item.hasTemperature ? temperature : null,
+        quantity ?? 1,
+      );
+      return true;
+    }
+
+    // 앞에서 메뉴만 말했으면, 이번 말에서 따뜻하게/차갑게를 듣는다.
+    final waiting = _waitingItem;
+    if (waiting != null && temperature != null) {
+      _addByVoice(waiting, temperature, quantity ?? _waitingQuantity);
+      return true;
+    }
+
+    if (VoiceMatch.hasAny(heard, ['주문', '결제', '다골랐', '계산'])) {
+      if (widget.order.cart.isEmpty) {
+        _say('먼저 메뉴를 담아 주세요.');
+      } else {
+        await _toCart();
+      }
+      return true;
+    }
+    if (VoiceMatch.hasAny(heard, ['모두지', '전부지', '전체삭제', '다지워', '비워'])) {
+      if (widget.order.cart.isNotEmpty) await _clearCart();
+      return true;
+    }
+
+    // 분류 이름(커피, 음료, 디저트…)
+    final c = VoiceMatch.bestName(heard, [for (final c in _categories) c.name]);
+    if (c >= 0) {
+      sayTap(context, _categories[c].name);
+      setState(() => _categoryId = _categories[c].id);
+      return true;
+    }
+    return false;
   }
 
   /// 담은 메뉴 전체 삭제. 잘못 눌렀을 때를 위해 한 번 물어본다.
@@ -130,6 +242,7 @@ class _CafeMenuScreenState extends State<CafeMenuScreen> {
       brand: _layout.storeName,
       stepLabels: cafeStepLabels,
       showMic: true,
+      onVoice: _onVoice,
       body: side
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -148,17 +261,7 @@ class _CafeMenuScreenState extends State<CafeMenuScreen> {
         order: order,
         onChanged: () => setState(() {}),
         onClear: _clearCart,
-        onOrder: order.cart.isEmpty
-            ? null
-            : () async {
-                sayTap(context, '주문하기');
-                await Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => CafeCartScreen(order: order),
-                  ),
-                );
-                setState(() {}); // 주문 확인에서 바뀐 내용 반영
-              },
+        onOrder: order.cart.isEmpty ? null : _toCart,
       ),
     );
   }

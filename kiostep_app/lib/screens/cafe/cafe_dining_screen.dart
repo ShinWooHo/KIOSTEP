@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/voice_match.dart';
 import '../../data/cafe_kiosk_layout.dart';
 import '../../data/cafe_models.dart';
 import '../../widgets/kiosk_scaffold.dart';
@@ -46,6 +47,18 @@ class _CafeDiningScreenState extends State<CafeDiningScreen> {
         brand: _layout.storeName,
         stepLabels: cafeStepLabels,
         showMic: true,
+        // "매장에서 먹을게요", "포장이요"처럼 말하면 그 단추를 누른 것과 같다.
+        onVoice: (heard) async {
+          if (VoiceMatch.hasAny(heard, ['포장', '가져', '가지고', '테이크'])) {
+            _choose(DiningOption.takeOut);
+            return true;
+          }
+          if (VoiceMatch.hasAny(heard, ['매장', '먹고', '먹을', '먹어', '여기'])) {
+            _choose(DiningOption.dineIn);
+            return true;
+          }
+          return false;
+        },
         // 미션 배너가 붙거나 화면이 작으면 눌러야 할 매장/포장 단추가 아래로 밀려 안 보인다.
         // 그럴 때는 간판과 그림을 작게 그려 단추가 한 화면에 들어오게 한다.
         body: LayoutBuilder(

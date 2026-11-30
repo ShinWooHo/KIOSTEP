@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_theme.dart';
+import '../../core/voice_match.dart';
 import '../../data/cafe_kiosk_layout.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import 'cafe_dining_screen.dart';
@@ -11,28 +12,45 @@ import 'cafe_widgets.dart';
 class CafeBrandScreen extends StatelessWidget {
   const CafeBrandScreen({super.key});
 
+  /// 카페를 말로 고를 때 알아듣는 말. 줄여 부르는 이름도 받는다.
+  static const _spoken = {
+    'mega': ['메가', '엠지씨'],
+    'paik': ['빽', '백다방', '백종원'],
+    'compose': ['컴포즈', '콤포즈'],
+  };
+
+  static void _open(BuildContext context, CafeBrand brand) {
+    sayTap(context, brand.name);
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => CafeDiningScreen(brand: brand)),
+    );
+  }
+
+  static Future<bool> _onVoice(BuildContext context, String heard) async {
+    for (final brand in CafeBrand.all) {
+      final words = [brand.name, ...?_spoken[brand.id]];
+      if (VoiceMatch.hasAny(heard, words)) {
+        _open(context, brand);
+        return true;
+      }
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     return KioskScaffold(
       title: '☕ 카페 고르기',
       guide: '어느 카페에서 주문해 볼까요?',
+      showMic: true,
+      onVoice: (heard) => _onVoice(context, heard),
       body: ListView.separated(
         padding: const EdgeInsets.all(AppTheme.pagePadding),
         itemCount: CafeBrand.all.length,
         separatorBuilder: (_, _) => const SizedBox(height: 16),
         itemBuilder: (context, i) {
           final brand = CafeBrand.all[i];
-          return _BrandTile(
-            brand: brand,
-            onTap: () {
-              sayTap(context, brand.name);
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => CafeDiningScreen(brand: brand),
-                ),
-              );
-            },
-          );
+          return _BrandTile(brand: brand, onTap: () => _open(context, brand));
         },
       ),
     );

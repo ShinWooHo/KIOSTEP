@@ -145,12 +145,25 @@ class HospitalMissionGoal {
   final String? departmentId;
 }
 
-/// 완료 화면에 도달한 방문만 채점한다. 본인 확인용 숫자는 채점·저장하지 않는다.
-MissionGrade? gradeHospitalMission(Mission mission, HospitalVisit visit, int seconds) {
+/// 완료 화면에 도달한 방문만 채점한다.
+/// [birthYear]는 회원이 가입할 때 적은 출생연도다. 값이 있으면 본인 확인에서 누른
+/// 생년월일이 그 해로 시작해야 미션을 해낸 것으로 본다(로그인 없이 둘러볼 때는 보지 않는다).
+/// 누른 숫자 자체는 저장하지 않는다.
+MissionGrade? gradeHospitalMission(
+  Mission mission,
+  HospitalVisit visit,
+  int seconds, {
+  int? birthYear,
+}) {
   final goal = mission.hospitalGoal;
   if (goal == null) return null;
   final reasons = <String>[];
   final wrongSteps = <String>[];
+  if (birthYear != null && visit.birthYy != birthYear % 100) {
+    final yy = (birthYear % 100).toString().padLeft(2, '0');
+    reasons.add('본인 확인의 생년월일은 가입할 때 적은 $birthYear년생에 맞게 $yy로 시작해야 해요.');
+    wrongSteps.add('환자 확인');
+  }
   if (visit.service != goal.service || visit.hasReservation != goal.reserved) {
     final action = goal.reserved ? '예약 확인' : goal.service.label;
     reasons.add('첫 화면에서 ‘$action’을 선택해 보세요.');

@@ -41,4 +41,9 @@ class HospitalVisit {
   String birth = ''; // 생년월일 6자리
   String phoneTail = ''; // 휴대폰 뒷자리 4자리
   Department? department;
+
+  /// 누른 생년월일의 앞 두 자리(태어난 해). 아직 두 자리를 누르지 않았으면 null.
+  /// 예) 550312 → 55
+  int? get birthYy =>
+      birth.length < 2 ? null : int.tryParse(birth.substring(0, 2));
 }

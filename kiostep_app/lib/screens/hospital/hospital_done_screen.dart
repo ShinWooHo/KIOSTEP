@@ -3,10 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app_theme.dart';
 import '../../core/format.dart';
 import '../../core/practice_flow.dart';
+import '../../core/tap_voice.dart';
+import '../../core/voice_match.dart';
+import '../../data/auth_repository.dart';
 import '../../data/hospital_models.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
 import '../../data/mission_tracker.dart';
+import '../../widgets/credit_result_box.dart';
 import '../../widgets/mission_result_box.dart';
 import '../../widgets/korean_guide_text.dart';
 import '../../data/mock/mock_hospital_data.dart';
@@ -26,29 +30,45 @@ class HospitalDoneScreen extends StatefulWidget {
 class _HospitalDoneScreenState extends State<HospitalDoneScreen> {
   final _mission = currentMission.value;
   late final MissionGrade? _grade;
+
+  /// F-MS01 결과를 서버에 남기는 일. 크레딧이 걸린 오늘의 미션이면 서버가 한 일을
+  /// 다시 확인해 크레딧을 주고(F-CR02), 그 답을 이 화면에 보여 준다. 미션 중이 아니면 null.
+  Future<MissionCredit?>? _saved;
   bool _finishing = false;
 
   @override
   void initState() {
     super.initState();
     final mission = _mission;
-    _grade = mission == null
+    // 로그인한 회원은 본인 확인에서 누른 생년월일이 가입할 때 적은 출생연도와 맞아야 한다.
+    final grade = mission == null
         ? null
-        : gradeHospitalMission(mission, widget.visit, missionElapsedSec);
+        : gradeHospitalMission(
+            mission,
+            widget.visit,
+            missionElapsedSec,
+            birthYear: AuthRepository.current?.birthYear,
+          );
+    _grade = grade;
+    if (mission != null && grade != null) {
+      // 완료 화면이 뜨자마자 남긴다. '끝내기'를 누르지 않고 나가도 기록이 남는다.
+      _saved = MissionRepository().saveResult(
+        mission: mission,
+        grade: grade,
+        hospitalVisit: widget.visit,
+        steps: missionTracker.finish(wrongSteps: grade.wrongSteps),
+      );
+    }
   }
 
   Future<void> _finish() async {
     if (_finishing) return;
-    final grade = _grade;
-    final mission = _mission;
+    sayChoice(context, '끝내기');
     final route = ModalRoute.of(context);
-    if (mission != null && grade != null) {
+    final saved = _saved;
+    if (saved != null) {
       setState(() => _finishing = true);
-      await MissionRepository().saveResult(
-        mission: mission,
-        grade: grade,
-        steps: missionTracker.finish(wrongSteps: grade.wrongSteps),
-      );
+      await saved;
     }
     if (mounted && route?.isCurrent == true) {
       exitPracticeFlow(Navigator.of(context));
@@ -85,6 +105,12 @@ class _HospitalDoneScreenState extends State<HospitalDoneScreen> {
       guide: guide,
       step: visit.service.totalSteps,
       service: visit.service,
+      track: false,
+      onVoice: (heard) async {
+        if (!VoiceMatch.hasAny(heard, ['끝', '확인', '처음', '나가'])) return false;
+        _finish();
+        return true;
+      },
       bottom: ElevatedButton(
         onPressed: _finishing ? null : _finish,
         child: const Text('끝내기'),
@@ -95,6 +121,20 @@ class _HospitalDoneScreenState extends State<HospitalDoneScreen> {
             grade: grade,
             okText: '미션에서 요청한 병원 업무를 마쳤어요.',
             failText: '다음 연습에서 아래 항목을 확인해 보세요.',
+          ),
+        if (_saved != null)
+          FutureBuilder<MissionCredit?>(
+            future: _saved,
+            builder: (context, snapshot) {
+              final result = snapshot.data;
+              if (result == null || result == MissionCredit.none) {
+                return const SizedBox.shrink();
+              }
+              return CreditResultBox(
+                credit: result,
+                amount: _mission?.credit ?? 0,
+              );
+            },
           ),
         Container(
           height: 12,

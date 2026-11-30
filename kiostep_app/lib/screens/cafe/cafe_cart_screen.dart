@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_settings.dart';
 import '../../core/format.dart';
+import '../../core/voice_match.dart';
+import '../../core/voice_service.dart';
 import '../../data/cafe_kiosk_layout.dart';
 import '../../data/cafe_models.dart';
 import '../../widgets/kiosk_scaffold.dart';
@@ -22,17 +25,39 @@ class CafeCartScreen extends StatefulWidget {
 
 class _CafeCartScreenState extends State<CafeCartScreen> {
   /// 결제 전에 실제 매장처럼 포인트 적립을 한 번 물어본다.
-  Future<void> _toPayment() async {
+  /// [byVoice]면 말로 넘어온 것이다. 포인트 적립 창은 눌러서만 쓸 수 있어 건너뛴다.
+  Future<void> _toPayment({bool byVoice = false}) async {
     final order = widget.order;
-    sayTap(context, '결제하기');
-    final proceed = await showCafePointsDialog(
-      context,
-      theme: order.layout.themed(Theme.of(context)),
-    );
-    if (!proceed || !mounted) return;
+    if (byVoice) {
+      if (AppSettingsScope.of(context).voiceGuideEnabled) {
+        voice.speakTap('결제하기를 선택했어요. 포인트 적립은 건너뛸게요.');
+      }
+    } else {
+      sayTap(context, '결제하기');
+      final proceed = await showCafePointsDialog(
+        context,
+        theme: order.layout.themed(Theme.of(context)),
+      );
+      if (!proceed || !mounted) return;
+    }
     Navigator.of(
       context,
     ).push(MaterialPageRoute(builder: (_) => CafePaymentScreen(order: order)));
+  }
+
+  /// 말로 하기. "결제할게요", "맞아요" → 결제로, "더 담을게요" → 메뉴로 돌아가기.
+  Future<bool> _onVoice(String heard) async {
+    if (VoiceMatch.hasAny(heard, ['추가', '더담', '더고', '더주문', '메뉴'])) {
+      sayTap(context, '추가 주문');
+      Navigator.of(context).pop();
+      return true;
+    }
+    if (VoiceMatch.hasAny(heard, ['결제', '계산', '맞아', '맞습', '확인', '주문'])) {
+      if (widget.order.cart.isEmpty) return false;
+      await _toPayment(byVoice: true);
+      return true;
+    }
+    return false;
   }
 
   @override
@@ -47,6 +72,8 @@ class _CafeCartScreenState extends State<CafeCartScreen> {
         totalSteps: CafeDiningScreen.totalSteps,
         brand: order.layout.storeName,
         stepLabels: cafeStepLabels,
+        showMic: true,
+        onVoice: _onVoice,
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [

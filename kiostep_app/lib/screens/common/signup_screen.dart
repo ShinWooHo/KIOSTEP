@@ -1,10 +1,11 @@
 import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/app_theme.dart';
 import '../../data/auth_repository.dart';
 import '../../data/face_repository.dart';
 import '../../widgets/kiosk_scaffold.dart';
+import '../../widgets/notebook_sheet.dart';
+import '../../widgets/notebook_text_field.dart';
 import 'face_check_dialog.dart';
 import 'home_screen.dart';
 
@@ -135,41 +136,34 @@ class _SignupScreenState extends State<SignupScreen> {
     return KioskScaffold(
       title: '회원가입',
       guide: '이름과 아이디, 비밀번호, 출생연도를 적어 주세요.',
-      body: ListView(
-        padding: const EdgeInsets.all(AppTheme.pagePadding),
+      // 로그인 화면과 같은 흰 종이 모양. 글을 적는 화면이라 구멍과 밑줄 꾸밈은 뺀다.
+      notebook: true,
+      notebookPlain: true,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
-            controller: _name,
-            enabled: !_busy,
-            textInputAction: TextInputAction.next,
-            style: const TextStyle(fontSize: 22),
-            decoration: const InputDecoration(labelText: '이름'),
-          ),
+          NotebookTextField(label: '이름', controller: _name, enabled: !_busy),
           const SizedBox(height: 16),
-          TextField(
+          NotebookTextField(
+            label: '아이디 (4자 이상)',
             controller: _id,
             enabled: !_busy,
-            autocorrect: false,
-            textInputAction: TextInputAction.next,
-            style: const TextStyle(fontSize: 22),
-            decoration: const InputDecoration(labelText: '아이디 (4자 이상)'),
           ),
           const SizedBox(height: 16),
-          TextField(
+          NotebookTextField(
+            label: '비밀번호 (4자 이상)',
             controller: _pw,
             enabled: !_busy,
-            obscureText: true,
-            textInputAction: TextInputAction.next,
-            style: const TextStyle(fontSize: 22),
-            decoration: const InputDecoration(labelText: '비밀번호 (4자 이상)'),
+            password: true,
           ),
           const SizedBox(height: 16),
-          TextField(
+          NotebookTextField(
+            label: '출생연도 (예: 1955)',
             controller: _birthYear,
             enabled: !_busy,
             keyboardType: TextInputType.number,
-            style: const TextStyle(fontSize: 22),
-            decoration: const InputDecoration(labelText: '출생연도 (예: 1955)'),
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _signup(),
           ),
           if (_error != null) ...[
             const SizedBox(height: 16),
@@ -184,6 +178,14 @@ class _SignupScreenState extends State<SignupScreen> {
         ],
       ),
       bottom: ElevatedButton(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: NotebookSheet.blue,
+          foregroundColor: Colors.white,
+          shape: const RoundedRectangleBorder(
+            borderRadius: NotebookSheet.radius,
+          ),
+          elevation: 0,
+        ),
         onPressed: _busy ? null : _signup,
         child: Text(_busy ? '가입하는 중…' : '가입하기'),
       ),

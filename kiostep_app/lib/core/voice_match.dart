@@ -20,6 +20,53 @@ class VoiceMatch {
     return words.any(text.contains);
   }
 
+  /// 한 글자씩 읽은 숫자. "공"과 "영"은 0.
+  static const _spokenDigits = {
+    '공': '0', '영': '0', '일': '1', '이': '2', '삼': '3', '사': '4',
+    '오': '5', '육': '6', '륙': '6', '칠': '7', '팔': '8', '구': '9',
+  };
+
+  /// 번호를 부른 말을 숫자 글자로 바꾼다(생년월일, 전화번호를 누를 때).
+  /// "550312", "오오공삼일이", "5 5 0 3 1 2" → "550312". 번호가 아니면 빈 글자.
+  /// "생년월일"처럼 숫자로 읽히는 글자가 섞인 보통 말을 번호로 잘못 듣지 않게,
+  /// 말 전체가 숫자로만 되어 있을 때만 번호로 본다.
+  static String digits(String heard) {
+    final text = _clean(heard).replaceAll(RegExp(r'[-.,]|번$'), '');
+    final out = StringBuffer();
+    for (final ch in text.split('')) {
+      final d = RegExp(r'\d').hasMatch(ch) ? ch : _spokenDigits[ch];
+      if (d == null) return '';
+      out.write(d);
+    }
+    return out.toString();
+  }
+
+  /// "두 잔", "3개", "하나" → 2, 3, 1. 수량을 말하지 않았으면 null.
+  static int? quantity(String heard) {
+    final text = _clean(heard);
+    final m = RegExp('$_numPattern(잔|개|명|장)').firstMatch(text);
+    if (m != null) return _num(m.group(1)!);
+    return null;
+  }
+
+  /// [names] 가운데 문장에 들어 있는 것의 자리. 여러 개가 들어 있으면 가장 긴 이름
+  /// (예: "아이스 카페라떼"는 "라떼"보다 "카페라떼"). 없으면 -1.
+  /// 띄어쓰기는 보지 않는다.
+  static int bestName(String heard, List<String> names) {
+    final text = _clean(heard);
+    var best = -1;
+    var bestLength = 0;
+    for (var i = 0; i < names.length; i++) {
+      final name = _clean(names[i]);
+      if (name.isEmpty || !text.contains(name)) continue;
+      if (name.length > bestLength) {
+        best = i;
+        bestLength = name.length;
+      }
+    }
+    return best;
+  }
+
   /// 문장에서 가장 먼저 나온 역. "서울역이요", "서울에서 출발" → 서울
   static Station? station(String heard, List<Station> stations, {Station? exclude}) {
     final text = _clean(heard);

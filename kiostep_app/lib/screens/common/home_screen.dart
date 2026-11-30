@@ -149,10 +149,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final mission = _today;
     if (mission == null) return;
     // 말로 할지 버튼으로 할지 먼저 고른다. 그냥 닫으면 시작하지 않는다.
-    final mode = await askInputMode(
-      context,
-      touchOnly: mission.type == BusinessType.hospital,
-    );
+    final mode = await askInputMode(context);
     if (mode == null || !mounted) return;
     startMission(mission, inputMode: mode); // 이때부터 시간을 잰다
     await Navigator.of(context)

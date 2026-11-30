@@ -4,7 +4,6 @@ import '../../core/app_theme.dart';
 import '../../core/practice_flow.dart';
 import '../../data/cafe_kiosk_layout.dart';
 import '../../data/mission_models.dart';
-import '../../data/hospital_missions.dart';
 import '../../data/mission_repository.dart';
 import '../../data/mock/mock_missions.dart';
 import '../../data/models.dart';
@@ -65,7 +64,6 @@ class MissionSelectScreen extends StatelessWidget {
             const SizedBox(height: 16),
             // 말로 할지 버튼으로 할지 고르면 바로 시작한다.
             InputModeButtons(
-              touchOnly: type == BusinessType.hospital,
               onPick: (mode) {
                 Navigator.of(dialogContext).pop();
                 startMission(m, inputMode: mode); // 이때부터 시간을 잰다
@@ -89,10 +87,6 @@ class MissionSelectScreen extends StatelessWidget {
 
   /// 서버(AI)에 새 미션을 부탁해, 받으면 바로 미션 설명 창을 연다.
   Future<void> _makeNew(BuildContext context) async {
-    if (type == BusinessType.hospital) {
-      _open(context, hospitalMissionGenerator.next());
-      return;
-    }
     showDialog<void>(
       context: context,
       barrierDismissible: false,

@@ -4,6 +4,7 @@ import 'auth_repository.dart';
 import 'cafe_models.dart';
 import 'cafe_repository.dart';
 import 'hospital_missions.dart';
+import 'hospital_models.dart';
 import 'mission_models.dart';
 import 'mission_stats.dart';
 import 'mission_tracker.dart';
@@ -20,7 +21,10 @@ class MissionRepository {
     BusinessType type, {
     bool daily = false,
   }) async => switch (type) {
-    BusinessType.hospital => hospitalMissionGenerator.next(),
+    // 병원도 서버에서 받아야 기록과 크레딧이 이어진다. 서버에 못 붙으면 앱에 있는 미션을 쓴다.
+    BusinessType.hospital =>
+      await generateHospitalMission(daily: daily) ??
+          hospitalMissionGenerator.next(),
     BusinessType.cafe => await generateCafeMission(daily: daily),
     // 기차도 오늘의 미션으로 받으면 크레딧이 걸린다(F-CR02).
     BusinessType.train => await generateTrainMission(daily: daily),
@@ -42,9 +46,11 @@ class MissionRepository {
     required MissionGrade grade,
     int? cafeOrderId,
     TrainBookingDraft? trainTicket,
+    HospitalVisit? hospitalVisit,
     List<MissionStepRecord> steps = const [],
   }) async {
     final ticket = trainTicket == null ? null : _trainTicketJson(trainTicket);
+    final visit = hospitalVisit == null ? null : _hospitalVisitJson(hospitalVisit);
     try {
       final res = await _dio.post<Map<String, dynamic>>(
         '/api/missions/results',
@@ -58,6 +64,7 @@ class MissionRepository {
           'failReason': grade.success ? null : grade.reasons.join('\n'),
           'cafeOrderId': cafeOrderId,
           'train': ?ticket,
+          'hospital': ?visit,
           'inputMode': currentInputMode?.code,
           'steps': [for (final s in steps) s.toJson()],
         },
@@ -90,6 +97,40 @@ class MissionRepository {
         options: Options(receiveTimeout: const Duration(seconds: 20)),
       );
       return generatedCafeMissionFromJson(res.data!);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 병원 미션에서 한 일을 서버에 보낼 모양으로 바꾼다. 서버가 미션의 정답,
+  /// 회원의 출생연도와 다시 맞춰 본다. 누른 생년월일은 앞 두 자리(태어난 해)만 보낸다.
+  /// 본인 확인을 하지 않았으면 null.
+  static Map<String, dynamic>? _hospitalVisitJson(HospitalVisit v) {
+    final yy = v.birthYy;
+    if (yy == null) return null;
+    return {
+      'service': v.service.name,
+      'reserved': v.hasReservation,
+      'departmentId': v.department?.id,
+      'birthYy': yy,
+    };
+  }
+
+  /// F-MS03 서버가 새로 만든 병원 미션. 부를 때마다 다른 미션이 온다.
+  /// 서버에 못 붙으면 null(호출부가 앱에 있는 미션을 대신 쓴다).
+  /// [daily]가 true이고 로그인한 회원이면 그 회원의 오늘의 미션이 되어, 해내면 크레딧을 받는다.
+  Future<Mission?> generateHospitalMission({bool daily = false}) async {
+    final memberId = AuthRepository.current?.memberId;
+    try {
+      final res = await _dio.post<Map<String, dynamic>>(
+        '/api/missions/generate',
+        queryParameters: {
+          'businessType': 'hospital',
+          'memberId': ?memberId,
+          if (daily) 'daily': true,
+        },
+      );
+      return generatedHospitalMissionFromJson(res.data!);
     } catch (_) {
       return null;
     }
@@ -232,6 +273,33 @@ Mission generatedCafeMissionFromJson(Map<String, dynamic> json) {
             },
           ),
       ],
+    ),
+  );
+}
+
+/// F-MS03 병원 미션 응답을 앱의 [Mission]으로 바꾼다. 정답(채점 기준)까지 함께 담긴다.
+/// 앱이 모르는 업무가 오면 오류가 나고, 부른 쪽이 앱에 있는 미션을 대신 쓴다.
+Mission generatedHospitalMissionFromJson(Map<String, dynamic> json) {
+  final hospital = json['hospital'] as Map<String, dynamic>;
+  return Mission(
+    id: json['id'] as String,
+    type: BusinessType.hospital,
+    title: json['title'] as String,
+    goal: json['goal'] as String,
+    story: json['situation'] as String?,
+    credit: json['credit'] as int? ?? 0,
+    steps: [for (final t in hospital['texts'] as List? ?? const []) t as String],
+    level: switch (json['level']) {
+      'hard' => MissionLevel.hard,
+      'normal' => MissionLevel.normal,
+      _ => MissionLevel.easy,
+    },
+    timeLimitSec: json['timeLimitSec'] as int?,
+    hints: [for (final h in json['hints'] as List? ?? const []) h as String],
+    hospitalGoal: HospitalMissionGoal(
+      HospitalService.values.byName(hospital['service'] as String),
+      reserved: hospital['reserved'] as bool? ?? false,
+      departmentId: hospital['departmentId'] as String?,
     ),
   );
 }

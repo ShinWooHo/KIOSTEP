@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/format.dart';
 import '../../core/practice_flow.dart';
+import '../../core/voice_match.dart';
 import '../../data/cafe_kiosk_layout.dart';
 import '../../data/cafe_models.dart';
 import '../../data/mission_models.dart';
@@ -64,6 +65,16 @@ class CafeDoneScreen extends StatelessWidget {
           totalSteps: CafeDiningScreen.totalSteps,
           brand: order.layout.storeName,
           stepLabels: cafeStepLabels,
+          showMic: true,
+          // "확인", "끝"이라고 하면 아래 확인 단추를 누른 것과 같다.
+          onVoice: (heard) async {
+            if (!VoiceMatch.hasAny(heard, ['확인', '끝', '처음', '나가'])) {
+              return false;
+            }
+            sayTap(context, '확인');
+            exitPracticeFlow(Navigator.of(context));
+            return true;
+          },
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [

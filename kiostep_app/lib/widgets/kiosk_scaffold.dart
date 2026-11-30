@@ -37,6 +37,7 @@ class KioskScaffold extends StatefulWidget {
     this.stepName,
     this.keepGuideEndingTogether = false,
     this.notebook = false,
+    this.notebookPlain = false,
   });
 
   final String title;
@@ -48,6 +49,9 @@ class KioskScaffold extends StatefulWidget {
   final bool keepGuideEndingTogether;
   /// 안내문과 본문을 함께 스크롤하는 노트 카드로 표시한다.
   final bool notebook;
+
+  /// [notebook] 종이에서 꾸밈(뚫린 구멍, 제목 아래 밑줄)을 뺀다. 로그인·회원가입에 쓴다.
+  final bool notebookPlain;
   final Widget body;
 
   /// 단계 표시(예: 1/4). null이면 숨김.
@@ -260,7 +264,11 @@ class _KioskScaffoldState extends State<KioskScaffold> {
                 ),
               const _MissionBanner(),
               Expanded(child: widget.notebook
-                  ? NotebookSheet(heading: widget.guide, child: widget.body)
+                  ? NotebookSheet(
+                      heading: widget.guide,
+                      plain: widget.notebookPlain,
+                      child: widget.body,
+                    )
                   : widget.body),
               if (widget.showAd) const AdBanner(),
               if (kiosk && widget.bottom != null)

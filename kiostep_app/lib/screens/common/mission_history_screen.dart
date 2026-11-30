@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/app_theme.dart';
 import '../../core/tap_voice.dart';
 import '../../core/voice_service.dart';
 import '../../data/auth_repository.dart';
@@ -10,7 +9,8 @@ import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
 import '../../data/mission_stats.dart';
 import '../../data/models.dart';
-import '../../widgets/kiosk_scaffold.dart';
+import '../../widgets/notebook_page.dart';
+import '../../widgets/notebook_paper.dart';
 import '../../widgets/stat_widgets.dart';
 import 'mission_detail_stats_screen.dart';
 import 'mission_record_list_screen.dart';
@@ -105,15 +105,11 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
 
   // ───────────── 조각 ─────────────
 
-  Widget _card({required Widget child, Color color = Colors.white}) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: child,
-    );
+  /// 노트 위에 올려 두는 메모 한 장.
+  Widget _card({required Widget child, Color? color}) {
+    return color == null
+        ? NotebookCard(child: child)
+        : NotebookCard(color: color, child: child);
   }
 
   /// 제목 글자. [strong] 부분만 색을 입힌다.
@@ -130,6 +126,7 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
         fontSize: 22,
         fontWeight: FontWeight.bold,
         height: 1.35,
+        color: NotebookPaper.ink,
       ),
     );
   }
@@ -142,18 +139,27 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
           Text(
             text,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleLarge,
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              height: 1.4,
+              color: NotebookPaper.ink,
+            ),
           ),
           if (retry) ...[
             const SizedBox(height: 20),
-            ElevatedButton(onPressed: _load, child: const Text('다시 불러오기')),
+            OutlinedButton(
+              style: NotebookPage.outlinedButton(),
+              onPressed: _load,
+              child: const Text('다시 불러오기'),
+            ),
           ],
         ],
       ),
     );
   }
 
-  /// 전체 / 카페 / 기차. 병원은 아직 채점하는 미션이 없다.
+  /// 전체 / 카페 / 기차 / 병원.
   Widget _chips() {
     Widget chip(String label, BusinessType? type) {
       final selected = _type == type;
@@ -162,11 +168,11 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20),
           shape: const StadiumBorder(),
-          backgroundColor: selected ? AppTheme.primary : Colors.white,
-          foregroundColor: selected ? Colors.white : const Color(0xFF1A1D23),
+          backgroundColor: selected ? NotebookPaper.pen : Colors.white,
+          foregroundColor: selected ? Colors.white : NotebookPaper.ink,
           side: BorderSide(
-            color: selected ? AppTheme.primary : _line,
-            width: 2,
+            color: selected ? NotebookPaper.pen : _line,
+            width: 1.5,
           ),
           textStyle: TextStyle(
             fontSize: 19,
@@ -183,8 +189,7 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
       runSpacing: 8,
       children: [
         chip('전체', null),
-        chip(BusinessType.cafe.label, BusinessType.cafe),
-        chip(BusinessType.train.label, BusinessType.train),
+        for (final type in BusinessType.values) chip(type.label, type),
       ],
     );
   }
@@ -199,8 +204,9 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
             '$name님,\n$cheer',
             style: const TextStyle(
               fontSize: 24,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w800,
               height: 1.3,
+              color: NotebookPaper.ink,
             ),
           ),
         ),
@@ -210,7 +216,9 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
             minimumSize: const Size(0, 52),
             padding: const EdgeInsets.symmetric(horizontal: 14),
             shape: const StadiumBorder(),
-            side: const BorderSide(color: AppTheme.primary, width: 2),
+            foregroundColor: NotebookPaper.pen,
+            backgroundColor: Colors.white,
+            side: const BorderSide(color: NotebookPaper.pen, width: 1.5),
             textStyle: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
           ),
           onPressed: () => voice.speak(_summary(s)),
@@ -353,7 +361,7 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
   Widget _mode(MissionStats s) {
     final (title, sub, icon) = _modeText(s);
     return _card(
-      color: const Color(0xFFE6EDF8),
+      color: const Color(0xFFE6EFE6),
       child: Row(
         children: [
           Container(
@@ -361,7 +369,7 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
             height: 48,
             decoration: const BoxDecoration(
               shape: BoxShape.circle,
-              color: AppTheme.primary,
+              color: NotebookPaper.pen,
             ),
             child: Icon(icon, size: 26, color: Colors.white),
           ),
@@ -376,9 +384,16 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
                     height: 1.35,
+                    color: NotebookPaper.ink,
                   ),
                 ),
-                Text(sub, style: const TextStyle(fontSize: 18)),
+                Text(
+                  sub,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    color: NotebookPaper.mutedInk,
+                  ),
+                ),
               ],
             ),
           ),
@@ -390,11 +405,7 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
   /// 가족·선생님과 함께 보는 자세한 통계로 가는 버튼.
   Widget _detailButton() {
     return OutlinedButton.icon(
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(0, 56),
-        side: const BorderSide(color: AppTheme.primary, width: 2),
-        textStyle: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
-      ),
+      style: NotebookPage.outlinedButton(),
       onPressed: () => Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => MissionDetailStatsScreen(
@@ -412,8 +423,8 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
 
   /// 맨 위 업종 고르기 아래에 [children]을 차례로 놓는다.
   Widget _page(List<Widget> children) {
-    return ListView(
-      padding: const EdgeInsets.all(AppTheme.pagePadding),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _chips(),
         for (final c in children) ...[const SizedBox(height: 12), c],
@@ -424,8 +435,10 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final member = _member;
-    return KioskScaffold(
+    // 첫 화면(오늘의 미션)과 같은 노트 모양으로 보여 준다.
+    return NotebookPage(
       title: '내 미션 기록',
+      heading: '내 미션 기록',
       guide: member == null
           ? '로그인하면 미션 기록이 남아요.'
           : '${member.name} 님의 미션 기록이에요.',
@@ -440,7 +453,7 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
         icon: const Icon(Icons.history, size: 30),
         label: const Text('지난 기록 모두 보기'),
       ),
-      body: member == null
+      child: member == null
           ? Center(
         child: _message('로그인 없이 둘러보는 중이에요.\n로그인하고 미션을 하면\n여기에 기록이 쌓여요.'),
       )

@@ -97,7 +97,7 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
       child: Wrap(
         spacing: 8,
-        children: [chip(BusinessType.cafe), chip(BusinessType.train)],
+        children: [for (final type in BusinessType.values) chip(type)],
       ),
     );
   }

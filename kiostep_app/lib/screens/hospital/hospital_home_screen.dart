@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/tap_voice.dart';
+import '../../core/voice_match.dart';
 import '../../data/hospital_models.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import 'hospital_identify_screen.dart';
@@ -8,6 +10,44 @@ import 'hospital_panel.dart';
 /// 병원 연습 1단계: 업무 선택 (접수 / 수납 / 서류 발급).
 class HospitalHomeScreen extends StatelessWidget {
   const HospitalHomeScreen({super.key});
+
+  /// 고른 업무로 들어간다. 무엇을 골랐는지 읽어 준다(음성 안내를 켰을 때).
+  static void _open(
+    BuildContext context,
+    String title,
+    HospitalService service, {
+    bool reserved = false,
+  }) {
+    sayChoice(context, title);
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => HospitalIdentifyScreen(
+          visit: HospitalVisit(service: service, hasReservation: reserved),
+        ),
+      ),
+    );
+  }
+
+  /// 말로 고르기. "예약 확인", "진료 접수", "진료비 수납", "서류 발급".
+  static Future<bool> _onVoice(BuildContext context, String heard) async {
+    if (VoiceMatch.hasAny(heard, ['예약'])) {
+      _open(context, '예약 확인', HospitalService.reception, reserved: true);
+      return true;
+    }
+    if (VoiceMatch.hasAny(heard, ['수납', '진료비', '결제', '계산'])) {
+      _open(context, '진료비 수납', HospitalService.payment);
+      return true;
+    }
+    if (VoiceMatch.hasAny(heard, ['서류', '처방전', '발급', '출력'])) {
+      _open(context, '서류 발급', HospitalService.certificate);
+      return true;
+    }
+    if (VoiceMatch.hasAny(heard, ['접수', '진료'])) {
+      _open(context, '진료 접수', HospitalService.reception);
+      return true;
+    }
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -25,16 +65,7 @@ class HospitalHomeScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => HospitalIdentifyScreen(
-                visit: HospitalVisit(
-                  service: service,
-                  hasReservation: reserved,
-                ),
-              ),
-            ),
-          ),
+          onTap: () => _open(context, title, service, reserved: reserved),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
             child: Row(
@@ -99,6 +130,9 @@ class HospitalHomeScreen extends StatelessWidget {
       brandIcon: Icons.local_hospital,
       guide: '연습할 업무를 선택해 주세요.',
       keepGuideEndingTogether: true,
+      showMic: true,
+      stepName: '외래 무인창구',
+      onVoice: (heard) => _onVoice(context, heard),
       body: HospitalPanel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

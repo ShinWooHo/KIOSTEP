@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_settings.dart';
 import '../../core/format.dart';
+import '../../core/voice_match.dart';
 import '../../core/voice_service.dart';
 import '../../data/cafe_kiosk_layout.dart';
 import '../../data/cafe_models.dart';
@@ -125,7 +126,29 @@ class CafePaymentScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _pay(BuildContext context, _PayMethod method) async {
+  /// 말로 고르기. "카드로 할게요", "휴대폰 결제", "쿠폰 쓸게요".
+  /// 결제기 창은 눌러서만 쓸 수 있어, 말로 골랐을 때는 꽂고 뽑는 동작이 저절로 이어진다.
+  Future<bool> _onVoice(BuildContext context, String heard) async {
+    final _PayMethod? method;
+    if (VoiceMatch.hasAny(heard, ['쿠폰', '기프티콘', '바코드'])) {
+      method = _methods[2];
+    } else if (VoiceMatch.hasAny(heard, ['휴대폰', '핸드폰', '페이', '간편'])) {
+      method = _methods[1];
+    } else if (VoiceMatch.hasAny(heard, ['카드', '신용', '체크'])) {
+      method = _methods[0];
+    } else {
+      method = null;
+    }
+    if (method == null) return false;
+    await _pay(context, method, byVoice: true);
+    return true;
+  }
+
+  Future<void> _pay(
+    BuildContext context,
+    _PayMethod method, {
+    bool byVoice = false,
+  }) async {
     sayTap(context, method.label);
     // 미션 중이면 결제 수단을 누른 순간까지를 걸린 시간으로 본다.
     final mission = currentMission.value;
@@ -139,6 +162,7 @@ class CafePaymentScreen extends StatelessWidget {
         child: _PayTerminalDialog(
           method: method,
           amount: order.totalPrice,
+          auto: byVoice,
           work: () => _submit(method, mission, elapsedSec),
         ),
       ),
@@ -163,6 +187,8 @@ class CafePaymentScreen extends StatelessWidget {
         totalSteps: CafeDiningScreen.totalSteps,
         brand: order.layout.storeName,
         stepLabels: cafeStepLabels,
+        showMic: true,
+        onVoice: (heard) => _onVoice(context, heard),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -255,10 +281,14 @@ class _PayTerminalDialog extends StatefulWidget {
     required this.method,
     required this.amount,
     required this.work,
+    this.auto = false,
   });
 
   final _PayMethod method;
   final int amount;
+
+  /// 말로 결제 수단을 골랐을 때. 꽂기·뽑기를 누르지 않아도 잠시 뒤 저절로 이어진다.
+  final bool auto;
 
   /// '결제 중' 동안 실제로 하는 일(주문 전송·채점).
   final Future<CafeDoneResult> Function() work;
@@ -276,6 +306,14 @@ class _PayTerminalDialogState extends State<_PayTerminalDialog> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _say(_text));
+    if (widget.auto) _autoStep();
+  }
+
+  /// 안내를 들을 틈을 두고 지금 단계의 동작(꽂기, 뽑기)을 대신 한다.
+  void _autoStep() {
+    Future<void>.delayed(const Duration(milliseconds: 1500), () {
+      if (mounted && _phase != _PayPhase.processing) _onDeviceTap();
+    });
   }
 
   String get _text => switch (_phase) {
@@ -311,6 +349,7 @@ class _PayTerminalDialogState extends State<_PayTerminalDialog> {
       _result = result;
       if (widget.method.removeText != null) {
         _setPhase(_PayPhase.remove);
+        if (widget.auto) _autoStep();
       } else {
         Navigator.of(context).pop(result);
       }

@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/format.dart';
+import '../../core/tap_voice.dart';
+import '../../core/voice_match.dart';
 import '../../data/hospital_models.dart';
 import '../../data/mock/mock_hospital_data.dart';
 
@@ -42,29 +44,40 @@ class HospitalConfirmScreen extends StatelessWidget {
       ),
     };
     final theme = Theme.of(context);
+    void confirm() {
+      sayChoice(context, action);
+      if (service == HospitalService.reception) {
+        visit.department = MockHospitalData.reservedDepartment;
+      }
+      final route = MaterialPageRoute<void>(
+        builder: (_) => service == HospitalService.payment
+            ? _HospitalCardScreen(visit: visit)
+            : HospitalDoneScreen(visit: visit),
+      );
+      if (service == HospitalService.payment) {
+        Navigator.of(context).push(route);
+      } else {
+        Navigator.of(context).pushReplacement(route);
+      }
+    }
+
     return HospitalStep(
       title: title,
       guide: guide,
       step: step,
       service: service,
-      bottom: ElevatedButton(
-        onPressed: () {
-          if (service == HospitalService.reception) {
-            visit.department = MockHospitalData.reservedDepartment;
-          }
-          final route = MaterialPageRoute<void>(
-            builder: (_) => service == HospitalService.payment
-                ? _HospitalCardScreen(visit: visit)
-                : HospitalDoneScreen(visit: visit),
-          );
-          if (service == HospitalService.payment) {
-            Navigator.of(context).push(route);
-          } else {
-            Navigator.of(context).pushReplacement(route);
-          }
-        },
-        child: Text(action),
-      ),
+      // "확인", "도착", "결제", "출력"처럼 아래 단추의 말을 하면 누른 것과 같다.
+      onVoice: (heard) async {
+        if (!VoiceMatch.hasAny(
+          heard,
+          ['확인', '다음', '도착', '결제', '카드', '출력', '처방전', '맞아'],
+        )) {
+          return false;
+        }
+        confirm();
+        return true;
+      },
+      bottom: ElevatedButton(onPressed: confirm, child: Text(action)),
       children: [
         if (service == HospitalService.payment) const _PaymentSummary(),
         if (service == HospitalService.reception)
@@ -175,12 +188,40 @@ class _HospitalCardScreenState extends State<_HospitalCardScreen> {
   bool retry = false;
 
   void settle(bool accepted) {
+    sayChoice(
+      context,
+      '',
+      sentence: accepted
+          ? '카드를 넣었어요. 결제가 끝났어요. 이제 카드를 회수해 주세요.'
+          : '카드를 조금 더 아래로 밀어 주세요.',
+    );
     setState(() {
       dragging = false;
       inserted = accepted;
       retry = !accepted;
       offset = accepted ? travel : 0;
     });
+  }
+
+  void _takeOut() {
+    sayChoice(context, '', sentence: '카드를 회수했어요. 서류가 나와요.');
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => HospitalDoneScreen(visit: widget.visit),
+      ),
+    );
+  }
+
+  Future<bool> _onVoice(String heard) async {
+    if (!inserted && VoiceMatch.hasAny(heard, ['카드', '넣', '꽂', '결제'])) {
+      settle(true);
+      return true;
+    }
+    if (inserted && VoiceMatch.hasAny(heard, ['회수', '빼', '뺐', '받', '서류'])) {
+      _takeOut();
+      return true;
+    }
+    return false;
   }
 
   @override
@@ -194,13 +235,10 @@ class _HospitalCardScreenState extends State<_HospitalCardScreen> {
           : '연습 카드를 잡고 아래 투입구로 밀어 주세요.',
       step: 4,
       service: widget.visit.service,
+      onVoice: _onVoice,
       bottom: inserted
           ? ElevatedButton(
-              onPressed: () => Navigator.of(context).pushReplacement(
-                MaterialPageRoute<void>(
-                  builder: (_) => HospitalDoneScreen(visit: widget.visit),
-                ),
-              ),
+              onPressed: _takeOut,
               child: const Text('카드 회수 · 서류 받기'),
             )
           : TextButton(
@@ -295,6 +333,7 @@ class _HospitalCardScreenState extends State<_HospitalCardScreen> {
   }
 }
 
+/// 병원 화면 공통 틀. 마이크로 화면마다 정한 말([onVoice])과 "뒤로"를 알아듣는다.
 class HospitalStep extends StatelessWidget {
   const HospitalStep({
     super.key,
@@ -304,6 +343,8 @@ class HospitalStep extends StatelessWidget {
     required this.service,
     required this.children,
     this.bottom,
+    this.onVoice,
+    this.track = true,
   });
 
   final String title;
@@ -312,6 +353,23 @@ class HospitalStep extends StatelessWidget {
   final HospitalService service;
   final List<Widget> children;
   final Widget? bottom;
+
+  /// 화면마다 알아듣는 말. 알아들었으면 true.
+  final Future<bool> Function(String heard)? onVoice;
+
+  /// 미션 기록에 이 화면을 한 단계로 남길지. 끝난 뒤의 완료 화면은 남기지 않는다.
+  final bool track;
+
+  Future<bool> _handleVoice(BuildContext context, String heard) async {
+    if (onVoice != null && await onVoice!(heard)) return true;
+    if (!context.mounted) return false;
+    if (VoiceMatch.hasAny(heard, ['뒤로', '이전'])) {
+      sayChoice(context, '', sentence: '이전 화면으로 돌아가요');
+      Navigator.of(context).maybePop();
+      return true;
+    }
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -323,6 +381,9 @@ class HospitalStep extends StatelessWidget {
       step: step,
       totalSteps: service.totalSteps,
       keepGuideEndingTogether: true,
+      showMic: true,
+      stepName: track ? title : null,
+      onVoice: (heard) => _handleVoice(context, heard),
       body: HospitalPanel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

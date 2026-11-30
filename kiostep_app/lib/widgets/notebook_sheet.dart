@@ -2,10 +2,19 @@ import 'package:material_ui/material_ui.dart';
 
 /// 업종 선택과 로그인에서 공통 헤더와 하단 조작부 사이에 놓이는 종이 한 장.
 class NotebookSheet extends StatelessWidget {
-  const NotebookSheet({super.key, required this.heading, required this.child});
+  const NotebookSheet({
+    super.key,
+    required this.heading,
+    required this.child,
+    this.plain = false,
+  });
 
   final String heading;
   final Widget child;
+
+  /// 꾸밈(왼쪽의 뚫린 구멍, 제목 아래 연보라 밑줄) 없이 흰 종이만 그린다.
+  /// 글을 적는 로그인·회원가입 화면에 쓴다.
+  final bool plain;
 
   static const background = Color(0xfff3f1fa);
   static const navy = Color(0xff202d49);
@@ -40,28 +49,29 @@ class NotebookSheet extends StatelessWidget {
             ),
             child: Stack(
               children: [
-                Positioned(
-                  left: 8,
-                  top: 0,
-                  bottom: 0,
-                  width: 10,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      for (var i = 0; i < 2; i++)
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: background,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: edge),
+                if (!plain)
+                  Positioned(
+                    left: 8,
+                    top: 0,
+                    bottom: 0,
+                    width: 10,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        for (var i = 0; i < 2; i++)
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: background,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: edge),
+                            ),
+                            child: const SizedBox.square(dimension: 9),
                           ),
-                          child: const SizedBox.square(dimension: 9),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(30, 24, 18, 24),
+                  padding: EdgeInsets.fromLTRB(plain ? 20 : 30, 24, 18, 24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -79,11 +89,13 @@ class NotebookSheet extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 7),
-                      const Align(
-                        alignment: Alignment.centerLeft,
-                        child: NotebookUnderline(),
-                      ),
+                      if (!plain) ...[
+                        const SizedBox(height: 7),
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: NotebookUnderline(),
+                        ),
+                      ],
                       const SizedBox(height: 22),
                       child,
                     ],

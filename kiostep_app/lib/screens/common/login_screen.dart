@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/auth_repository.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import '../../widgets/notebook_sheet.dart';
+import '../../widgets/notebook_text_field.dart';
 import 'category_screen.dart';
 import 'home_screen.dart';
 
@@ -21,7 +22,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final _pw = TextEditingController();
 
   bool _busy = false;
-  bool _passwordVisible = false;
   String? _error;
 
   @override
@@ -74,85 +74,27 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Widget _field(String label, {required bool password}) {
-    const border = OutlineInputBorder(
-      borderRadius: NotebookSheet.radius,
-      borderSide: BorderSide(color: Color(0xff81859b)),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ExcludeSemantics(
-          child: Text(
-            label,
-            style: const TextStyle(
-              color: NotebookSheet.navy,
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Semantics(
-          label: label,
-          child: TextField(
-            controller: password ? _pw : _id,
-            enabled: !_busy,
-            autocorrect: false,
-            obscureText: password && !_passwordVisible,
-            enableSuggestions: !password,
-            textInputAction: password
-                ? TextInputAction.done
-                : TextInputAction.next,
-            onSubmitted: password ? (_) => _login() : null,
-            style: const TextStyle(
-              fontSize: 20,
-              color: NotebookSheet.navy,
-              fontWeight: FontWeight.w500,
-            ),
-            decoration: InputDecoration(
-              enabledBorder: border,
-              border: border,
-              focusedBorder: const OutlineInputBorder(
-                borderRadius: NotebookSheet.radius,
-                borderSide: BorderSide(color: NotebookSheet.blue, width: 2),
-              ),
-              constraints: const BoxConstraints(minHeight: 56),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 14,
-              ),
-              suffixIcon: password
-                  ? IconButton(
-                      tooltip: _passwordVisible ? '비밀번호 숨기기' : '비밀번호 표시',
-                      onPressed: () =>
-                          setState(() => _passwordVisible = !_passwordVisible),
-                      icon: Icon(
-                        _passwordVisible
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                      ),
-                    )
-                  : null,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return KioskScaffold(
       title: '로그인',
       guide: '아이디와 비밀번호를 입력해 주세요.',
       notebook: true,
+      // 글을 적는 화면이라 종이의 구멍과 밑줄 꾸밈은 뺀다.
+      notebookPlain: true,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _field('아이디', password: false),
+          NotebookTextField(label: '아이디', controller: _id, enabled: !_busy),
           const SizedBox(height: 16),
-          _field('비밀번호', password: true),
+          NotebookTextField(
+            label: '비밀번호',
+            controller: _pw,
+            enabled: !_busy,
+            password: true,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _login(),
+          ),
           if (_error != null) ...[
             const SizedBox(height: 16),
             Text(
