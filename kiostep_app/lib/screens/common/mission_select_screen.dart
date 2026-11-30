@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_theme.dart';
 import '../../core/practice_flow.dart';
-import '../../data/cafe_kiosk_layout.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
 import '../../data/mock/mock_missions.dart';
@@ -40,9 +39,9 @@ class MissionSelectScreen extends StatelessWidget {
               Text(m.story!, style: theme.textTheme.bodyLarge),
               const SizedBox(height: 8),
             ],
-            if (CafeBrand.byId(m.cafeBrand) case final brand?) ...[
+            if (m.placeName case final place?) ...[
               Text(
-                '☕ ${brand.name}에서 주문해요',
+                '${m.type.emoji} $place에서 주문해요',
                 style: theme.textTheme.titleLarge,
               ),
               const SizedBox(height: 8),
@@ -176,16 +175,16 @@ class MissionSelectScreen extends StatelessWidget {
                           Text(m.title, style: theme.textTheme.titleLarge),
                           Text(
                             // 카페는 가게마다 메뉴가 달라, 어느 카페인지부터 적는다.
-                            CafeBrand.byId(m.cafeBrand) == null
+                            m.placeName == null
                                 ? m.goal
-                                : '${CafeBrand.byId(m.cafeBrand)!.name}에서 ${m.goal}',
+                                : '${m.placeName}에서 ${m.goal}',
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodyMedium,
                           ),
                           Text(
                             [
-                              ?CafeBrand.byId(m.cafeBrand)?.name,
+                              ?m.placeName,
                               '${m.level.label} ${'★' * m.level.stars}',
                             ].join(' · '),
                             style: theme.textTheme.bodyMedium?.copyWith(

@@ -5,6 +5,7 @@ import '../../data/auth_repository.dart';
 import '../../data/hospital_missions.dart';
 import '../../data/mission_repository.dart';
 import '../../data/mock/mock_missions.dart';
+import '../../data/models.dart';
 import '../../widgets/notebook_page.dart';
 import '../../widgets/notebook_paper.dart';
 
@@ -46,6 +47,12 @@ class _MissionRecordListScreenState extends State<MissionRecordListScreen> {
     // 서버가 그때그때 만든 미션은 제목이 남아 있지 않다.
     if (missionId.startsWith('${generatedMissionIdPrefix}train')) return '🚆 새로 만든 기차 미션';
     if (missionId.startsWith('${generatedMissionIdPrefix}hospital')) return '🏥 새로 만든 병원 미션';
+    // 번호가 'ai-업종-숫자' 모양이다. 업종 이름이 없던 예전 번호는 카페 미션이다.
+    for (final type in BusinessType.values) {
+      if (missionId.startsWith('$generatedMissionIdPrefix${type.name}-')) {
+        return '${type.emoji} 새로 만든 ${type.label} 미션';
+      }
+    }
     if (missionId.startsWith(generatedMissionIdPrefix)) return '☕ 새로 만든 카페 미션';
     return missionId;
   }

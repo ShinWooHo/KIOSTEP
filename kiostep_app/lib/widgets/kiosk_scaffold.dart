@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../core/app_settings.dart';
 import '../core/app_theme.dart';
 import '../core/voice_service.dart';
-import '../data/cafe_kiosk_layout.dart';
 import '../data/mission_models.dart';
 import '../data/mission_tracker.dart';
 import 'ad_banner.dart';
@@ -476,10 +475,8 @@ class _MissionBanner extends StatelessWidget {
   /// 남은 시간과 힌트는 오른쪽에 세로로 쌓는다. 긴 미션은 두 줄만 보이고 누르면 펼쳐진다.
   Widget _banner(BuildContext context, Mission m, bool open) {
     // 카페는 가게마다 메뉴가 달라서, 어느 카페에서 하는 미션인지 늘 함께 적는다.
-    final brand = CafeBrand.byId(m.cafeBrand);
-    final text = brand == null
-        ? '미션: ${m.goal}'
-        : '미션: ${brand.name}에서 ${m.goal}';
+    final place = m.placeName;
+    final text = place == null ? '미션: ${m.goal}' : '미션: $place에서 ${m.goal}';
     final limit = m.timeLimitSec;
     return Material(
       color: const Color(0xFFFFF1C2),

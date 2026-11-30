@@ -7,7 +7,10 @@ import '../../widgets/big_choice_button.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import '../../data/cafe_kiosk_layout.dart';
 import '../../data/mission_models.dart';
+import '../airport/airport_kiosk.dart';
 import '../cafe/cafe_brand_screen.dart';
+import '../cinema/cinema_kiosk.dart';
+import '../fastfood/fastfood_kiosk.dart';
 import '../cafe/cafe_dining_screen.dart';
 import '../hospital/hospital_home_screen.dart';
 import '../train/train_start_screen.dart';
@@ -22,6 +25,9 @@ Widget practiceFirstScreen(BusinessType type) => switch (type) {
     null => const CafeBrandScreen(),
   },
   BusinessType.hospital => const HospitalHomeScreen(),
+  BusinessType.fastfood => const FastfoodKiosk(),
+  BusinessType.cinema => const CinemaKiosk(),
+  BusinessType.airport => const AirportKiosk(),
 };
 
 /// 고른 업종을 [mode]로 시작하는 길.

@@ -1,4 +1,5 @@
 import '../cafe_models.dart';
+import '../extra_missions.dart';
 import '../hospital_models.dart';
 import '../mission_models.dart';
 import '../models.dart';
@@ -90,6 +91,76 @@ class MockMissions {
       goal: '무릎이 아파요. 알맞은 진료과를 찾아 접수하세요.',
       hospitalGoal: HospitalMissionGoal(HospitalService.reception, departmentId: 'ortho'),
       timeLimitSec: 120,
+    ),
+    // 패스트푸드 (가게마다 버거가 달라 가게가 정해져 있다)
+    Mission(
+      id: 'fast1', type: BusinessType.fastfood, level: MissionLevel.easy,
+      title: '불고기버거 단품 포장',
+      goal: '불고기버거 단품 1개를 포장해 가세요.',
+      steps: ['불고기버거 단품 1개', '포장해 가세요'],
+      hints: ['버거를 누른 뒤 "단품"을 고르세요.'],
+      fastfoodGoal: FastfoodGoal(brand: 'lotteria', takeOut: true, burger: 'bulgogi'),
+    ),
+    Mission(
+      id: 'fast2', type: BusinessType.fastfood, level: MissionLevel.normal,
+      title: '빅맥 세트 매장',
+      goal: '빅맥 세트 1개를 매장에서 드세요.',
+      steps: ['빅맥 세트 1개', '사이드와 음료는 그대로(감자튀김, 콜라)', '매장에서 드세요'],
+      timeLimitSec: 180,
+      hints: ['세트를 고르고 사이드와 음료는 바꾸지 마세요.', '"라지 세트로 바꾸시겠어요?"는 "아니요"를 누르세요.'],
+      fastfoodGoal: FastfoodGoal(
+        brand: 'mcdonalds', takeOut: false, burger: 'bigmac',
+        set: true, side: 'fries', drink: 'cola',
+      ),
+    ),
+    Mission(
+      id: 'fast3', type: BusinessType.fastfood, level: MissionLevel.hard,
+      title: '와퍼 세트 바꿔서 포장',
+      goal: '와퍼 세트 1개를 사이드는 치즈스틱, 음료는 사이다로 바꿔서 포장해 가세요.',
+      steps: ['와퍼 세트 1개', '사이드 바꾸기 → 치즈스틱', '음료 바꾸기 → 사이다', '포장해 가세요'],
+      timeLimitSec: 240,
+      fastfoodGoal: FastfoodGoal(
+        brand: 'burgerking', takeOut: true, burger: 'whopper',
+        set: true, side: 'cheesesticks', drink: 'cider',
+      ),
+    ),
+    // 영화관 (상영작은 공공데이터에서 받지만, 여기 미션은 앱에 넣어 둔 영화를 쓴다)
+    Mission(
+      id: 'cine1', type: BusinessType.cinema, level: MissionLevel.easy,
+      title: "'국제시장' 예매",
+      goal: "'국제시장' 오후 3시 20분 상영을 일반 1명으로 예매하세요.",
+      steps: ["'국제시장' 보기", '오후 3시 20분 상영', '일반 1명', '자리 1개 고르기'],
+      hints: ['영화를 고른 뒤 상영 시각을 누르세요.'],
+      cinemaGoal: CinemaGoal(movie: '국제시장', time: '15:20', adults: 1),
+    ),
+    Mission(
+      id: 'cine2', type: BusinessType.cinema, level: MissionLevel.normal,
+      title: '부부 영화 나들이',
+      goal: "'명량' 낮 12시 50분 상영을 경로 2명으로 예매하세요.",
+      steps: ["'명량' 보기", '오후 12시 50분 상영', '경로 2명', '자리 2개 고르기'],
+      timeLimitSec: 240,
+      hints: ['인원 화면에서 일반은 0명으로 줄이고 경로를 2명으로 올리세요.'],
+      cinemaGoal: CinemaGoal(movie: '명량', time: '12:50', seniors: 2),
+    ),
+    // 공항 (출발편은 공공데이터에서 받지만, 여기 미션은 앱에 넣어 둔 항공편을 쓴다)
+    Mission(
+      id: 'air1', type: BusinessType.airport, level: MissionLevel.easy,
+      title: '후쿠오카행 체크인',
+      goal: '후쿠오카 가는 LJ263편을 체크인하세요. 부칠 짐은 없어요.',
+      steps: ['후쿠오카 가는 LJ263편', '부칠 짐 없음'],
+      hints: ['처음 화면에서 여권을 올려놓으세요.', '목록에서 편명 LJ263을 찾아 누르세요.'],
+      airportGoal: AirportGoal(flightId: 'LJ263', destination: '후쿠오카'),
+    ),
+    Mission(
+      id: 'air2', type: BusinessType.airport, level: MissionLevel.hard,
+      title: '방콕행 창가 자리',
+      goal: '방콕 가는 KE651편을 체크인하세요. 자리는 창가 자리로 고르고, 부칠 짐은 1개예요.',
+      steps: ['방콕 가는 KE651편', '창가 자리 고르기', '부칠 짐 1개'],
+      timeLimitSec: 300,
+      hints: ['자리 그림에서 창가는 양쪽 끝(A, F)이에요.'],
+      airportGoal: AirportGoal(
+        flightId: 'KE651', destination: '방콕', seat: 'window', bags: 1,
+      ),
     ),
   ];
 

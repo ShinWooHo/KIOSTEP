@@ -29,6 +29,10 @@ abstract class VoiceService {
 
   /// 마지막 오류를 사람이 읽을 수 있는 문장으로.
   String? get lastError;
+
+  /// 읽어 주는 소리의 크기([volume], 0.0 ~ 1.0)와 빠르기([rate], 0.0 ~ 1.0)를 바꾼다.
+  /// 다음에 읽는 말부터 적용된다.
+  Future<void> configure({double? volume, double? rate});
 }
 
 /// flutter_tts + speech_to_text 를 쓰는 실제 구현 (한국어).
@@ -48,12 +52,30 @@ class DeviceVoiceService implements VoiceService {
   @override
   String? get lastError => _lastError;
 
+  /// 설정에서 고른 소리 크기와 빠르기. 빠르기는 고령층을 위해 조금 천천히 시작한다.
+  double _volume = 1.0;
+  double _rate = 0.45;
+
   Future<void> _initTts() async {
     if (_ttsReady) return;
     await _tts.setLanguage(_locale);
-    await _tts.setSpeechRate(0.45); // 고령층을 위해 조금 천천히
+    await _tts.setSpeechRate(_rate);
+    await _tts.setVolume(_volume);
     await _tts.awaitSpeakCompletion(true);
     _ttsReady = true;
+  }
+
+  @override
+  Future<void> configure({double? volume, double? rate}) async {
+    if (volume != null) _volume = volume.clamp(0.0, 1.0).toDouble();
+    if (rate != null) _rate = rate.clamp(0.0, 1.0).toDouble();
+    if (!_ttsReady) return; // 처음 읽을 때 위 값으로 맞춘다
+    try {
+      if (volume != null) await _tts.setVolume(_volume);
+      if (rate != null) await _tts.setSpeechRate(_rate);
+    } catch (e) {
+      debugPrint('[음성 안내 오류] $e');
+    }
   }
 
   /// 가장 최근에 요청한 말의 번호. 기다리던 말이 그 사이 밀려났는지 볼 때 쓴다.
@@ -228,6 +250,9 @@ class FakeVoiceService implements VoiceService {
 
   @override
   Future<void> stopListening() async {}
+
+  @override
+  Future<void> configure({double? volume, double? rate}) async {}
 }
 
 /// 앱 전체에서 사용하는 음성 서비스.

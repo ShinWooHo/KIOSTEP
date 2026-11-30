@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'auth_repository.dart';
 import 'cafe_models.dart';
 import 'cafe_repository.dart';
+import 'extra_missions.dart';
 import 'hospital_missions.dart';
 import 'hospital_models.dart';
 import 'mission_models.dart';
@@ -28,7 +29,63 @@ class MissionRepository {
     BusinessType.cafe => await generateCafeMission(daily: daily),
     // 기차도 오늘의 미션으로 받으면 크레딧이 걸린다(F-CR02).
     BusinessType.train => await generateTrainMission(daily: daily),
+    BusinessType.fastfood ||
+    BusinessType.cinema ||
+    BusinessType.airport => await generateExtraMission(type, daily: daily),
   };
+
+  /// F-MS03 서버가 새로 만든 패스트푸드·영화관·공항 미션. 서버에 못 붙으면 null.
+  /// [daily]가 true이고 로그인한 회원이면 그 회원의 오늘의 미션이 되어, 해내면 크레딧을 받는다.
+  Future<Mission?> generateExtraMission(
+    BusinessType type, {
+    bool daily = false,
+  }) async {
+    final memberId = AuthRepository.current?.memberId;
+    try {
+      final res = await _dio.post<Map<String, dynamic>>(
+        '/api/missions/generate',
+        queryParameters: {
+          'businessType': type.name,
+          'memberId': ?memberId,
+          if (daily) 'daily': true,
+        },
+      );
+      return generatedExtraMissionFromJson(type, res.data!);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// F-P01 공항 키오스크에 보여 줄 오늘의 출발편(인천공항 공공데이터).
+  /// 서버에 못 붙으면 앱에 넣어 둔 목록.
+  Future<List<Flight>> fetchFlights() async {
+    try {
+      final res = await _dio.get<List<dynamic>>('/api/airport/flights');
+      final list = [
+        for (final f in res.data!) Flight.fromJson(f as Map<String, dynamic>),
+      ];
+      return list.isEmpty ? builtinFlights : list;
+    } catch (_) {
+      return builtinFlights;
+    }
+  }
+
+  /// F-V01 영화관 키오스크에 보여 줄 상영작(KOBIS 박스오피스 공공데이터)과 상영 시각.
+  /// 서버에 못 붙으면 앱에 넣어 둔 목록.
+  Future<(List<Movie>, List<String>)> fetchMovies() async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>('/api/cinema/movies');
+      final movies = [
+        for (final m in res.data!['movies'] as List)
+          Movie.fromJson(m as Map<String, dynamic>),
+      ];
+      final times = [for (final t in res.data!['times'] as List) t as String];
+      if (movies.isEmpty || times.isEmpty) return (builtinMovies, builtinShowTimes);
+      return (movies, times);
+    } catch (_) {
+      return (builtinMovies, builtinShowTimes);
+    }
+  }
 
   static Dio _defaultDio() => Dio(
     BaseOptions(
@@ -47,6 +104,7 @@ class MissionRepository {
     int? cafeOrderId,
     TrainBookingDraft? trainTicket,
     HospitalVisit? hospitalVisit,
+    String? answer,
     List<MissionStepRecord> steps = const [],
   }) async {
     final ticket = trainTicket == null ? null : _trainTicketJson(trainTicket);
@@ -65,6 +123,8 @@ class MissionRepository {
           'cafeOrderId': cafeOrderId,
           'train': ?ticket,
           'hospital': ?visit,
+          // 패스트푸드·영화관·공항에서 한 일. 서버가 미션의 정답과 글자 그대로 견준다.
+          'answer': ?answer,
           'inputMode': currentInputMode?.code,
           'steps': [for (final s in steps) s.toJson()],
         },
@@ -274,6 +334,56 @@ Mission generatedCafeMissionFromJson(Map<String, dynamic> json) {
           ),
       ],
     ),
+  );
+}
+
+/// F-MS03 패스트푸드·영화관·공항 미션 응답을 앱의 [Mission]으로 바꾼다.
+/// 정답 값은 응답의 extra.spec에 업종마다 다른 이름으로 들어 있다.
+Mission generatedExtraMissionFromJson(BusinessType type, Map<String, dynamic> json) {
+  final extra = json['extra'] as Map<String, dynamic>;
+  final spec = extra['spec'] as Map<String, dynamic>;
+  return Mission(
+    id: json['id'] as String,
+    type: type,
+    title: json['title'] as String,
+    goal: json['goal'] as String,
+    story: json['situation'] as String?,
+    credit: json['credit'] as int? ?? 0,
+    steps: [for (final t in extra['texts'] as List? ?? const []) t as String],
+    level: switch (json['level']) {
+      'hard' => MissionLevel.hard,
+      'normal' => MissionLevel.normal,
+      _ => MissionLevel.easy,
+    },
+    timeLimitSec: json['timeLimitSec'] as int?,
+    hints: [for (final h in json['hints'] as List? ?? const []) h as String],
+    fastfoodGoal: type != BusinessType.fastfood
+        ? null
+        : FastfoodGoal(
+            brand: spec['brand'] as String,
+            takeOut: spec['dining'] == 'TAKE_OUT',
+            burger: spec['burger'] as String,
+            set: spec['set'] as bool? ?? false,
+            side: spec['side'] as String?,
+            drink: spec['drink'] as String?,
+          ),
+    cinemaGoal: type != BusinessType.cinema
+        ? null
+        : CinemaGoal(
+            movie: spec['movie'] as String,
+            time: spec['time'] as String,
+            adults: spec['adults'] as int? ?? 0,
+            teens: spec['teens'] as int? ?? 0,
+            seniors: spec['seniors'] as int? ?? 0,
+          ),
+    airportGoal: type != BusinessType.airport
+        ? null
+        : AirportGoal(
+            flightId: spec['flightId'] as String,
+            destination: spec['destination'] as String,
+            seat: spec['seat'] as String?,
+            bags: spec['bags'] as int? ?? 0,
+          ),
   );
 }
 

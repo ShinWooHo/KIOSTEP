@@ -18,8 +18,31 @@ class AppSettings extends ChangeNotifier {
   /// 쉰 살 이상으로 보이면 켜기를 권하고, 설정에서도 언제든 켤 수 있다.
   bool _voiceGuideEnabled = false;
 
+  /// 음성 안내의 소리 크기(0.0 ~ 1.0)와 말 빠르기(0.2 느리게 ~ 0.7 빠르게).
+  /// 고령층을 위해 빠르기는 조금 느린 0.45로 시작한다.
+  static const double minVoiceRate = 0.2;
+  static const double maxVoiceRate = 0.7;
+  double _voiceVolume = 1.0;
+  double _voiceRate = 0.45;
+
   double get textScale => _textScale;
   bool get voiceGuideEnabled => _voiceGuideEnabled;
+  double get voiceVolume => _voiceVolume;
+  double get voiceRate => _voiceRate;
+
+  void setVoiceVolume(double value) {
+    final v = value.clamp(0.0, 1.0).toDouble();
+    if (_voiceVolume == v) return;
+    _voiceVolume = v;
+    notifyListeners();
+  }
+
+  void setVoiceRate(double value) {
+    final v = value.clamp(minVoiceRate, maxVoiceRate).toDouble();
+    if (_voiceRate == v) return;
+    _voiceRate = v;
+    notifyListeners();
+  }
 
   void setTextScale(double value) {
     if (_textScale == value) return;

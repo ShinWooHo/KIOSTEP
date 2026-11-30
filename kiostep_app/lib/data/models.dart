@@ -4,7 +4,10 @@
 enum BusinessType {
   cafe('카페', '☕'),
   train('기차', '🚆'),
-  hospital('병원', '🏥');
+  hospital('병원', '🏥'),
+  fastfood('패스트푸드', '🍔'),
+  cinema('영화관', '🎬'),
+  airport('공항', '✈️');
 
   const BusinessType(this.label, this.emoji);
   final String label;

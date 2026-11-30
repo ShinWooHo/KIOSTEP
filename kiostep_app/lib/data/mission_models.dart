@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'mission_tracker.dart';
+import 'cafe_kiosk_layout.dart';
 import 'cafe_models.dart';
+import 'extra_missions.dart';
 import 'hospital_models.dart';
 import 'models.dart';
 
@@ -27,6 +29,9 @@ class Mission {
     this.cafeBrand,
     this.trainGoal,
     this.hospitalGoal,
+    this.fastfoodGoal,
+    this.cinemaGoal,
+    this.airportGoal,
     this.story,
     this.steps = const [],
     this.credit = 0,
@@ -56,6 +61,25 @@ class Mission {
   /// 기차 미션의 정답(채점 기준). 없으면 채점하지 않는 미션이다.
   final TrainMissionGoal? trainGoal;
   final HospitalMissionGoal? hospitalGoal;
+
+  /// 패스트푸드·영화관·공항 미션의 정답(채점 기준). 그 업종의 미션이 아니면 null.
+  final FastfoodGoal? fastfoodGoal;
+  final CinemaGoal? cinemaGoal;
+  final AirportGoal? airportGoal;
+
+  /// 채점할 수 있는 미션인지(업종에 맞는 정답이 들어 있는지).
+  bool get gradable =>
+      cafeGoal != null ||
+      trainGoal != null ||
+      hospitalGoal != null ||
+      fastfoodGoal != null ||
+      cinemaGoal != null ||
+      airportGoal != null;
+
+  /// 미션을 하는 가게 이름(카페·패스트푸드). 가게가 정해지지 않은 업종이면 null.
+  /// 가게마다 메뉴가 달라서, 미션을 보여 줄 때 늘 함께 적는다.
+  String? get placeName =>
+      CafeBrand.byId(cafeBrand)?.name ?? FastfoodBrand.byId(fastfoodGoal?.brand)?.name;
 
   /// 미션에 곁들이는 짧은 이야기(예: "손주와 공원에 다녀오는 길이에요."). 없을 수 있다.
   /// 미션 소개 화면에만 보여 주고, 연습 중 배너에는 [goal]만 보인다.

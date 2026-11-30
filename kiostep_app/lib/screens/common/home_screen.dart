@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/format.dart';
 import '../../core/practice_flow.dart';
 import '../../data/auth_repository.dart';
-import '../../data/cafe_kiosk_layout.dart';
 import '../../data/credit_repository.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
@@ -111,10 +110,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Mission _fixedMission(BusinessType type, {Mission? not}) {
     final all = [
       for (final m in MockMissions.of(type))
-        if ((m.cafeGoal != null ||
-                m.trainGoal != null ||
-                m.hospitalGoal != null) &&
-            !_sameTask(m, not))
+        if (m.gradable && !_sameTask(m, not))
           m,
     ];
     return all[_random.nextInt(all.length)];
@@ -447,7 +443,8 @@ class _TodayMission extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          '${mission.type.emoji} ${CafeBrand.byId(mission.cafeBrand)?.name ?? mission.type.label}',
+          // 카페·패스트푸드 미션은 어느 가게에서 하는지 보여 준다.
+          '${mission.type.emoji} ${mission.placeName ?? mission.type.label}',
           style: const TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w700,
