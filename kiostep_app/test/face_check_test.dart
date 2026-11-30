@@ -63,6 +63,8 @@ Future<void> signup(
   settings = AppSettings();
   auth = FakeAuthRepository();
   face = FakeFaceRepository(result);
+  // 가입하면 그 회원으로 로그인되므로, 다음 테스트에 남지 않게 지운다.
+  addTearDown(() => AuthRepository.current = null);
   await tester.pumpWidget(
     AppSettingsScope(
       settings: settings,
@@ -141,8 +143,13 @@ void main() {
     expect(find.text('음성 안내를 켜 드릴까요?'), findsNothing); // 젊어 보이면 묻지 않는다
     expect(settings.voiceGuideEnabled, isFalse);
 
+    // 가입한 회원으로 바로 로그인해서, 로그인 화면을 거치지 않고 첫 화면으로 들어간다.
+    expect(AuthRepository.current?.memberId, _memberId);
+    expect(AuthRepository.current?.ageVerified, isTrue);
     await tap(tester, '확인');
-    expect(find.text('처음이에요'), findsOneWidget); // 시작 화면으로 돌아온다
+    expect(find.text('🎯 오늘의 미션'), findsOneWidget);
+    expect(find.text('김영희님, 오늘의 미션에 도전해 보세요.'), findsOneWidget);
+    expect(find.text('처음이에요'), findsNothing);
   });
 
   testWidgets('F-A01 쉰 살 이상으로 보이면 음성 안내를 권하고, 켜 달라고 하면 켠다', (tester) async {

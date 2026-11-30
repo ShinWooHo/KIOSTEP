@@ -117,10 +117,10 @@ class _HomeScreenState extends State<HomeScreen> {
     });
     final type = _random.nextBool() ? BusinessType.cafe : BusinessType.train;
     final repository = MissionRepository();
-    // 카페는 오늘의 미션으로 받아야 해냈을 때 크레딧이 쌓인다. 기차 미션에는 아직 크레딧이 없다.
+    // 오늘의 미션으로 받아야 해냈을 때 크레딧이 쌓인다(카페와 기차 모두).
     final made = type == BusinessType.cafe
         ? await repository.generateCafeMission(daily: true)
-        : await repository.generateTrainMission();
+        : await repository.generateTrainMission(daily: true);
     if (!mounted) return;
     final mission = made ?? _fixedMission(type, not: before);
     _cached = mission;
@@ -421,15 +421,24 @@ class _TodayMissionCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const Spacer(),
-              Text(
-                // 카페 미션은 어느 카페에서 하는지 보여 준다.
-                '${mission.type.emoji} '
-                '${CafeBrand.byId(mission.cafeBrand)?.name ?? mission.type.label}',
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+              const SizedBox(width: 8),
+              // 카페 이름이 길어도 줄이 넘치지 않게, 남은 자리에 맞춰 줄여서 보여 준다.
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      // 카페 미션은 어느 카페에서 하는지 보여 준다.
+                      '${mission.type.emoji} '
+                      '${CafeBrand.byId(mission.cafeBrand)?.name ?? mission.type.label}',
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ],

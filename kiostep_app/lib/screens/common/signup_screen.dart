@@ -6,11 +6,13 @@ import '../../data/auth_repository.dart';
 import '../../data/face_repository.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import 'face_check_dialog.dart';
+import 'home_screen.dart';
 
 /// F-M01 회원가입. 서버(DB)에 회원을 저장한다.
 ///
 /// 가입하면 곧바로 작은 창을 띄워 얼굴이 출생연도와 맞는지 확인한다(F-A01).
 /// 확인되지 않아도 가입은 되지만 크레딧은 쌓을 수 없고, 그렇다고 알려 준다.
+/// 가입이 끝나면 따로 로그인하지 않고 그 회원으로 첫 화면에 들어간다.
 class SignupScreen extends StatefulWidget {
   const SignupScreen({
     super.key,
@@ -91,6 +93,8 @@ class _SignupScreenState extends State<SignupScreen> {
         takePhoto: widget.takePhoto,
       );
       if (!mounted) return;
+      // 가입한 회원으로 바로 로그인해 둔다. 다시 아이디와 비밀번호를 적지 않아도 된다.
+      AuthRepository.current = verified ? member.withAgeVerified() : member;
       final credit = verified
           ? '나이가 확인되어 미션을 깨면 크레딧이 쌓여요.'
           : '얼굴 인식이 되지 않아서 크레딧은 쌓을 수 없어요.';
@@ -100,7 +104,7 @@ class _SignupScreenState extends State<SignupScreen> {
         builder: (context) => AlertDialog(
           title: const Text('가입이 끝났어요'),
           content: Text(
-            '$name 님, 환영합니다.\n$credit\n이제 "시작하기"를 눌러 로그인해 주세요.',
+            '$name 님, 환영합니다.\n$credit\n바로 시작할게요.',
             style: const TextStyle(fontSize: 20),
           ),
           actions: [
@@ -112,7 +116,11 @@ class _SignupScreenState extends State<SignupScreen> {
         ),
       );
       if (!mounted) return;
-      Navigator.of(context).pop();
+      // 로그인했을 때와 같이, 오늘의 미션이 있는 첫 화면으로 간다.
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const HomeScreen()),
+        (route) => route.isFirst,
+      );
     } on AuthException catch (e) {
       if (!mounted) return;
       setState(() {

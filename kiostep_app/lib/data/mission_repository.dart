@@ -30,8 +30,10 @@ class MissionRepository {
     required Mission mission,
     required MissionGrade grade,
     int? cafeOrderId,
+    TrainBookingDraft? trainTicket,
     List<MissionStepRecord> steps = const [],
   }) async {
+    final ticket = trainTicket == null ? null : _trainTicketJson(trainTicket);
     try {
       final res = await _dio.post<Map<String, dynamic>>(
         '/api/missions/results',
@@ -44,6 +46,7 @@ class MissionRepository {
           // 서버가 줄마다 하나씩 세므로 줄바꿈으로 잇는다.
           'failReason': grade.success ? null : grade.reasons.join('\n'),
           'cafeOrderId': cafeOrderId,
+          'train': ?ticket,
           'inputMode': currentInputMode?.code,
           'steps': [for (final s in steps) s.toJson()],
         },
@@ -81,13 +84,38 @@ class MissionRepository {
     }
   }
 
+  /// 기차 미션에서 산 표를 서버에 보낼 모양으로 바꾼다. 서버가 미션의 정답과 다시 맞춰 본다.
+  /// 표를 다 고르지 않았으면 null.
+  static Map<String, dynamic>? _trainTicketJson(TrainBookingDraft d) {
+    final arrival = d.arrival;
+    final date = d.date;
+    final train = d.train;
+    if (arrival == null || date == null || train == null) return null;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return {
+      'arrival': arrival.name,
+      'date': '${date.year}-${two(date.month)}-${two(date.day)}',
+      'adults': d.adults,
+      'children': d.children,
+      'seniors': d.seniors,
+      'kind': d.kind?.name,
+      'departHour': int.tryParse(train.departTime.split(':').first) ?? 23,
+    };
+  }
+
   /// F-MS03 서버(AI)가 새로 만든 기차 미션. 부를 때마다 다른 미션이 온다.
   /// 서버에 못 붙으면 null(호출부가 정해 둔 미션을 대신 쓴다).
-  Future<Mission?> generateTrainMission() async {
+  /// [daily]가 true이고 로그인한 회원이면 그 회원의 오늘의 미션이 되어, 해내면 크레딧을 받는다.
+  Future<Mission?> generateTrainMission({bool daily = false}) async {
+    final memberId = AuthRepository.current?.memberId;
     try {
       final res = await _dio.post<Map<String, dynamic>>(
         '/api/missions/generate',
-        queryParameters: {'businessType': 'train'},
+        queryParameters: {
+          'businessType': 'train',
+          'memberId': ?memberId,
+          if (daily) 'daily': true,
+        },
         // 서버가 AI 답을 기다리는 시간(15초)보다 조금 길게 잡는다.
         options: Options(receiveTimeout: const Duration(seconds: 20)),
       );
@@ -206,6 +234,7 @@ Mission generatedTrainMissionFromJson(Map<String, dynamic> json) {
     title: json['title'] as String,
     goal: json['goal'] as String,
     story: json['situation'] as String?,
+    credit: json['credit'] as int? ?? 0,
     steps: [for (final t in train['texts'] as List? ?? const []) t as String],
     level: switch (json['level']) {
       'hard' => MissionLevel.hard,

@@ -420,45 +420,143 @@ class _MissionBanner extends StatelessWidget {
     );
   }
 
+  static const _ink = Color(0xFF3D2E00);
+  static const _textStyle = TextStyle(
+    fontSize: 17,
+    height: 1.3,
+    fontWeight: FontWeight.w600,
+    color: _ink,
+  );
+
+  /// 접었을 때 보여 주는 줄 수. 이보다 긴 미션은 눌러서 펼쳐 본다.
+  static const _closedLines = 2;
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<Mission?>(
       valueListenable: currentMission,
       builder: (context, m, _) {
         if (m == null) return const SizedBox.shrink();
-        return Container(
-          width: double.infinity,
-          color: const Color(0xFFFFF1C2),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppTheme.pagePadding,
-            vertical: 10,
-          ),
-          child: Row(
-            children: [
-              const Text('🎯', style: TextStyle(fontSize: 28)),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  '미션: ${m.goal}',
-                  style: Theme.of(context).textTheme.bodyLarge,
-                ),
-              ),
-              if (m.timeLimitSec != null)
-                Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: _MissionCountdown(limitSec: m.timeLimitSec!),
-                ),
-              TextButton(
-                onPressed: () => _showHints(context, m),
-                child: const Text('힌트', style: TextStyle(fontSize: 20)),
-              ),
-            ],
-          ),
+        return ValueListenableBuilder<bool>(
+          valueListenable: _missionBannerOpen,
+          builder: (context, open, _) => _banner(context, m, open),
         );
       },
     );
   }
+
+  /// 배너는 눌러야 할 단추를 가리지 않게 작게 둔다. 글은 화면 너비를 거의 다 쓰고,
+  /// 남은 시간과 힌트는 오른쪽에 세로로 쌓는다. 긴 미션은 두 줄만 보이고 누르면 펼쳐진다.
+  Widget _banner(BuildContext context, Mission m, bool open) {
+    final text = '미션: ${m.goal}';
+    final limit = m.timeLimitSec;
+    return Material(
+      color: const Color(0xFFFFF1C2),
+      child: InkWell(
+        onTap: () => _missionBannerOpen.value = !open,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 1),
+                child: Text(
+                  '🎯',
+                  textScaler: TextScaler.noScaling,
+                  style: TextStyle(fontSize: 22),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final long = _isLong(context, text, box.maxWidth);
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          text,
+                          maxLines: open ? null : _closedLines,
+                          overflow: open ? null : TextOverflow.ellipsis,
+                          style: _textStyle,
+                        ),
+                        if (long)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                open ? Icons.expand_less : Icons.expand_more,
+                                size: 22,
+                                color: _ink,
+                              ),
+                              Flexible(
+                                child: Text(
+                                  open ? '접기' : '눌러서 모두 보기',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    color: _ink,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(width: 6),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (limit != null)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8, top: 2),
+                      child: _MissionCountdown(limitSec: limit),
+                    ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: () => _showHints(context, m),
+                    child: const Text('힌트', style: TextStyle(fontSize: 17)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// [text]가 접었을 때의 줄 수를 넘는지. 넘을 때만 '펼치기'를 보여 준다.
+  bool _isLong(BuildContext context, String text, double width) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: DefaultTextStyle.of(context).style.merge(_textStyle),
+      ),
+      maxLines: _closedLines,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: width);
+    final long = painter.didExceedMaxLines;
+    painter.dispose();
+    return long;
+  }
 }
+
+/// 미션 배너를 펼쳐 두었는지. 화면을 넘어가도 그대로 둔다.
+final ValueNotifier<bool> _missionBannerOpen = ValueNotifier<bool>(false);
 
 /// 미션 남은 시간. 1초마다 줄어들고, 다 쓰면 '시간 초과'로 바뀐다.
 class _MissionCountdown extends StatefulWidget {
@@ -490,14 +588,16 @@ class _MissionCountdownState extends State<_MissionCountdown> {
   @override
   Widget build(BuildContext context) {
     final left = widget.limitSec - missionElapsedSec;
-    final style = Theme.of(context).textTheme.bodyLarge;
+    // 배너를 작게 두려고 글씨를 본문보다 조금 작게 쓴다.
+    const style = TextStyle(
+      fontSize: 16,
+      fontWeight: FontWeight.bold,
+      color: Color(0xFF3D2E00),
+    );
     if (left <= 0) {
       return Text(
         '⏱ 시간 초과',
-        style: style?.copyWith(
-          color: const Color(0xFF9C2B2B),
-          fontWeight: FontWeight.bold,
-        ),
+        style: style.copyWith(color: const Color(0xFF9C2B2B)),
       );
     }
     final sec = (left % 60).toString().padLeft(2, '0');

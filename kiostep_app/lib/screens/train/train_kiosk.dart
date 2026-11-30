@@ -328,10 +328,17 @@ class TrainPager extends StatelessWidget {
           label: Text('이전 $unit'),
         ),
         Expanded(
-          child: Text(
-            '${page + 1} / $pageCount쪽',
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          // 좁은 화면에서 두 줄로 넘어가 단추보다 키가 커지지 않게, 한 줄에 맞춰 줄인다.
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '${page + 1} / $pageCount쪽',
+                maxLines: 1,
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+            ),
           ),
         ),
         OutlinedButton.icon(

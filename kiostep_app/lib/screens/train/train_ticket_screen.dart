@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/format.dart';
 import '../../data/mission_models.dart';
+import '../../data/mission_repository.dart';
 import '../../data/models.dart';
+import '../../widgets/credit_result_box.dart';
 import '../../widgets/mission_result_box.dart';
 import 'train_kiosk.dart';
 
@@ -11,12 +13,25 @@ const Color _doneColor = Color(0xFF1E6B45);
 
 /// 기차 키오스크 마지막: 종이 승차권(연습). 결제가 끝나서 뒤로 갈 수 없다.
 class TrainTicketScreen extends StatelessWidget {
-  const TrainTicketScreen({super.key, required this.draft, this.grade});
+  const TrainTicketScreen({
+    super.key,
+    required this.draft,
+    this.grade,
+    this.credit,
+    this.creditAmount = 0,
+  });
 
   final TrainBookingDraft draft;
 
   /// 미션 채점 결과. 미션 중이 아니면 null.
   final MissionGrade? grade;
+
+  /// F-CR02 서버가 알려 줄 크레딧 결과. 미션 중이 아니면 null.
+  /// 서버 답을 기다리는 동안에는 아무것도 보여 주지 않는다.
+  final Future<MissionCredit?>? credit;
+
+  /// 이 미션에 걸린 크레딧.
+  final int creditAmount;
 
   /// 챙길 것 안내. 카드면 카드, 현금이면 거스름돈.
   String get _takeText => draft.payMethod == PayMethod.card
@@ -52,6 +67,20 @@ class TrainTicketScreen extends StatelessWidget {
                 failText: '미션과 다른 표를 샀어요.',
               ),
               const SizedBox(height: 14),
+              if (credit != null)
+                FutureBuilder<MissionCredit?>(
+                  future: credit,
+                  builder: (context, snapshot) {
+                    final result = snapshot.data;
+                    if (result == null || result == MissionCredit.none) {
+                      return const SizedBox.shrink();
+                    }
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: CreditResultBox(credit: result, amount: creditAmount),
+                    );
+                  },
+                ),
             ],
             const Text(
               '승차권이 나왔어요!',

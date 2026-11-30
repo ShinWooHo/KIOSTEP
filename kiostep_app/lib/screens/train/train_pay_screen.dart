@@ -23,16 +23,24 @@ void _openTicket(BuildContext context, TrainBookingDraft draft) {
   final grade = mission == null
       ? null
       : gradeTrainMission(mission, draft, missionElapsedSec);
-  if (mission != null && grade != null) {
-    // 저장을 기다리지 않는다. 서버에 못 붙어도 승차권은 바로 나온다.
-    unawaited(MissionRepository().saveResult(
-      mission: mission,
-      grade: grade,
-      steps: missionTracker.finish(wrongSteps: grade.wrongSteps),
-    ));
-  }
+  // 저장을 기다리지 않는다. 서버에 못 붙어도 승차권은 바로 나온다.
+  // 크레딧이 걸린 오늘의 미션이면, 서버가 산 표를 다시 확인해 크레딧을 준다(F-CR02).
+  // 그 답은 승차권 화면이 받아서 보여 준다.
+  final credit = mission != null && grade != null
+      ? MissionRepository().saveResult(
+          mission: mission,
+          grade: grade,
+          trainTicket: draft,
+          steps: missionTracker.finish(wrongSteps: grade.wrongSteps),
+        )
+      : null;
   Navigator.of(context).push(MaterialPageRoute<void>(
-    builder: (_) => TrainTicketScreen(draft: draft, grade: grade),
+    builder: (_) => TrainTicketScreen(
+      draft: draft,
+      grade: grade,
+      credit: credit,
+      creditAmount: mission?.credit ?? 0,
+    ),
   ));
 }
 
@@ -156,10 +164,14 @@ class TrainPayScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,
                     children: [
-                      Text(
-                        '낼 돈$_discountText',
-                        style: const TextStyle(fontSize: 18, color: _mutedColor),
+                      // "(경로·어린이 할인)"이 붙어 길어져도 금액을 밀어내지 않게 한다.
+                      Flexible(
+                        child: Text(
+                          '낼 돈$_discountText',
+                          style: const TextStyle(fontSize: 18, color: _mutedColor),
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       Text(
                         won(draft.totalPrice),
                         style: TextStyle(

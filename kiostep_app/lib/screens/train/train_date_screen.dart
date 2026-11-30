@@ -11,6 +11,11 @@ const Color _inkColor = Color(0xFF1A1D23);
 const Color _offColor = Color(0xFFA0A7B3);
 const Color _lineColor = Color(0xFFC3CAD5);
 const double _rowGap = 4;
+const double _bodyPadding = 12;
+
+/// 날짜 한 칸의 높이. 손가락으로 누르기 쉬운 크기보다 작아지지 않게 한다.
+const double _minCell = 44;
+const double _maxCell = 52;
 
 bool _sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
@@ -134,42 +139,64 @@ class _TrainDateScreenState extends State<TrainDateScreen> {
         label: '${dateText(date)} · 확인',
         onPressed: _goNext,
       ),
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: _QuickDay(
-                    title: '오늘',
-                    date: _today,
-                    selected: _sameDay(date, _today),
-                    onPressed: () => _pick(_today),
+      // 미션 배너가 붙거나 글씨를 키우면 달력이 다 들어가지 않는다.
+      // 그럴 때 날짜 칸을 누르기 어렵게 줄이지 않고, 화면을 내려서 볼 수 있게 한다.
+      body: LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, _bodyPadding, 20, _bodyPadding),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: _QuickDay(
+                      title: '오늘',
+                      date: _today,
+                      selected: _sameDay(date, _today),
+                      onPressed: () => _pick(_today),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _QuickDay(
-                    title: '내일',
-                    date: _days[1],
-                    selected: _sameDay(date, _days[1]),
-                    onPressed: () => _pick(_days[1]),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _QuickDay(
+                      title: '내일',
+                      date: _days[1],
+                      selected: _sameDay(date, _days[1]),
+                      onPressed: () => _pick(_days[1]),
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Expanded(child: _calendar(date)),
-          ],
+                ],
+              ),
+              const SizedBox(height: 12),
+              _calendar(date, _cellHeight(context, box.maxHeight)),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  /// 흰 달력 판: 달 넘기기 줄, 요일 줄, 날짜 칸.
-  Widget _calendar(DateTime selected) {
+  /// 날짜 한 칸의 높이. 화면에 자리가 넉넉하면 남는 높이를 나눠 쓰고(최대 [_maxCell]),
+  /// 모자라면 [_minCell]보다 작아지지 않는다(그때는 화면이 내려간다).
+  double _cellHeight(BuildContext context, double bodyHeight) {
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    // 날짜 칸 말고 화면에 있는 것들의 높이(오늘·내일 단추, 달 넘기기 줄, 요일 줄, 여백).
+    final others = _bodyPadding * 2 + 64 + 12 + 22 + 44 + 6 + 22 * scale + 6;
+    final rows = _rowsOf(_month);
+    final cell = (bodyHeight - others - (rows - 1) * _rowGap) / rows;
+    return cell.clamp(_minCell, _maxCell).toDouble();
+  }
+
+  /// [month]의 달력이 몇 줄인지(일요일부터).
+  static int _rowsOf(DateTime month) {
+    final offset = month.weekday % 7; // 1일이 무슨 요일인지(일요일 = 0)
+    final count = DateTime(month.year, month.month + 1, 0).day;
+    return ((offset + count) / 7).ceil();
+  }
+
+  /// 흰 달력 판: 달 넘기기 줄, 요일 줄, 날짜 칸([cellH] 높이).
+  Widget _calendar(DateTime selected, double cellH) {
     final primary = Theme.of(context).colorScheme.primary;
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
@@ -215,11 +242,7 @@ class _TrainDateScreenState extends State<TrainDateScreen> {
             ],
           ),
           const SizedBox(height: 6),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, box) => _dayGrid(box, selected),
-            ),
-          ),
+          _dayGrid(cellH, selected),
         ],
       ),
     );
@@ -246,13 +269,11 @@ class _TrainDateScreenState extends State<TrainDateScreen> {
     );
   }
 
-  /// 날짜 칸(일요일부터). 남은 높이에 맞춰 칸 높이를 정한다(28~48).
-  Widget _dayGrid(BoxConstraints box, DateTime selected) {
+  /// 날짜 칸(일요일부터). 한 칸의 높이는 [cellH].
+  Widget _dayGrid(double cellH, DateTime selected) {
     final offset = _month.weekday % 7; // 1일이 무슨 요일인지(일요일 = 0)
     final count = DateTime(_month.year, _month.month + 1, 0).day;
-    final rows = ((offset + count) / 7).ceil();
-    final cellH =
-    ((box.maxHeight - (rows - 1) * _rowGap) / rows).clamp(28.0, 48.0);
+    final rows = _rowsOf(_month);
     return Column(
       children: [
         for (var r = 0; r < rows; r++)
