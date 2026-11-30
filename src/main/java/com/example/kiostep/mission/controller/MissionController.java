@@ -4,6 +4,7 @@ import com.example.kiostep.mission.dto.GeneratedMissionResponse;
 import com.example.kiostep.mission.dto.MissionResultRequest;
 import com.example.kiostep.mission.dto.MissionResultResponse;
 import com.example.kiostep.mission.dto.MissionStatsResponse;
+import com.example.kiostep.mission.service.HospitalMissionGenerator;
 import com.example.kiostep.mission.service.MissionGenerator;
 import com.example.kiostep.mission.service.MissionService;
 import com.example.kiostep.mission.service.MissionStatsService;
@@ -33,14 +34,15 @@ public class MissionController {
     private final MissionGenerator missionGenerator;
     private final MissionStatsService missionStatsService;
     private final TrainMissionGenerator trainMissionGenerator;
+    private final HospitalMissionGenerator hospitalMissionGenerator;
 
     /**
-     * F-MS03 새 미션 만들기. 부를 때마다 다른 미션이 나온다. 카페와 기차가 된다.
+     * F-MS03 새 미션 만들기. 부를 때마다 다른 미션이 나온다. 카페, 기차, 병원이 된다.
      * 카페: brand(paik | mega | compose)를 주지 않으면 세 카페 중 하나를 고른다.
      * daily=true이고 memberId가 있으면 그 회원의 오늘의 미션이 되어, 해내면 크레딧을 준다(F-CR02).
-     * 크레딧은 카페 미션에만 걸린다.
+     * 크레딧은 카페, 기차, 병원 미션 모두에 걸리고, 셋을 합쳐 하루에 한 번만 받는다.
      */
-    @Operation(summary = "새 미션 만들기(카페 / 기차)")
+    @Operation(summary = "새 미션 만들기(카페 / 기차 / 병원)")
     @PostMapping("/generate")
     public GeneratedMissionResponse generate(
             @RequestParam(defaultValue = "cafe") String businessType,
@@ -49,8 +51,9 @@ public class MissionController {
             @RequestParam(defaultValue = "false") boolean daily) {
         return switch (businessType) {
             case "cafe" -> missionGenerator.generateCafe(brand, memberId, daily);
-            case "train" -> trainMissionGenerator.generateTrain();
-            default -> throw new IllegalArgumentException("카페와 기차 미션만 만들 수 있습니다.");
+            case "train" -> trainMissionGenerator.generateTrain(memberId, daily);
+            case "hospital" -> hospitalMissionGenerator.generateHospital(memberId, daily);
+            default -> throw new IllegalArgumentException("카페, 기차, 병원 미션만 만들 수 있습니다.");
         };
     }
 

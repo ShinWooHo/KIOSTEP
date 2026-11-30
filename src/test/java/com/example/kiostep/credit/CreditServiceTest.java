@@ -18,8 +18,11 @@ import com.example.kiostep.member.service.MemberService;
 import com.example.kiostep.mission.dto.GeneratedMissionResponse;
 import com.example.kiostep.mission.dto.MissionResultRequest;
 import com.example.kiostep.mission.dto.MissionResultResponse;
+import com.example.kiostep.mission.service.HospitalMissionGenerator;
 import com.example.kiostep.mission.service.MissionGenerator;
 import com.example.kiostep.mission.service.MissionService;
+import com.example.kiostep.mission.service.TrainMissionGenerator;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -56,6 +59,12 @@ class CreditServiceTest {
 
     @Autowired
     CafeService cafeService;
+
+    @Autowired
+    TrainMissionGenerator trainMissionGenerator;
+
+    @Autowired
+    HospitalMissionGenerator hospitalMissionGenerator;
 
     /** 가입한 회원. verifiedDaysAgo가 null이면 나이 확인을 안 한 회원, 아니면 그만큼 전에 확인한 회원. */
     private Long member(String loginId, Integer verifiedDaysAgo) {
@@ -172,6 +181,118 @@ class CreditServiceTest {
                 id)).orderId();
         assertThat(missionService.saveResult(new MissionResultRequest(
                 id, timed.id(), "cafe", true, timed.timeLimitSec() + 1, null, orderId)).credit()).isNull();
+
+        assertThat(balance(id)).isZero();
+    }
+
+    /** 기차 미션의 정답대로 산 표. 출발 시각은 미션이 정한 시각보다 한 시간 이르게 잡는다. */
+    private MissionResultRequest.TrainTicket rightTicket(GeneratedMissionResponse mission) {
+        GeneratedMissionResponse.Train t = mission.train();
+        return new MissionResultRequest.TrainTicket(
+                t.arrival(), LocalDate.now().plusDays(t.dayOffset()),
+                t.adults(), t.children(), t.seniors(),
+                t.kind() == null ? "normal" : t.kind(),
+                t.departBeforeHour() == null ? 14 : t.departBeforeHour() - 1);
+    }
+
+    private MissionResultResponse buy(Long memberId, GeneratedMissionResponse mission,
+                                      MissionResultRequest.TrainTicket ticket) {
+        return missionService.saveResult(new MissionResultRequest(
+                memberId, mission.id(), "train", true, 30, null, null, "TOUCH", null, ticket));
+    }
+
+    @Test
+    void F_CR02_기차_오늘의_미션도_미션대로_표를_사면_크레딧을_받는다() {
+        Long id = member("credit10", 0);
+        GeneratedMissionResponse mission = trainMissionGenerator.generateTrain(id, true);
+        assertThat(mission.credit()).isEqualTo(100);
+
+        MissionResultResponse res = buy(id, mission, rightTicket(mission));
+
+        assertThat(res.credit()).isEqualTo("EARNED");
+        assertThat(balance(id)).isEqualTo(100);
+
+        // 카페와 기차를 합쳐 하루에 한 번이다.
+        assertThat(solve(id, missionGenerator.generateCafe("mega", id, true)).credit())
+                .isEqualTo("ALREADY_TODAY");
+        assertThat(balance(id)).isEqualTo(100);
+    }
+
+    @Test
+    void F_CR02_기차_미션과_다른_표를_샀거나_표를_안_보내면_크레딧을_주지_않는다() {
+        Long id = member("credit11", 0);
+        GeneratedMissionResponse mission = trainMissionGenerator.generateTrain(id, true);
+        MissionResultRequest.TrainTicket right = rightTicket(mission);
+
+        // 날짜가 하루 다른 표
+        assertThat(buy(id, mission, new MissionResultRequest.TrainTicket(
+                right.arrival(), right.date().plusDays(1), right.adults(), right.children(),
+                right.seniors(), right.kind(), right.departHour())).credit()).isNull();
+        // 사람 수가 다른 표
+        assertThat(buy(id, mission, new MissionResultRequest.TrainTicket(
+                right.arrival(), right.date(), right.adults() + 1, right.children(),
+                right.seniors(), right.kind(), right.departHour())).credit()).isNull();
+        // 산 표를 보내지 않은 결과(예전 앱)
+        assertThat(buy(id, mission, null).credit()).isNull();
+        // 오늘의 미션이 아닌 기차 미션
+        GeneratedMissionResponse practice = trainMissionGenerator.generateTrain(id, false);
+        assertThat(practice.credit()).isZero();
+        assertThat(buy(id, practice, rightTicket(practice)).credit()).isNull();
+
+        assertThat(balance(id)).isZero();
+    }
+
+    /** 병원 미션의 정답대로 한 방문. 회원은 1955년생으로 가입했다. */
+    private MissionResultRequest.HospitalVisit rightVisit(GeneratedMissionResponse mission, int birthYy) {
+        GeneratedMissionResponse.Hospital h = mission.hospital();
+        return new MissionResultRequest.HospitalVisit(
+                h.service(), h.reserved(), h.departmentId(), birthYy);
+    }
+
+    private MissionResultResponse visit(Long memberId, GeneratedMissionResponse mission,
+                                        MissionResultRequest.HospitalVisit visit) {
+        return missionService.saveResult(new MissionResultRequest(
+                memberId, mission.id(), "hospital", true, 30, null, null, "TOUCH", null, null, visit));
+    }
+
+    @Test
+    void F_CR02_병원_오늘의_미션도_업무와_출생연도가_맞으면_크레딧을_받고_하루_한_번이다() {
+        Long id = member("credit12", 0);
+        GeneratedMissionResponse mission = hospitalMissionGenerator.generateHospital(id, true);
+        assertThat(mission.businessType()).isEqualTo("hospital");
+        assertThat(mission.credit()).isEqualTo(100);
+
+        MissionResultResponse res = visit(id, mission, rightVisit(mission, 55));
+
+        assertThat(res.credit()).isEqualTo("EARNED");
+        assertThat(balance(id)).isEqualTo(100);
+
+        // 카페·기차·병원을 합쳐 하루에 한 번이다.
+        GeneratedMissionResponse train = trainMissionGenerator.generateTrain(id, true);
+        assertThat(buy(id, train, rightTicket(train)).credit()).isEqualTo("ALREADY_TODAY");
+        GeneratedMissionResponse again = hospitalMissionGenerator.generateHospital(id, true);
+        assertThat(visit(id, again, rightVisit(again, 55)).credit()).isEqualTo("ALREADY_TODAY");
+        assertThat(balance(id)).isEqualTo(100);
+    }
+
+    @Test
+    void F_CR02_병원_미션은_본인_확인의_출생연도가_다르거나_다른_업무를_하면_크레딧을_주지_않는다() {
+        Long id = member("credit13", 0);
+        GeneratedMissionResponse mission = hospitalMissionGenerator.generateHospital(id, true);
+        GeneratedMissionResponse.Hospital h = mission.hospital();
+
+        // 가입할 때 적은 출생연도(1955)와 다른 생년월일을 눌렀다.
+        assertThat(visit(id, mission, rightVisit(mission, 60)).credit()).isNull();
+        // 다른 업무를 했다.
+        String other = h.service().equals("payment") ? "certificate" : "payment";
+        assertThat(visit(id, mission, new MissionResultRequest.HospitalVisit(
+                other, false, null, 55)).credit()).isNull();
+        // 한 일을 보내지 않은 결과(예전 앱)
+        assertThat(visit(id, mission, null).credit()).isNull();
+        // 오늘의 미션이 아닌 병원 미션
+        GeneratedMissionResponse practice = hospitalMissionGenerator.generateHospital(id, false);
+        assertThat(practice.credit()).isZero();
+        assertThat(visit(id, practice, rightVisit(practice, 55)).credit()).isNull();
 
         assertThat(balance(id)).isZero();
     }

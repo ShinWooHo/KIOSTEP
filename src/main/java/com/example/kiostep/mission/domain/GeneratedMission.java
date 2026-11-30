@@ -36,18 +36,18 @@ public class GeneratedMission {
     @JoinColumn(name = "member_id")
     private Member member;
 
-    /** 어느 카페에서 하는 미션인지(paik / mega / compose). */
+    /** 어느 카페에서 하는 미션인지(paik / mega / compose). 기차 미션이면 train. */
     @Column(nullable = false, length = 20)
     private String brandId;
 
-    /** 골라야 하는 주문 방법(DINE_IN / TAKE_OUT). */
+    /** 골라야 하는 주문 방법(DINE_IN / TAKE_OUT). 기차 미션이면 train. */
     @Column(nullable = false, length = 10)
     private String dining;
 
     /** 제한 시간(초). 없으면 null. */
     private Integer timeLimitSec;
 
-    /** 담아야 할 메뉴. {@link #answerOf}가 만든 글이다. */
+    /** 카페: 담아야 할 메뉴({@link #answerOf}가 만든 글). 기차: 사야 할 표({@link TrainAnswer#text}). */
     @Column(nullable = false, length = 300)
     private String answer;
 
@@ -66,6 +66,83 @@ public class GeneratedMission {
         this.answer = answer;
         this.daily = daily;
         this.createdAt = LocalDateTime.now();
+    }
+
+    /** 기차 미션은 카페가 없어 [brandId]와 [dining] 자리에 이 값을 적는다. */
+    public static final String TRAIN = "train";
+
+    /** 기차 미션인지. 기차 미션의 [answer]는 {@link TrainAnswer#text}가 만든 글이다. */
+    public boolean isTrain() {
+        return TRAIN.equals(brandId);
+    }
+
+    /** 기차 미션을 남긴다. 정답은 사야 할 표다. */
+    public static GeneratedMission train(String id, Member member, Integer timeLimitSec,
+                                         TrainAnswer answer, boolean daily) {
+        return new GeneratedMission(id, member, TRAIN, TRAIN, timeLimitSec, answer.text(), daily);
+    }
+
+    /**
+     * 기차 미션의 정답(사야 할 표). 출발역은 연습에서 늘 서울이라 보지 않는다.
+     *
+     * @param dayOffset        미션을 받은 날로부터 며칠 뒤 표인지
+     * @param kind             fast | normal. 아무거나 괜찮으면 null
+     * @param departBeforeHour 이 시각(시)보다 먼저 떠나야 한다. 아무 때나 괜찮으면 null
+     */
+    public record TrainAnswer(String arrival, int dayOffset, int adults, int children, int seniors,
+                              String kind, Integer departBeforeHour) {
+
+        /** 예: "대전|1|1|0|0|fast|11", 종류·시각이 없으면 "대전|1|1|0|0|-|-" */
+        public String text() {
+            return String.join("|", arrival, String.valueOf(dayOffset), String.valueOf(adults),
+                    String.valueOf(children), String.valueOf(seniors),
+                    kind == null ? "-" : kind,
+                    departBeforeHour == null ? "-" : String.valueOf(departBeforeHour));
+        }
+
+        public static TrainAnswer parse(String text) {
+            String[] p = text.split("\\|");
+            return new TrainAnswer(p[0], Integer.parseInt(p[1]), Integer.parseInt(p[2]),
+                    Integer.parseInt(p[3]), Integer.parseInt(p[4]),
+                    "-".equals(p[5]) ? null : p[5],
+                    "-".equals(p[6]) ? null : Integer.valueOf(p[6]));
+        }
+    }
+
+    /** 병원 미션은 카페가 없어 [brandId]와 [dining] 자리에 이 값을 적는다. */
+    public static final String HOSPITAL = "hospital";
+
+    /** 병원 미션인지. 병원 미션의 [answer]는 {@link HospitalAnswer#text}가 만든 글이다. */
+    public boolean isHospital() {
+        return HOSPITAL.equals(brandId);
+    }
+
+    /** 병원 미션을 남긴다. 정답은 해야 할 병원 업무다. */
+    public static GeneratedMission hospital(String id, Member member, Integer timeLimitSec,
+                                            HospitalAnswer answer, boolean daily) {
+        return new GeneratedMission(
+                id, member, HOSPITAL, HOSPITAL, timeLimitSec, answer.text(), daily);
+    }
+
+    /**
+     * 병원 미션의 정답(해야 할 업무).
+     *
+     * @param service      reception(접수) | payment(수납) | certificate(서류 발급)
+     * @param reserved     예약 확인으로 들어가야 하는지(접수일 때만 뜻이 있다)
+     * @param departmentId 접수할 진료과. 진료과를 고르지 않는 업무면 null
+     */
+    public record HospitalAnswer(String service, boolean reserved, String departmentId) {
+
+        /** 예: "reception|0|eye", 진료과가 없으면 "payment|0|-" */
+        public String text() {
+            return String.join("|", service, reserved ? "1" : "0",
+                    departmentId == null ? "-" : departmentId);
+        }
+
+        public static HospitalAnswer parse(String text) {
+            String[] p = text.split("\\|");
+            return new HospitalAnswer(p[0], "1".equals(p[1]), "-".equals(p[2]) ? null : p[2]);
+        }
     }
 
     /** 메뉴 한 가지를 몇 개 담는지. temperature는 hot | iced, 온도를 고르지 않는 메뉴면 null. */

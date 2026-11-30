@@ -1,7 +1,12 @@
 package com.example.kiostep.mission.service;
 
+import com.example.kiostep.credit.service.CreditService;
+import com.example.kiostep.member.domain.Member;
+import com.example.kiostep.member.repository.MemberRepository;
 import com.example.kiostep.mission.client.OllamaClient;
+import com.example.kiostep.mission.domain.GeneratedMission;
 import com.example.kiostep.mission.dto.GeneratedMissionResponse;
+import com.example.kiostep.mission.repository.GeneratedMissionRepository;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -16,6 +21,7 @@ import org.springframework.stereotype.Service;
  * AI에게는 기차를 타러 오게 된 '상황' 한 문장만 맡긴다.
  * 지시문과 한 줄 글은 정답에서 그대로 만들기 때문에, 화면의 지시문과 채점 기준이 어긋나지 않는다.
  * 출발역은 연습에서 늘 서울이라, 서울에서 오전에도 빠른 열차가 다니는 역만 도착역으로 고른다.
+ * 만든 미션은 정답과 함께 남겨 두어, 크레딧이 걸린 오늘의 미션을 서버가 다시 채점할 수 있게 한다(F-CR02).
  */
 @Service
 @RequiredArgsConstructor
@@ -60,6 +66,9 @@ public class TrainMissionGenerator {
     private static final List<String> BANNED_ALONE = List.of("같이", "함께", "부부", "손주", "가족", "모두");
 
     private final OllamaClient ollamaClient;
+    private final GeneratedMissionRepository generatedMissionRepository;
+    private final MemberRepository memberRepository;
+    private final CreditService creditService;
 
     private enum Level {
         EASY("easy", null),
@@ -75,7 +84,21 @@ public class TrainMissionGenerator {
         }
     }
 
+    /** 로그인 없이 받는, 크레딧이 걸리지 않은 기차 미션. */
     public GeneratedMissionResponse generateTrain() {
+        return generateTrain(null, false);
+    }
+
+    /**
+     * 기차 미션 하나를 만든다. AI 답을 기다리는 동안 DB 연결을 잡고 있지 않도록 트랜잭션으로 묶지 않는다.
+     *
+     * @param memberId 미션을 받는 회원. 로그인 없이 받으면 null
+     * @param daily    오늘의 미션으로 받는 것인지. 회원이 받은 오늘의 미션만 크레딧을 준다
+     */
+    public GeneratedMissionResponse generateTrain(Long memberId, boolean daily) {
+        Member member = memberId == null ? null
+                : memberRepository.findById(memberId)
+                        .orElseThrow(() -> new IllegalArgumentException("없는 회원입니다: " + memberId));
         ThreadLocalRandom random = ThreadLocalRandom.current();
         Level level = Level.values()[random.nextInt(Level.values().length)];
 
@@ -137,12 +160,22 @@ public class TrainMissionGenerator {
         String situation = written.orElse(theme.situation());
 
         String id = "ai-train-" + System.currentTimeMillis() / 1000 + random.nextInt(10, 100);
+        String kind = fast ? "fast" : null;
+        // 회원이 받은 오늘의 미션만 크레딧이 걸린다.
+        boolean rewarded = daily && member != null;
+        generatedMissionRepository.save(GeneratedMission.train(
+                id, member, level.timeLimitSec,
+                new GeneratedMission.TrainAnswer(
+                        arrival, dayOffset, party.adults(), party.children(), party.seniors(),
+                        kind, departBeforeHour),
+                rewarded));
         return new GeneratedMissionResponse(
                 id, "train", null, null, title, situation, goal.toString(),
-                level.code, level.timeLimitSec, hints, null, List.of(), written.isPresent(), 0,
+                level.code, level.timeLimitSec, hints, null, List.of(), written.isPresent(),
+                rewarded ? creditService.dailyMissionCredit() : 0,
                 new GeneratedMissionResponse.Train(
                         arrival, dayOffset, party.adults(), party.children(), party.seniors(),
-                        fast ? "fast" : null, departBeforeHour, texts));
+                        kind, departBeforeHour, texts));
     }
 
     /** 예: "경로 2명", "어른 1명 · 어린이 1명" (앱의 인원 표시와 같은 차례) */

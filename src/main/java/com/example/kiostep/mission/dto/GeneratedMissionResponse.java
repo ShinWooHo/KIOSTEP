@@ -15,7 +15,8 @@ import java.util.List;
  * @param lines        카페: 담아야 할 메뉴. 기차는 빈 목록
  * @param aiWritten    상황 문장을 AI가 썼으면 true, 정해 둔 문장을 썼으면 false
  * @param credit       해내면 받는 크레딧. 오늘의 미션이 아니면 0
- * @param train        기차: 사야 할 표. 카페는 null
+ * @param train        기차: 사야 할 표. 기차가 아니면 null
+ * @param hospital     병원: 해야 할 업무. 병원이 아니면 null
  */
 public record GeneratedMissionResponse(
         String id,
@@ -32,8 +33,33 @@ public record GeneratedMissionResponse(
         List<Line> lines,
         boolean aiWritten,
         int credit,
-        Train train
+        Train train,
+        Hospital hospital
 ) {
+    /** 병원 미션이 아닌 응답(카페, 기차). */
+    public GeneratedMissionResponse(
+            String id, String businessType, String brand, String brandName, String title,
+            String situation, String goal, String level, Integer timeLimitSec, List<String> hints,
+            String dining, List<Line> lines, boolean aiWritten, int credit, Train train) {
+        this(id, businessType, brand, brandName, title, situation, goal, level, timeLimitSec,
+                hints, dining, lines, aiWritten, credit, train, null);
+    }
+
+    /**
+     * 해야 할 병원 업무.
+     *
+     * @param service      reception(접수) | payment(수납) | certificate(서류 발급)
+     * @param reserved     예약 확인으로 들어가야 하는지
+     * @param departmentId 접수할 진료과(예: eye). 진료과를 고르지 않는 업무면 null
+     * @param texts        화면에 한 줄씩 보여 줄 글(예: "진료 접수 누르기", "안과 고르기")
+     */
+    public record Hospital(
+            String service,
+            boolean reserved,
+            String departmentId,
+            List<String> texts
+    ) {}
+
     /**
      * 담아야 할 메뉴 한 가지.
      *

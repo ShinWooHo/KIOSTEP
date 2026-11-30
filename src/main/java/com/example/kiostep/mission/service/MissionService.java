@@ -77,10 +77,11 @@ public class MissionService {
 
     /**
      * 크레딧을 줄 만한 결과인지 서버가 직접 확인한다. 앱이 보낸 "성공"만 믿지 않는다.
-     * 이 회원이 오늘 받은 오늘의 미션이고, 이 회원의 주문이 미션의 정답과 똑같으며, 제한 시간 안이어야 한다.
+     * 이 회원이 오늘 받은 오늘의 미션이고, 제한 시간 안이며,
+     * 카페는 이 회원의 주문이, 기차는 산 표가, 병원은 한 업무와 본인 확인이 미션의 정답과 맞아야 한다.
      */
     private boolean solvedDailyMission(MissionResultRequest request, Member member, CafeOrder order) {
-        if (member == null || order == null) {
+        if (member == null) {
             return false;
         }
         GeneratedMission mission = generatedMissionRepository.findById(request.missionId()).orElse(null);
@@ -90,10 +91,17 @@ public class MissionService {
                 || !mission.getCreatedAt().toLocalDate().equals(LocalDate.now())) {
             return false;
         }
-        if (order.getMember() == null || !order.getMember().getId().equals(member.getId())) {
+        if (mission.getTimeLimitSec() != null && request.elapsedSec() > mission.getTimeLimitSec()) {
             return false;
         }
-        if (mission.getTimeLimitSec() != null && request.elapsedSec() > mission.getTimeLimitSec()) {
+        if (mission.isTrain()) {
+            return boughtRightTicket(mission, request.train());
+        }
+        if (mission.isHospital()) {
+            return didRightVisit(mission, request.hospital(), member);
+        }
+        if (order == null || order.getMember() == null
+                || !order.getMember().getId().equals(member.getId())) {
             return false;
         }
         String ordered = GeneratedMission.answerOf(order.getLines().stream()
@@ -102,6 +110,44 @@ public class MissionService {
                 .toList());
         return order.getDining().name().equals(mission.getDining())
                 && ordered.equals(mission.getAnswer());
+    }
+
+    /**
+     * 산 기차표가 미션의 정답과 맞는지. 도착역·날짜·인원은 똑같아야 하고,
+     * 열차 종류와 출발 시각은 미션이 정했을 때만 본다(앱의 채점 기준과 같다).
+     */
+    private static boolean boughtRightTicket(GeneratedMission mission,
+                                             MissionResultRequest.TrainTicket ticket) {
+        if (ticket == null) {
+            return false;
+        }
+        GeneratedMission.TrainAnswer want = GeneratedMission.TrainAnswer.parse(mission.getAnswer());
+        LocalDate day = mission.getCreatedAt().toLocalDate().plusDays(want.dayOffset());
+        return want.arrival().equals(ticket.arrival())
+                && day.equals(ticket.date())
+                && want.adults() == ticket.adults()
+                && want.children() == ticket.children()
+                && want.seniors() == ticket.seniors()
+                && (want.kind() == null || want.kind().equals(ticket.kind()))
+                && (want.departBeforeHour() == null || ticket.departHour() < want.departBeforeHour());
+    }
+
+    /**
+     * 병원에서 한 일이 미션의 정답과 맞는지. 업무와 예약 여부가 같아야 하고,
+     * 진료과는 미션이 정했을 때만 본다(앱의 채점 기준과 같다).
+     * 본인 확인에서 누른 생년월일의 해가 가입할 때 적은 출생연도와 같아야 한다.
+     */
+    private static boolean didRightVisit(GeneratedMission mission,
+                                         MissionResultRequest.HospitalVisit visit, Member member) {
+        if (visit == null || member.getBirthYear() == null) {
+            return false;
+        }
+        GeneratedMission.HospitalAnswer want =
+                GeneratedMission.HospitalAnswer.parse(mission.getAnswer());
+        return want.service().equals(visit.service())
+                && want.reserved() == visit.reserved()
+                && (want.departmentId() == null || want.departmentId().equals(visit.departmentId()))
+                && member.getBirthYear() % 100 == visit.birthYy();
     }
 
     /** F-MS02 한 회원의 미션 기록을 최근 것부터 돌려준다. */
