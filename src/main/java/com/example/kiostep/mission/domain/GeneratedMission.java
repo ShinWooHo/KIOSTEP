@@ -109,6 +109,21 @@ public class GeneratedMission {
         }
     }
 
+    /**
+     * 패스트푸드·영화관·공항 미션인지. 이 미션들은 [brandId]와 [dining] 자리에 업종 이름
+     * (fastfood / cinema / airport)을 적고, [answer]는 앱이 보낸 '한 일'과 글자 그대로 견준다.
+     */
+    public boolean isExtra() {
+        return brandId != null && brandId.equals(dining)
+                && ("fastfood".equals(brandId) || "cinema".equals(brandId) || "airport".equals(brandId));
+    }
+
+    /** 패스트푸드·영화관·공항 미션을 남긴다. [type]은 업종 이름, [answer]는 "값|값|값" 한 줄 정답. */
+    public static GeneratedMission extra(String id, Member member, String type, Integer timeLimitSec,
+                                         String answer, boolean daily) {
+        return new GeneratedMission(id, member, type, type, timeLimitSec, answer, daily);
+    }
+
     /** 병원 미션은 카페가 없어 [brandId]와 [dining] 자리에 이 값을 적는다. */
     public static final String HOSPITAL = "hospital";
 

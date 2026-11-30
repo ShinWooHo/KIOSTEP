@@ -11,6 +11,8 @@ import java.util.List;
  * memberId: 로그인한 회원 번호(없으면 null)
  * cafeOrderId: 이 미션에서 만든 카페 주문 번호(없으면 null)
  * train: 이 미션에서 산 기차표(기차 미션이 아니면 null)
+ * hospital: 병원 미션에서 한 일(병원 미션이 아니면 null)
+ * answer: 패스트푸드·영화관·공항 미션에서 한 일을 "값|값|값"으로 적은 글(그 밖에는 null)
  */
 public record MissionResultRequest(
         Long memberId,
@@ -23,8 +25,18 @@ public record MissionResultRequest(
         @Pattern(regexp = "VOICE|TOUCH") String inputMode,
         @Valid @Size(max = 30) List<Step> steps,
         @Valid TrainTicket train,
-        @Valid HospitalVisit hospital
+        @Valid HospitalVisit hospital,
+        @Size(max = 300) String answer
 ) {
+
+    /** 패스트푸드·영화관·공항이 아닌 결과(카페, 기차, 병원). */
+    public MissionResultRequest(Long memberId, String missionId, String businessType,
+                                Boolean success, int elapsedSec, String failReason,
+                                Long cafeOrderId, String inputMode, List<Step> steps,
+                                TrainTicket train, HospitalVisit hospital) {
+        this(memberId, missionId, businessType, success, elapsedSec, failReason,
+                cafeOrderId, inputMode, steps, train, hospital, null);
+    }
 
     /** 병원 방문 없이 저장할 때(카페, 기차 미션). */
     public MissionResultRequest(Long memberId, String missionId, String businessType,
@@ -32,7 +44,7 @@ public record MissionResultRequest(
                                 Long cafeOrderId, String inputMode, List<Step> steps,
                                 TrainTicket train) {
         this(memberId, missionId, businessType, success, elapsedSec, failReason,
-                cafeOrderId, inputMode, steps, train, null);
+                cafeOrderId, inputMode, steps, train, null, null);
     }
 
     /**

@@ -100,6 +100,10 @@ public class MissionService {
         if (mission.isHospital()) {
             return didRightVisit(mission, request.hospital(), member);
         }
+        if (mission.isExtra()) {
+            // 패스트푸드·영화관·공항: 앱이 보낸 '한 일'이 남겨 둔 정답과 글자 그대로 같아야 한다.
+            return mission.getAnswer().equals(request.answer());
+        }
         if (order == null || order.getMember() == null
                 || !order.getMember().getId().equals(member.getId())) {
             return false;

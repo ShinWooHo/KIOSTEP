@@ -1,0 +1,240 @@
+package com.example.kiostep.mission.service;
+
+import com.example.kiostep.airport.AirportService;
+import com.example.kiostep.cinema.CinemaService;
+import com.example.kiostep.credit.service.CreditService;
+import com.example.kiostep.member.domain.Member;
+import com.example.kiostep.member.repository.MemberRepository;
+import com.example.kiostep.mission.domain.GeneratedMission;
+import com.example.kiostep.mission.dto.GeneratedMissionResponse;
+import com.example.kiostep.mission.repository.GeneratedMissionRepository;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+/**
+ * F-MS03 패스트푸드·영화관·공항 미션 만들기.
+ *
+ * 세 업종 모두 정답을 서버가 무작위로 뽑고, 지시문과 한 줄 글은 정답에서 그대로 만든다.
+ * 정답은 "값|값|값" 한 줄 글로 남겨 두고, 앱이 보낸 '한 일'과 글자 그대로 견줘 크레딧을 준다(F-CR02).
+ * - 패스트푸드: 가게|매장·포장|버거|세트 여부|사이드|음료  (세트가 이 업종의 특징이다)
+ * - 영화관: 영화 제목|상영 시각|일반|청소년|경로             (상영작은 KOBIS 공공데이터)
+ * - 공항: 편명|좌석 위치|부칠 짐 수                           (출발편은 인천공항 공공데이터)
+ * 앱의 메뉴(lib/data/fastfood_data.dart)와 번호·이름이 같아야 한다.
+ */
+@Service
+@RequiredArgsConstructor
+public class ExtraMissionGenerator {
+
+    public static final String FASTFOOD = "fastfood";
+    public static final String CINEMA = "cinema";
+    public static final String AIRPORT = "airport";
+
+    private record Item(String id, String name) {}
+
+    private record Brand(String id, String name, List<Item> burgers) {}
+
+    private static final List<Brand> BRANDS = List.of(
+            new Brand("burgerking", "버거킹", List.of(
+                    new Item("whopper", "와퍼"),
+                    new Item("cheese-whopper", "치즈와퍼"),
+                    new Item("bulgogi-whopper", "불고기와퍼"))),
+            new Brand("mcdonalds", "맥도날드", List.of(
+                    new Item("bigmac", "빅맥"),
+                    new Item("shanghai", "맥스파이시 상하이 버거"),
+                    new Item("bulgogi", "불고기 버거"))),
+            new Brand("lotteria", "롯데리아", List.of(
+                    new Item("bulgogi", "불고기버거"),
+                    new Item("shrimp", "새우버거"),
+                    new Item("hanwoo", "한우불고기버거"))));
+
+    /** 세트의 사이드와 음료. 맨 앞이 세트에 처음부터 들어 있는 것이다. */
+    private static final List<Item> SIDES = List.of(
+            new Item("fries", "감자튀김"), new Item("cheesesticks", "치즈스틱"), new Item("nuggets", "너겟"));
+    private static final List<Item> DRINKS = List.of(
+            new Item("cola", "콜라"), new Item("cider", "사이다"), new Item("zero", "제로콜라"),
+            new Item("coffee", "아메리카노"));
+
+    private final GeneratedMissionRepository generatedMissionRepository;
+    private final MemberRepository memberRepository;
+    private final CreditService creditService;
+    private final CinemaService cinemaService;
+    private final AirportService airportService;
+
+    public GeneratedMissionResponse generateFastfood(Long memberId, boolean daily) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        Brand brand = BRANDS.get(random.nextInt(BRANDS.size()));
+        Item burger = brand.burgers().get(random.nextInt(brand.burgers().size()));
+        boolean takeOut = random.nextBoolean();
+        int level = random.nextInt(3); // 0 쉬움: 단품, 1 보통: 세트 그대로, 2 어려움: 사이드·음료 변경
+        boolean set = level > 0;
+        Item side = !set ? null : level == 1 ? SIDES.get(0) : SIDES.get(1 + random.nextInt(SIDES.size() - 1));
+        Item drink = !set ? null : level == 1 ? DRINKS.get(0) : DRINKS.get(1 + random.nextInt(DRINKS.size() - 1));
+        String where = takeOut ? "포장해 가세요." : "매장에서 드세요.";
+
+        String goal;
+        List<String> texts = new ArrayList<>();
+        List<String> hints = new ArrayList<>();
+        hints.add(takeOut ? "처음에 \"포장\"을 고르세요." : "처음에 \"매장에서 식사\"를 고르세요.");
+        if (!set) {
+            goal = burger.name() + " 단품 1개를 " + where;
+            texts.add(burger.name() + " 단품 1개");
+            hints.add("버거를 누른 뒤 \"단품\"을 고르세요. 세트를 고르면 값이 달라져요.");
+        } else if (level == 1) {
+            goal = burger.name() + " 세트 1개를 " + where;
+            texts.add(burger.name() + " 세트 1개");
+            texts.add("사이드와 음료는 그대로(" + side.name() + ", " + drink.name() + ")");
+            hints.add("버거를 누른 뒤 \"세트\"를 고르고, 사이드와 음료는 바꾸지 마세요.");
+        } else {
+            goal = burger.name() + " 세트 1개를 사이드는 " + side.name() + ", 음료는 " + drink.name()
+                    + (hasFinalConsonant(drink.name()) ? "으로" : "로") + " 바꿔서 " + where;
+            texts.add(burger.name() + " 세트 1개");
+            texts.add("사이드 바꾸기 → " + side.name());
+            texts.add("음료 바꾸기 → " + drink.name());
+            hints.add("세트를 고르면 사이드와 음료를 바꾸는 화면이 나와요.");
+        }
+        texts.add(takeOut ? "포장해 가세요" : "매장에서 드세요");
+
+        String answer = String.join("|", brand.id(), takeOut ? "TAKE_OUT" : "DINE_IN", burger.id(),
+                set ? "1" : "0", set ? side.id() : "-", set ? drink.id() : "-");
+        Map<String, Object> spec = new LinkedHashMap<>();
+        spec.put("brand", brand.id());
+        spec.put("dining", takeOut ? "TAKE_OUT" : "DINE_IN");
+        spec.put("burger", burger.id());
+        spec.put("set", set);
+        spec.put("side", set ? side.id() : null);
+        spec.put("drink", set ? drink.id() : null);
+
+        String title = burger.name() + (set ? " 세트" : " 단품") + (takeOut ? " 포장" : " 매장");
+        return save(FASTFOOD, memberId, daily, title, brand.name() + "에 점심을 먹으러 왔어요.", goal,
+                level, new Integer[] {null, 180, 240}[level], hints, answer, spec, texts);
+    }
+
+    public GeneratedMissionResponse generateCinema(Long memberId, boolean daily) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        List<CinemaService.Movie> movies = cinemaService.getMovies();
+        CinemaService.Movie movie = movies.get(random.nextInt(movies.size()));
+        String time = CinemaService.SHOW_TIMES.get(random.nextInt(CinemaService.SHOW_TIMES.size()));
+        int level = random.nextInt(3);
+        // 쉬움: 일반 1명. 보통: 경로 2명(경로 우대 요금 고르기). 어려움: 일반 1명과 청소년 1명.
+        int adults = level == 1 ? 0 : 1;
+        int teens = level == 2 ? 1 : 0;
+        int seniors = level == 1 ? 2 : 0;
+        String people = peopleText(adults, teens, seniors);
+
+        String goal = "'" + movie.title() + "' " + timeText(time) + " 상영을 " + people + "으로 예매하세요.";
+        List<String> texts = List.of("'" + movie.title() + "' 보기", timeText(time) + " 상영", people,
+                "자리 " + (adults + teens + seniors) + "개 고르기");
+        List<String> hints = new ArrayList<>();
+        hints.add("영화를 고른 뒤 상영 시각을 누르세요.");
+        if (seniors > 0) {
+            hints.add("인원 화면에서 일반이 아니라 \"경로\"를 올리세요. 값이 싸져요.");
+        }
+        hints.add("자리는 사람 수만큼 눌러야 다음으로 갈 수 있어요. 회색 자리는 이미 팔린 자리예요.");
+
+        String answer = String.join("|", movie.title(), time,
+                String.valueOf(adults), String.valueOf(teens), String.valueOf(seniors));
+        Map<String, Object> spec = new LinkedHashMap<>();
+        spec.put("movie", movie.title());
+        spec.put("time", time);
+        spec.put("adults", adults);
+        spec.put("teens", teens);
+        spec.put("seniors", seniors);
+
+        return save(CINEMA, memberId, daily, "'" + movie.title() + "' 예매",
+                seniors > 0 ? "부부가 같이 영화를 보러 왔어요." : teens > 0 ? "손주와 영화를 보러 왔어요." : "혼자 영화를 보러 왔어요.",
+                goal, level, new Integer[] {null, 240, 300}[level], hints, answer, spec, texts);
+    }
+
+    public GeneratedMissionResponse generateAirport(Long memberId, boolean daily) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        List<AirportService.Flight> flights = airportService.getFlights();
+        AirportService.Flight flight = flights.get(random.nextInt(flights.size()));
+        int level = random.nextInt(3);
+        // 쉬움: 편만 찾아 체크인. 보통: 부칠 짐 1개. 어려움: 창가 또는 통로 자리와 짐.
+        String seat = level < 2 ? null : (random.nextBoolean() ? "window" : "aisle");
+        int bags = level == 0 ? 0 : 1 + (level == 2 ? random.nextInt(2) : 0);
+        String seatName = seat == null ? null : seat.equals("window") ? "창가 자리" : "통로 자리";
+
+        StringBuilder goal = new StringBuilder(
+                flight.destination() + " 가는 " + flight.flightId() + "편을 체크인하세요.");
+        List<String> texts = new ArrayList<>();
+        texts.add(flight.destination() + " 가는 " + flight.flightId() + "편");
+        if (seatName != null) {
+            goal.append(" 자리는 ").append(seatName).append("로 고르고,");
+            texts.add(seatName + " 고르기");
+        }
+        goal.append(bags == 0 ? " 부칠 짐은 없어요." : " 부칠 짐은 " + bags + "개예요.");
+        texts.add(bags == 0 ? "부칠 짐 없음" : "부칠 짐 " + bags + "개");
+        List<String> hints = new ArrayList<>();
+        hints.add("처음 화면에서 \"체크인\"을 누르고 여권을 올려놓으세요.");
+        hints.add("목록에서 편명 " + flight.flightId() + "을 찾아 누르세요.");
+        if (seatName != null) {
+            hints.add("자리 그림에서 창가는 양쪽 끝(A, F), 통로는 가운데 길 옆(C, D)이에요.");
+        }
+
+        String answer = String.join("|", flight.flightId(), seat == null ? "-" : seat, String.valueOf(bags));
+        Map<String, Object> spec = new LinkedHashMap<>();
+        spec.put("flightId", flight.flightId());
+        spec.put("destination", flight.destination());
+        spec.put("seat", seat);
+        spec.put("bags", bags);
+
+        return save(AIRPORT, memberId, daily, flight.destination() + "행 체크인",
+                "비행기를 타러 공항에 왔어요.", goal.toString(), level,
+                new Integer[] {null, 240, 300}[level], hints, answer, spec, texts);
+    }
+
+    /** 미션과 정답을 남기고 앱에 보낼 응답을 만든다. 회원이 받은 오늘의 미션만 크레딧이 걸린다. */
+    private GeneratedMissionResponse save(String type, Long memberId, boolean daily, String title,
+                                          String situation, String goal, int level, Integer timeLimitSec,
+                                          List<String> hints, String answer, Map<String, Object> spec,
+                                          List<String> texts) {
+        Member member = memberId == null ? null
+                : memberRepository.findById(memberId)
+                        .orElseThrow(() -> new IllegalArgumentException("없는 회원입니다: " + memberId));
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        String id = "ai-" + type + "-" + System.currentTimeMillis() / 1000 + random.nextInt(10, 100);
+        boolean rewarded = daily && member != null;
+        generatedMissionRepository.save(
+                GeneratedMission.extra(id, member, type, timeLimitSec, answer, rewarded));
+        return new GeneratedMissionResponse(
+                id, type, null, null, title, situation, goal,
+                new String[] {"easy", "normal", "hard"}[level], timeLimitSec, hints, null, List.of(),
+                false, rewarded ? creditService.dailyMissionCredit() : 0, null, null,
+                new GeneratedMissionResponse.Extra(spec, texts));
+    }
+
+    /** 예: "일반 1명", "경로 2명", "일반 1명 · 청소년 1명" */
+    static String peopleText(int adults, int teens, int seniors) {
+        List<String> parts = new ArrayList<>();
+        if (adults > 0) {
+            parts.add("일반 " + adults + "명");
+        }
+        if (teens > 0) {
+            parts.add("청소년 " + teens + "명");
+        }
+        if (seniors > 0) {
+            parts.add("경로 " + seniors + "명");
+        }
+        return String.join(" · ", parts);
+    }
+
+    /** "15:20" → "오후 3시 20분" */
+    static String timeText(String hhmm) {
+        int h = Integer.parseInt(hhmm.substring(0, 2));
+        int m = Integer.parseInt(hhmm.substring(3));
+        String half = h < 12 ? "오전" : "오후";
+        int hour = h % 12 == 0 ? 12 : h % 12;
+        return half + " " + hour + "시" + (m == 0 ? "" : " " + m + "분");
+    }
+
+    private static boolean hasFinalConsonant(String word) {
+        char last = word.charAt(word.length() - 1);
+        return last >= 0xAC00 && last <= 0xD7A3 && (last - 0xAC00) % 28 != 0;
+    }
+}

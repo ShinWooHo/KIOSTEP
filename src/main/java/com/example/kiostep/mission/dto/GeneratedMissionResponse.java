@@ -17,6 +17,7 @@ import java.util.List;
  * @param credit       해내면 받는 크레딧. 오늘의 미션이 아니면 0
  * @param train        기차: 사야 할 표. 기차가 아니면 null
  * @param hospital     병원: 해야 할 업무. 병원이 아니면 null
+ * @param extra        패스트푸드·영화관·공항: 정답 값과 한 줄 글. 그 밖에는 null
  */
 public record GeneratedMissionResponse(
         String id,
@@ -34,15 +35,34 @@ public record GeneratedMissionResponse(
         boolean aiWritten,
         int credit,
         Train train,
-        Hospital hospital
+        Hospital hospital,
+        Extra extra
 ) {
+    /** 패스트푸드·영화관·공항 미션이 아닌 응답(카페, 기차, 병원). */
+    public GeneratedMissionResponse(
+            String id, String businessType, String brand, String brandName, String title,
+            String situation, String goal, String level, Integer timeLimitSec, List<String> hints,
+            String dining, List<Line> lines, boolean aiWritten, int credit, Train train,
+            Hospital hospital) {
+        this(id, businessType, brand, brandName, title, situation, goal, level, timeLimitSec,
+                hints, dining, lines, aiWritten, credit, train, hospital, null);
+    }
+
+    /**
+     * 패스트푸드·영화관·공항 미션의 정답.
+     *
+     * @param spec  업종마다 다른 정답 값(예: 영화관은 movie, time, adults, teens, seniors)
+     * @param texts 화면에 한 줄씩 보여 줄 글
+     */
+    public record Extra(java.util.Map<String, Object> spec, List<String> texts) {}
+
     /** 병원 미션이 아닌 응답(카페, 기차). */
     public GeneratedMissionResponse(
             String id, String businessType, String brand, String brandName, String title,
             String situation, String goal, String level, Integer timeLimitSec, List<String> hints,
             String dining, List<Line> lines, boolean aiWritten, int credit, Train train) {
         this(id, businessType, brand, brandName, title, situation, goal, level, timeLimitSec,
-                hints, dining, lines, aiWritten, credit, train, null);
+                hints, dining, lines, aiWritten, credit, train, null, null);
     }
 
     /**

@@ -4,6 +4,7 @@ import com.example.kiostep.mission.dto.GeneratedMissionResponse;
 import com.example.kiostep.mission.dto.MissionResultRequest;
 import com.example.kiostep.mission.dto.MissionResultResponse;
 import com.example.kiostep.mission.dto.MissionStatsResponse;
+import com.example.kiostep.mission.service.ExtraMissionGenerator;
 import com.example.kiostep.mission.service.HospitalMissionGenerator;
 import com.example.kiostep.mission.service.MissionGenerator;
 import com.example.kiostep.mission.service.MissionService;
@@ -35,6 +36,7 @@ public class MissionController {
     private final MissionStatsService missionStatsService;
     private final TrainMissionGenerator trainMissionGenerator;
     private final HospitalMissionGenerator hospitalMissionGenerator;
+    private final ExtraMissionGenerator extraMissionGenerator;
 
     /**
      * F-MS03 새 미션 만들기. 부를 때마다 다른 미션이 나온다. 카페, 기차, 병원이 된다.
@@ -53,7 +55,10 @@ public class MissionController {
             case "cafe" -> missionGenerator.generateCafe(brand, memberId, daily);
             case "train" -> trainMissionGenerator.generateTrain(memberId, daily);
             case "hospital" -> hospitalMissionGenerator.generateHospital(memberId, daily);
-            default -> throw new IllegalArgumentException("카페, 기차, 병원 미션만 만들 수 있습니다.");
+            case "fastfood" -> extraMissionGenerator.generateFastfood(memberId, daily);
+            case "cinema" -> extraMissionGenerator.generateCinema(memberId, daily);
+            case "airport" -> extraMissionGenerator.generateAirport(memberId, daily);
+            default -> throw new IllegalArgumentException("없는 업종입니다: " + businessType);
         };
     }
 

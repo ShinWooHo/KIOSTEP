@@ -18,6 +18,7 @@ import com.example.kiostep.member.service.MemberService;
 import com.example.kiostep.mission.dto.GeneratedMissionResponse;
 import com.example.kiostep.mission.dto.MissionResultRequest;
 import com.example.kiostep.mission.dto.MissionResultResponse;
+import com.example.kiostep.mission.service.ExtraMissionGenerator;
 import com.example.kiostep.mission.service.HospitalMissionGenerator;
 import com.example.kiostep.mission.service.MissionGenerator;
 import com.example.kiostep.mission.service.MissionService;
@@ -25,6 +26,7 @@ import com.example.kiostep.mission.service.TrainMissionGenerator;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -65,6 +67,9 @@ class CreditServiceTest {
 
     @Autowired
     HospitalMissionGenerator hospitalMissionGenerator;
+
+    @Autowired
+    ExtraMissionGenerator extraMissionGenerator;
 
     /** 가입한 회원. verifiedDaysAgo가 null이면 나이 확인을 안 한 회원, 아니면 그만큼 전에 확인한 회원. */
     private Long member(String loginId, Integer verifiedDaysAgo) {
@@ -293,6 +298,64 @@ class CreditServiceTest {
         GeneratedMissionResponse practice = hospitalMissionGenerator.generateHospital(id, false);
         assertThat(practice.credit()).isZero();
         assertThat(visit(id, practice, rightVisit(practice, 55)).credit()).isNull();
+
+        assertThat(balance(id)).isZero();
+    }
+
+    /** 패스트푸드·영화관·공항 미션의 정답 값을 "값|값|값"으로 잇는다(앱이 보내는 글과 같은 모양). */
+    private String answerOf(GeneratedMissionResponse m) {
+        Map<String, Object> s = m.extra().spec();
+        return switch (m.businessType()) {
+            case "fastfood" -> String.join("|", (String) s.get("brand"), (String) s.get("dining"),
+                    (String) s.get("burger"), Boolean.TRUE.equals(s.get("set")) ? "1" : "0",
+                    s.get("side") == null ? "-" : (String) s.get("side"),
+                    s.get("drink") == null ? "-" : (String) s.get("drink"));
+            case "cinema" -> String.join("|", (String) s.get("movie"), (String) s.get("time"),
+                    String.valueOf(s.get("adults")), String.valueOf(s.get("teens")),
+                    String.valueOf(s.get("seniors")));
+            default -> String.join("|", (String) s.get("flightId"),
+                    s.get("seat") == null ? "-" : (String) s.get("seat"), String.valueOf(s.get("bags")));
+        };
+    }
+
+    private MissionResultResponse finish(Long memberId, GeneratedMissionResponse m, String answer) {
+        return missionService.saveResult(new MissionResultRequest(
+                memberId, m.id(), m.businessType(), true, 30, null, null, "TOUCH", null, null, null,
+                answer));
+    }
+
+    @Test
+    void F_CR02_패스트푸드_영화관_공항_오늘의_미션도_정답대로_하면_크레딧을_받는다() {
+        Long fast = member("credit20", 0);
+        Long cinema = member("credit21", 0);
+        Long airport = member("credit22", 0);
+
+        GeneratedMissionResponse f = extraMissionGenerator.generateFastfood(fast, true);
+        GeneratedMissionResponse c = extraMissionGenerator.generateCinema(cinema, true);
+        GeneratedMissionResponse a = extraMissionGenerator.generateAirport(airport, true);
+        assertThat(List.of(f.credit(), c.credit(), a.credit())).containsOnly(100);
+        // 공공데이터 인증키가 없는 테스트에서는 서버에 넣어 둔 영화·출발편으로 미션을 만든다.
+        assertThat(c.extra().texts()).isNotEmpty();
+        assertThat(a.goal()).contains("체크인");
+
+        assertThat(finish(fast, f, answerOf(f)).credit()).isEqualTo("EARNED");
+        assertThat(finish(cinema, c, answerOf(c)).credit()).isEqualTo("EARNED");
+        assertThat(finish(airport, a, answerOf(a)).credit()).isEqualTo("EARNED");
+
+        // 하루 한 번은 새 업종에도 똑같이 적용된다.
+        GeneratedMissionResponse again = extraMissionGenerator.generateCinema(fast, true);
+        assertThat(finish(fast, again, answerOf(again)).credit()).isEqualTo("ALREADY_TODAY");
+    }
+
+    @Test
+    void F_CR02_패스트푸드_영화관_공항_미션은_한_일이_정답과_다르면_크레딧을_주지_않는다() {
+        Long id = member("credit23", 0);
+        GeneratedMissionResponse f = extraMissionGenerator.generateFastfood(id, true);
+
+        assertThat(finish(id, f, answerOf(f) + "x").credit()).isNull();
+        assertThat(finish(id, f, null).credit()).isNull();
+        GeneratedMissionResponse practice = extraMissionGenerator.generateAirport(id, false);
+        assertThat(finish(id, practice, answerOf(practice)).credit()).isNull();
 
         assertThat(balance(id)).isZero();
     }
