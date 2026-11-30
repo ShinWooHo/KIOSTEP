@@ -4,6 +4,7 @@ import '../../core/app_theme.dart';
 import '../../core/practice_flow.dart';
 import '../../data/cafe_kiosk_layout.dart';
 import '../../data/mission_models.dart';
+import '../../data/hospital_missions.dart';
 import '../../data/mission_repository.dart';
 import '../../data/mock/mock_missions.dart';
 import '../../data/models.dart';
@@ -64,6 +65,7 @@ class MissionSelectScreen extends StatelessWidget {
             const SizedBox(height: 16),
             // 말로 할지 버튼으로 할지 고르면 바로 시작한다.
             InputModeButtons(
+              touchOnly: type == BusinessType.hospital,
               onPick: (mode) {
                 Navigator.of(dialogContext).pop();
                 startMission(m, inputMode: mode); // 이때부터 시간을 잰다
@@ -87,6 +89,10 @@ class MissionSelectScreen extends StatelessWidget {
 
   /// 서버(AI)에 새 미션을 부탁해, 받으면 바로 미션 설명 창을 연다.
   Future<void> _makeNew(BuildContext context) async {
+    if (type == BusinessType.hospital) {
+      _open(context, hospitalMissionGenerator.next());
+      return;
+    }
     showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -103,9 +109,7 @@ class MissionSelectScreen extends StatelessWidget {
       ),
     );
     final repository = MissionRepository();
-    final mission = type == BusinessType.cafe
-        ? await repository.generateCafeMission()
-        : await repository.generateTrainMission();
+    final mission = await repository.generateMission(type);
     if (!context.mounted) return;
     Navigator.of(context, rootNavigator: true).pop(); // 기다림 창 닫기
     if (mission == null) {
@@ -126,8 +130,6 @@ class MissionSelectScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final missions = MockMissions.of(type);
     final theme = Theme.of(context);
-    // 카페와 기차는 맨 위에 '새 미션 만들기'가 하나 더 있다(병원은 아직 못 만든다).
-    final canMake = type != BusinessType.hospital;
     return KioskScaffold(
       title: '${type.emoji} ${type.label} 미션',
       guide: '도전할 미션을 골라 주세요.',
@@ -140,20 +142,17 @@ class MissionSelectScreen extends StatelessWidget {
       ),
       body: ListView.separated(
         padding: const EdgeInsets.all(AppTheme.pagePadding),
-        itemCount: missions.length + (canMake ? 1 : 0),
+        itemCount: missions.length + 1,
         separatorBuilder: (_, _) => const SizedBox(height: 14),
         itemBuilder: (context, index) {
-          var i = index;
-          if (canMake) {
-            if (index == 0) {
-              return ElevatedButton.icon(
-                onPressed: () => _makeNew(context),
-                icon: const Icon(Icons.auto_awesome, size: 28),
-                label: const Text('새 미션 만들기'),
-              );
-            }
-            i = index - 1;
+          if (index == 0) {
+            return ElevatedButton.icon(
+              onPressed: () => _makeNew(context),
+              icon: const Icon(Icons.auto_awesome, size: 28),
+              label: const Text('새 미션 만들기'),
+            );
           }
+          final i = index - 1;
           final m = missions[i];
           return Card(
             shape: RoundedRectangleBorder(
@@ -182,7 +181,10 @@ class MissionSelectScreen extends StatelessWidget {
                         children: [
                           Text(m.title, style: theme.textTheme.titleLarge),
                           Text(
-                            m.goal,
+                            // 카페는 가게마다 메뉴가 달라, 어느 카페인지부터 적는다.
+                            CafeBrand.byId(m.cafeBrand) == null
+                                ? m.goal
+                                : '${CafeBrand.byId(m.cafeBrand)!.name}에서 ${m.goal}',
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodyMedium,

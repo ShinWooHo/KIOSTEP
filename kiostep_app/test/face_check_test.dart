@@ -147,7 +147,7 @@ void main() {
     expect(AuthRepository.current?.memberId, _memberId);
     expect(AuthRepository.current?.ageVerified, isTrue);
     await tap(tester, '확인');
-    expect(find.text('🎯 오늘의 미션'), findsOneWidget);
+    expect(find.text('오늘의 미션'), findsOneWidget);
     expect(find.text('김영희님, 오늘의 미션에 도전해 보세요.'), findsOneWidget);
     expect(find.text('처음이에요'), findsNothing);
   });

@@ -1,9 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/app_theme.dart';
 import '../../data/models.dart';
-import '../../widgets/big_choice_button.dart';
 import '../../widgets/kiosk_scaffold.dart';
+import '../../widgets/notebook_sheet.dart';
 import 'mode_select_screen.dart';
 
 class CategoryScreen extends StatelessWidget {
@@ -16,20 +15,53 @@ class CategoryScreen extends StatelessWidget {
       guide: '어떤 키오스크를 연습할까요?',
       showMic: true,
       showAd: true,
-      body: ListView.separated(
-        padding: const EdgeInsets.all(AppTheme.pagePadding),
-        itemCount: BusinessType.values.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 16),
-        itemBuilder: (context, i) {
-          final type = BusinessType.values[i];
-          return BigChoiceButton(
-            leading: type.emoji,
-            label: type.label,
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => ModeSelectScreen(type: type)),
+      notebook: true,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final type in BusinessType.values) ...[
+            if (type != BusinessType.values.first) const SizedBox(height: 12),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: NotebookSheet.blue,
+                minimumSize: const Size.fromHeight(72),
+                side: const BorderSide(color: NotebookSheet.blue, width: 1.5),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: NotebookSheet.radius,
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+              ),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => ModeSelectScreen(type: type)),
+              ),
+              child: Row(
+                children: [
+                  // 업종 그림은 원래 쓰던 그림(☕ 🚆 🏥)을 쓴다.
+                  Text(
+                    type.emoji,
+                    textScaler: TextScaler.noScaling,
+                    style: const TextStyle(fontSize: 34),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Text(
+                      type.label,
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w600,
+                        color: NotebookSheet.navy,
+                      ),
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right, size: 24),
+                ],
+              ),
             ),
-          );
-        },
+          ],
+        ],
       ),
     );
   }

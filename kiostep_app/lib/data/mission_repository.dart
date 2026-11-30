@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'auth_repository.dart';
 import 'cafe_models.dart';
 import 'cafe_repository.dart';
+import 'hospital_missions.dart';
 import 'mission_models.dart';
 import 'mission_stats.dart';
 import 'mission_tracker.dart';
@@ -14,6 +15,16 @@ class MissionRepository {
   MissionRepository({Dio? dio}) : _dio = dio ?? _defaultDio();
 
   final Dio _dio;
+
+  Future<Mission?> generateMission(
+    BusinessType type, {
+    bool daily = false,
+  }) async => switch (type) {
+    BusinessType.hospital => hospitalMissionGenerator.next(),
+    BusinessType.cafe => await generateCafeMission(daily: daily),
+    // 기차도 오늘의 미션으로 받으면 크레딧이 걸린다(F-CR02).
+    BusinessType.train => await generateTrainMission(daily: daily),
+  };
 
   static Dio _defaultDio() => Dio(
     BaseOptions(

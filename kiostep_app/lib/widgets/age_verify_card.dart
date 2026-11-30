@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:material_ui/material_ui.dart';
 
-import '../core/app_theme.dart';
 import '../data/face_repository.dart';
 import '../screens/common/face_check_dialog.dart';
 
@@ -53,34 +52,27 @@ class AgeVerifyCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.accent, width: 2),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            expired ? '나이를 다시 확인해 주세요' : '지금은 크레딧을 쌓을 수 없어요',
-            style: theme.textTheme.titleLarge,
-          ),
-          const SizedBox(height: 6),
-          Text(
-            expired
-                ? '나이를 확인한 지 일주일이 지났어요. 다시 확인해야 크레딧을 쌓고 쓸 수 있어요.'
-                : '나이 확인이 되지 않았어요. 얼굴을 비춰 확인하면 미션을 깰 때 크레딧이 쌓여요.',
-            style: theme.textTheme.bodyLarge,
-          ),
-          const SizedBox(height: 12),
-          ElevatedButton(
-            onPressed: () => _verify(context),
-            child: Text(expired ? '얼굴로 다시 확인하기' : '얼굴로 나이 확인하기'),
-          ),
-        ],
-      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          expired ? '나이를 다시 확인해 주세요' : '지금은 크레딧을 쌓을 수 없어요',
+          style: theme.textTheme.titleLarge,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          expired
+              ? '나이를 확인한 지 일주일이 지났어요. 다시 확인해야 크레딧을 쌓고 쓸 수 있어요.'
+              : '나이 확인이 되지 않았어요. 얼굴을 비춰 확인하면 미션을 깰 때 크레딧이 쌓여요.',
+          style: theme.textTheme.bodyLarge,
+        ),
+        const SizedBox(height: 12),
+        ElevatedButton(
+          onPressed: () => _verify(context),
+          child: Text(expired ? '얼굴로 다시 확인하기' : '얼굴로 나이 확인하기'),
+        ),
+      ],
     );
   }
 }

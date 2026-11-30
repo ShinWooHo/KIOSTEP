@@ -67,8 +67,9 @@ flutter:
   # 카페 메뉴 사진. assets/menu/<메뉴 id>.png 가 있으면 그림 대신 그 사진을 쓴다.
   assets:
     - assets/menu/
-    # 카페 로고. assets/brand/<카페 id>.png 가 있으면 컵 아이콘 대신 그 이미지를 쓴다.
+    # 카페 로고와 시작 화면의 미션 노트 로고.
     - assets/brand/
+    - assets/hospital/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

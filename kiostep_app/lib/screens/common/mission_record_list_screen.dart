@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_theme.dart';
 import '../../data/auth_repository.dart';
+import '../../data/hospital_missions.dart';
 import '../../data/mission_repository.dart';
 import '../../data/mock/mock_missions.dart';
 import '../../widgets/kiosk_scaffold.dart';
@@ -38,7 +39,7 @@ class _MissionRecordListScreenState extends State<MissionRecordListScreen> {
 
   /// 미션 번호(cafe1)를 화면에 보여 줄 제목으로 바꾼다.
   String _title(String missionId) {
-    for (final m in MockMissions.all) {
+    for (final m in [...MockMissions.all, ...hospitalMissions]) {
       if (m.id == missionId) return '${m.type.emoji} ${m.title}';
     }
     // 서버가 그때그때 만든 미션은 제목이 남아 있지 않다.

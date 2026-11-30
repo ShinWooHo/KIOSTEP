@@ -5,9 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import '../core/app_settings.dart';
 import '../core/app_theme.dart';
 import '../core/voice_service.dart';
+import '../data/cafe_kiosk_layout.dart';
 import '../data/mission_models.dart';
 import '../data/mission_tracker.dart';
 import 'ad_banner.dart';
+import 'notebook_sheet.dart';
+import 'korean_guide_text.dart';
 import '../screens/common/settings_screen.dart';
 
 /// 모든 화면이 공통으로 쓰는 틀.
@@ -25,18 +28,26 @@ class KioskScaffold extends StatefulWidget {
     this.bottom,
     this.showMic = false,
     this.showAd = false,
+    this.showGuide = true,
     this.brand,
     this.brandIcon = Icons.local_cafe,
     this.stepLabels,
     this.onVoice,
     this.trailing,
     this.stepName,
+    this.keepGuideEndingTogether = false,
+    this.notebook = false,
   });
 
   final String title;
 
   /// 화면 위에 크게 보여 주고 음성으로 읽어 줄 안내 문구.
   final String guide;
+  /// 본문에 별도 안내가 있는 화면은 공통 안내 띠만 생략한다.
+  final bool showGuide;
+  final bool keepGuideEndingTogether;
+  /// 안내문과 본문을 함께 스크롤하는 노트 카드로 표시한다.
+  final bool notebook;
   final Widget body;
 
   /// 단계 표시(예: 1/4). null이면 숨김.
@@ -172,6 +183,7 @@ class _KioskScaffoldState extends State<KioskScaffold> {
     return Listener(
       onPointerDown: (_) => missionTracker.touch(this),
       child: Scaffold(
+        backgroundColor: widget.notebook ? NotebookSheet.background : null,
         appBar: AppBar(
           title: kiosk
               ? Row(
@@ -217,9 +229,10 @@ class _KioskScaffoldState extends State<KioskScaffold> {
               if (kiosk)
                 _CoachBar(
                   guide: widget.guide,
+                  keepEndingTogether: widget.keepGuideEndingTogether,
                   onMic: widget.showMic ? _listen : null,
                 )
-              else
+              else if (!widget.notebook && widget.showGuide)
                 Container(
                   color: AppTheme.accent.withValues(alpha: 0.18),
                   width: double.infinity,
@@ -246,7 +259,9 @@ class _KioskScaffoldState extends State<KioskScaffold> {
                   ),
                 ),
               const _MissionBanner(),
-              Expanded(child: widget.body),
+              Expanded(child: widget.notebook
+                  ? NotebookSheet(heading: widget.guide, child: widget.body)
+                  : widget.body),
               if (widget.showAd) const AdBanner(),
               if (kiosk && widget.bottom != null)
                 Container(
@@ -361,7 +376,8 @@ class _StepTrack extends StatelessWidget {
 
 /// 키오스크 모양일 때의 안내 줄. 실제 기계에는 없는, 연습을 돕는 도우미 말이다.
 class _CoachBar extends StatelessWidget {
-  const _CoachBar({required this.guide, this.onMic});
+  const _CoachBar({required this.guide, required this.keepEndingTogether, this.onMic});
+  final bool keepEndingTogether;
 
   final String guide;
   final VoidCallback? onMic;
@@ -377,7 +393,10 @@ class _CoachBar extends StatelessWidget {
           Icon(Icons.record_voice_over, color: primary, size: 26),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
+            child: keepEndingTogether ? KoreanGuideText(
+              guide,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ) : Text(
               guide,
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
@@ -448,7 +467,11 @@ class _MissionBanner extends StatelessWidget {
   /// 배너는 눌러야 할 단추를 가리지 않게 작게 둔다. 글은 화면 너비를 거의 다 쓰고,
   /// 남은 시간과 힌트는 오른쪽에 세로로 쌓는다. 긴 미션은 두 줄만 보이고 누르면 펼쳐진다.
   Widget _banner(BuildContext context, Mission m, bool open) {
-    final text = '미션: ${m.goal}';
+    // 카페는 가게마다 메뉴가 달라서, 어느 카페에서 하는 미션인지 늘 함께 적는다.
+    final brand = CafeBrand.byId(m.cafeBrand);
+    final text = brand == null
+        ? '미션: ${m.goal}'
+        : '미션: ${brand.name}에서 ${m.goal}';
     final limit = m.timeLimitSec;
     return Material(
       color: const Color(0xFFFFF1C2),
