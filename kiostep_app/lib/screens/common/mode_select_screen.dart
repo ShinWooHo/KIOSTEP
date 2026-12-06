@@ -2,8 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/practice_flow.dart';
 import '../../data/models.dart';
-import 'selection_page.dart';
-import '../../widgets/notebook_paper.dart';
+import '../../widgets/kiosk_scaffold.dart';
+import '../../widgets/notebook_theme.dart';
+import 'practice_mode_panel.dart';
 import '../../data/cafe_kiosk_layout.dart';
 import '../../data/mission_models.dart';
 import '../airport/airport_kiosk.dart';
@@ -59,90 +60,17 @@ class ModeSelectScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SelectionPage(
-      type: type,
-      title: '연습 방식',
-      guide: '어떤 방식으로 해\u00a0볼까요?',
-      showAd: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final mode in PracticeMode.values) ...[
-            if (mode != PracticeMode.values.first) const SizedBox(height: 14),
-            _ModeChoice(mode: mode, onPressed: () => _start(context, mode)),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _ModeChoice extends StatelessWidget {
-  const _ModeChoice({required this.mode, required this.onPressed});
-  final PracticeMode mode;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final compact = MediaQuery.sizeOf(context).height < 700;
-    final practice = mode == PracticeMode.practice;
-    final title = Text(
-      mode.label,
-      style: const TextStyle(
-        fontSize: 25,
-        fontWeight: FontWeight.w800,
-        color: NotebookPaper.ink,
-      ),
-    );
-    final accent = practice ? const Color(0xFF355B40) : const Color(0xFF795133);
-    return OutlinedButton(
-      style: OutlinedButton.styleFrom(
-        alignment: Alignment.centerLeft,
-        minimumSize: Size(
-          0,
-          (MediaQuery.sizeOf(context).height * .20).clamp(120.0, 174.0),
+    return NotebookTheme(
+      child: KioskScaffold(
+        title: '연습 방식',
+        wrapTitle: true,
+        guide: '어떻게 연습할까요?',
+        showGuide: false,
+        showAd: true,
+        body: PracticeModePanel(
+          type: type,
+          onSelect: (mode) => _start(context, mode),
         ),
-        foregroundColor: accent,
-        backgroundColor: practice
-            ? const Color(0xFFE6EFE6)
-            : const Color(0xFFF5E9D9),
-        overlayColor: accent,
-        side: BorderSide(color: accent.withValues(alpha: .24)),
-        padding: EdgeInsets.symmetric(
-          horizontal: compact ? 16 : 20,
-          vertical: compact ? 12 : 20,
-        ),
-      ),
-      onPressed: onPressed,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                practice ? Icons.menu_book_outlined : Icons.flag_outlined,
-                size: 30,
-              ),
-              if (compact) ...[
-                const SizedBox(width: 10),
-                Expanded(child: title),
-              ] else
-                const Spacer(),
-              const Icon(Icons.chevron_right, size: 24),
-            ],
-          ),
-          if (!compact) ...[const SizedBox(height: 12), title],
-          const SizedBox(height: 4),
-          SelectionText(
-            practice ? '안내를 따라 천천히 익혀요.' : '주어진 목표를 스스로 해내요.',
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w500,
-              height: 1.4,
-              color: NotebookPaper.mutedInk,
-            ),
-          ),
-        ],
       ),
     );
   }

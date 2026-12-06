@@ -2,14 +2,12 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/tap_voice.dart';
 import '../../core/voice_service.dart';
 import '../../data/auth_repository.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
 import '../../data/mission_stats.dart';
 import '../../data/models.dart';
-import '../../widgets/notebook_page.dart';
 import '../../widgets/notebook_paper.dart';
 import '../../widgets/stat_widgets.dart';
 import 'mission_detail_stats_screen.dart';
@@ -28,11 +26,6 @@ class MissionHistoryScreen extends StatefulWidget {
 }
 
 class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
-  static const _green = Color(0xFF1E6B45);
-  static const _orange = Color(0xFFA65800);
-  static const _muted = Color(0xFF4A5160);
-  static const _line = Color(0xFFC3CAD5);
-
   final Member? _member = AuthRepository.current;
   late final MissionRepository _repo = widget.repository ?? MissionRepository();
 
@@ -62,77 +55,26 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
 
   // ───────────── 문장 ─────────────
 
-  String _timeTitle(int first, int latest) {
-    final diff = first - latest;
-    if (diff > 0) return '처음보다 ${tookText(diff)} 빨라졌어요';
-    if (diff < 0) return '처음보다 ${tookText(-diff)} 더 걸렸어요';
-    return '처음과 같은 시간이 걸렸어요';
-  }
-
   /// 방식 상자의 제목과 아래 한 줄, 아이콘.
   (String, String, IconData) _modeText(MissionStats s) {
-    final better = s.betterMode;
-    if (better != null) {
-      final word = better == InputMode.voice ? '말로' : '버튼으로';
-      return ('$word 할 때 더 잘했어요', '다음에도 $word 해 보세요', better.icon);
+    final voiceStat = s.inputOf(InputMode.voice),
+        touchStat = s.inputOf(InputMode.touch);
+    final voiceCount = voiceStat?.total ?? 0,
+        touchCount = touchStat?.total ?? 0;
+    if (voiceCount > 0 && touchCount > 0) {
+      return (
+        inputComparison(voiceStat!, touchStat!),
+        '말로 $voiceCount번 · 버튼으로 $touchCount번 도전',
+        Icons.compare_arrows,
+      );
     }
-    final voiceCount = s.inputOf(InputMode.voice)?.total ?? 0;
-    final touchCount = s.inputOf(InputMode.touch)?.total ?? 0;
     if (voiceCount == 0 && touchCount > 0) {
       return ('말로 하기도 해 보세요', '마이크를 누르고 말하면 돼요', Icons.mic);
     }
     if (touchCount == 0 && voiceCount > 0) {
       return ('버튼으로 하기도 해 보세요', '화면을 눌러서 고르면 돼요', Icons.touch_app);
     }
-    return ('말로도, 버튼으로도 잘해요', '편한 방법으로 해 보세요', Icons.thumb_up);
-  }
-
-  /// '읽어 주기'를 누르면 읽는 말.
-  String _summary(MissionStats s) {
-    final parts = <String>['${s.total}번 중 ${s.success}번 성공했어요.'];
-    final first = s.firstSec;
-    final latest = s.latestSec;
-    if (first != null && latest != null) {
-      parts.add('${_timeTitle(first, latest)}.');
-    }
-    final hard = s.hardestStep;
-    parts.add(
-      hard == null ? '어려운 단계 없이 잘하고 있어요.' : '${hard.name} 단계가 조금 어려워요.',
-    );
-    final (modeTitle, modeSub, _) = _modeText(s);
-    parts.add('$modeTitle. $modeSub.');
-    return parts.join(' ');
-  }
-
-  // ───────────── 조각 ─────────────
-
-  /// 노트 위에 올려 두는 메모 한 장.
-  Widget _card({required Widget child, Color? color}) {
-    return color == null
-        ? NotebookCard(child: child)
-        : NotebookCard(color: color, child: child);
-  }
-
-  /// 제목 글자. [strong] 부분만 색을 입힌다.
-  Widget _title(String before, String strong, String after, Color color) {
-    return Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(text: before),
-          TextSpan(
-            text: strong,
-            style: TextStyle(color: color),
-          ),
-          TextSpan(text: after),
-        ],
-      ),
-      style: const TextStyle(
-        fontSize: 22,
-        fontWeight: FontWeight.bold,
-        height: 1.35,
-        color: NotebookPaper.ink,
-      ),
-    );
+    return ('입력 방식 기록이 아직 없어요', '두 방식을 사용하면 비교할 수 있어요', Icons.compare_arrows);
   }
 
   Widget _message(String text, {bool retry = false}) {
@@ -140,7 +82,7 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
       padding: const EdgeInsets.symmetric(vertical: 40),
       child: Column(
         children: [
-          Text(
+          RecordText(
             text,
             textAlign: TextAlign.center,
             style: const TextStyle(
@@ -153,9 +95,8 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
           if (retry) ...[
             const SizedBox(height: 20),
             OutlinedButton(
-              style: NotebookPage.outlinedButton(),
               onPressed: _load,
-              child: const Text('다시 불러오기'),
+              child: const RecordText('다시 불러오기'),
             ),
           ],
         ],
@@ -163,337 +104,350 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
     );
   }
 
-  /// 전체 / 카페 / 기차 / 병원.
-  Widget _chips() {
-    Widget chip(String label, BusinessType? type) {
-      final selected = _type == type;
-      return OutlinedButton(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          shape: const StadiumBorder(),
-          backgroundColor: selected ? NotebookPaper.pen : Colors.white,
-          foregroundColor: selected ? Colors.white : NotebookPaper.ink,
-          side: BorderSide(
-            color: selected ? NotebookPaper.pen : _line,
-            width: 1.5,
-          ),
-          textStyle: TextStyle(
-            fontSize: 19,
-            fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-          ),
-        ),
-        onPressed: sayAnd(context, label, () => _pick(type)),
-        child: Text(label),
-      );
-    }
-
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        chip('전체', null),
-        for (final type in BusinessType.values) chip(type.label, type),
-      ],
-    );
+  String _stepTitle(MissionStats stats) {
+    if (_type == null) return '어려운 단계는 업종을 선택하면 확인할 수 있어요';
+    final hard = stats.hardestStep;
+    if (hard != null) return '${hard.name} 단계가 조금 어려워요';
+    return stats.steps.isEmpty ? '단계별 기록이 아직 없어요' : '기록된 단계에서 실수가 없었어요';
   }
 
-  Widget _greeting(MissionStats s) {
-    final name = _member?.name ?? '';
-    final cheer = s.successRate >= 50 ? '잘하고 있어요!' : '조금씩 늘고 있어요!';
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            '$name님,\n$cheer',
-            style: const TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              height: 1.3,
-              color: NotebookPaper.ink,
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(0, 52),
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            shape: const StadiumBorder(),
-            foregroundColor: NotebookPaper.pen,
-            backgroundColor: Colors.white,
-            side: const BorderSide(color: NotebookPaper.pen, width: 1.5),
-            textStyle: const TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          onPressed: () => voice.speak(_summary(s)),
-          icon: const Icon(Icons.volume_up, size: 26),
-          label: const Text('읽어 주기'),
-        ),
-      ],
-    );
+  String _summary(MissionStats stats, RecentMissionTimes times) {
+    final (mode, note, _) = _modeText(stats);
+    return [
+      '${stats.total}번 중 ${stats.success}번 성공했어요.',
+      if (stats.total > 0) times.spoken,
+      if (stats.total > 0) ...[_stepTitle(stats), mode, note],
+    ].join(' ');
   }
 
-  /// 성공 도장: 최근 도전마다 성공은 초록 체크, 실패는 빈 점선 동그라미.
-  Widget _stamps(MissionStats s) {
-    return _card(
+  Widget _counts(MissionStats stats) {
+    Widget count(String label, int n, Color color) => Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _title('${s.total}번 중 ', '${s.success}번 성공', '했어요', _green),
-          const SizedBox(height: 4),
-          Text(
-            '최근 ${s.recent.length}번',
-            style: const TextStyle(fontSize: 17, color: _muted),
+          RecordText(
+            label,
+            style: const TextStyle(fontSize: 17, color: statMuted),
           ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final a in s.recent)
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: a.success ? _green : Colors.white,
-                    border: a.success
-                        ? null
-                        : Border.all(color: _line, width: 2),
-                  ),
-                  child: a.success
-                      ? const Icon(Icons.check, size: 20, color: Colors.white)
-                      : null,
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 처음과 요즘 걸린 시간 막대. 두 번 넘게 해야 보인다.
-  Widget? _time(MissionStats s) {
-    final first = s.firstSec;
-    final latest = s.latestSec;
-    if (first == null || latest == null) return null;
-    final longest = math.max(first, latest).toDouble();
-    final diff = first - latest;
-    final strong = diff == 0 ? '' : tookText(diff.abs());
-    final title = _timeTitle(first, latest);
-
-    Widget bar(String label, int sec, Color color) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 8,
-            children: [
-              Text(label, style: const TextStyle(fontSize: 18, color: _muted)),
-              Text(
-                tookText(sec),
-                style: const TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.bold,
-                  color: NotebookPaper.ink,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 5),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(5),
-            child: LinearProgressIndicator(
-              minHeight: 12,
-              color: color,
-              backgroundColor: NotebookPaper.rule,
-              value: longest == 0 ? 0 : (sec / longest).clamp(0.0, 1.0),
-            ),
-          ),
-        ],
-      );
-    }
-
-    final i = strong.isEmpty ? -1 : title.indexOf(strong);
-    return _card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          i < 0
-              ? _title(title, '', '', _green)
-              : _title(
-                  title.substring(0, i),
-                  strong,
-                  title.substring(i + strong.length),
-                  diff > 0 ? _green : _orange,
-                ),
-          const SizedBox(height: 10),
-          bar('처음', first, const Color(0xFF8793AC)),
-          const SizedBox(height: 8),
-          bar('요즘', latest, _green),
-        ],
-      ),
-    );
-  }
-
-  /// 조금 어려운 단계(실수가 가장 많은 단계).
-  Widget _hard(MissionStats s) {
-    final hard = s.hardestStep;
-    if (hard == null) {
-      return _card(child: _title('', '어려운 단계 없이', ' 잘하고 있어요', _green));
-    }
-    return _card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _title('', hard.name, ' 단계가 조금 어려워요', _orange),
-          const SizedBox(height: 6),
-          Text(
-            '실수 ${hard.mistakes}번 · 평균 ${hard.avgSec.toStringAsFixed(1)}초 걸렸어요',
-            style: const TextStyle(fontSize: 18, color: _muted),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 나에게 맞는 방법(말로 / 버튼으로).
-  Widget _mode(MissionStats s) {
-    final (title, sub, icon) = _modeText(s);
-    return _card(
-      color: const Color(0xFFE6EFE6),
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              color: NotebookPaper.pen,
-            ),
-            child: Icon(icon, size: 26, color: Colors.white),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Text.rich(
+            TextSpan(
               children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    height: 1.35,
-                    color: NotebookPaper.ink,
-                  ),
+                TextSpan(
+                  text: '$n\u2060',
+                  semanticsLabel: '$n',
+                  style: const TextStyle(fontSize: 39),
                 ),
-                Text(
-                  sub,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    color: NotebookPaper.mutedInk,
-                  ),
-                ),
+                const TextSpan(text: '회', style: TextStyle(fontSize: 21)),
               ],
             ),
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              height: 1.24,
+              color: color,
+            ),
           ),
+        ],
+      ),
+    );
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          count('도전 횟수', stats.total, NotebookPaper.ink),
+          const VerticalDivider(
+            width: 32,
+            thickness: 1,
+            color: NotebookPaper.rule,
+          ),
+          count('성공 횟수', stats.success, statGreen),
         ],
       ),
     );
   }
 
-  /// 가족·선생님과 함께 보는 자세한 통계로 가는 버튼.
-  Widget _detailButton() {
-    return OutlinedButton.icon(
-      style: NotebookPage.outlinedButton(),
-      onPressed: () => Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => MissionDetailStatsScreen(
-            type: _type ?? BusinessType.cafe,
-            repository: widget.repository,
+  Widget _stamps(List<MissionAttempt> recent) {
+    return StatSection(
+      title: '최근 미션 도장',
+      note: '최근 ${recent.length}번',
+      child: recent.isEmpty
+          ? const RecordText('아직 표시할 도장이 없어요.')
+          : LayoutBuilder(
+              builder: (context, box) {
+                final scaler = MediaQuery.textScalerOf(context);
+                final diameter = box.maxWidth < 325 ? 36.0 : 40.0;
+                final cell = math.max(diameter, scaler.scale(36));
+                final gap = math.max(4.0, diameter + 12 - cell);
+                final preferred = math.max(cell + gap, scaler.scale(50));
+                final columns = ((box.maxWidth + gap) / preferred)
+                    .floor()
+                    .clamp(1, 5);
+                // 짧은 기록은 한 묶음으로, 다섯 개부터는 같은 폭의 열로 배치한다.
+                final compact = recent.length < 5;
+                final slots = math.min(columns, recent.length);
+                final width = compact
+                    ? math.min(box.maxWidth, slots * cell + (slots - 1) * gap)
+                    : box.maxWidth;
+                final slotWidth = (width - (slots - 1) * gap) / slots;
+                return Align(
+                  alignment: Alignment.center,
+                  child: SizedBox(
+                    width: width,
+                    child: Wrap(
+                      spacing: gap,
+                      runSpacing: 10,
+                      children: [
+                        for (final (index, attempt) in recent.indexed)
+                          SizedBox(
+                            width: slotWidth,
+                            child: _ResultStamp(
+                              key: ValueKey((
+                                attempt.date,
+                                index,
+                                attempt.success,
+                              )),
+                              index: index,
+                              success: attempt.success,
+                              diameter: diameter,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+
+  Widget _advice(MissionStats s) {
+    final hard = _type == null ? null : s.hardestStep;
+    final (title, sub, icon) = _modeText(s);
+    Widget item(IconData icon, String title, String? text) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 3),
+          child: Icon(icon, size: 23, color: statGreen),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              RecordText(
+                title,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 18,
+                ),
+              ),
+              if (text != null)
+                RecordText(
+                  text,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    height: 1.4,
+                    color: statMuted,
+                  ),
+                ),
+            ],
           ),
         ),
-      ),
-      icon: const Icon(Icons.bar_chart, size: 28),
-      label: const Text('자세한 통계 보기 (가족·선생님용)'),
-    );
-  }
-
-  // ───────────── 화면 ─────────────
-
-  /// 맨 위 업종 고르기 아래에 [children]을 차례로 놓는다.
-  Widget _page(List<Widget> children) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _chips(),
-        for (final c in children) ...[const SizedBox(height: 12), c],
       ],
     );
+    return StatSection(
+      title: '나에게 맞는 연습',
+      color: const Color(0xFFE6EFE6),
+      child: Column(
+        children: [
+          item(
+            Icons.layers_outlined,
+            _stepTitle(s),
+            hard == null
+                ? null
+                : '실수 ${hard.mistakes}번 · 평균 ${hard.avgSec.toStringAsFixed(1)}초',
+          ),
+          const Divider(height: 24, color: Color(0xFFC5D5C9)),
+          item(icon, title, sub),
+        ],
+      ),
+    );
   }
+
+  void _showDetails() => Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) =>
+          MissionDetailStatsScreen(type: _type, repository: widget.repository),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final member = _member;
-    // 첫 화면(오늘의 미션)과 같은 노트 모양으로 보여 준다.
-    return NotebookPage(
+    final guide = member == null
+        ? '로그인하면 미션 기록이 남아요.'
+        : '${member.name} 님의 미션 기록이에요.';
+    return RecordPage(
       title: '내 미션 기록',
-      heading: '내 미션 기록',
-      guide: member == null
-          ? '로그인하면 미션 기록이 남아요.'
-          : '${member.name} 님의 미션 기록이에요.',
-      bottom: member == null
-          ? null
-          : OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const MissionRecordListScreen(),
-                ),
+      guide: guide,
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        child: member == null
+            ? _message('로그인 없이 둘러보는 중이에요.\n로그인하고 미션을 하면\n여기에 기록이 쌓여요.')
+            : FutureBuilder<MissionStats?>(
+                future: _future,
+                builder: (context, snapshot) {
+                  final loaded =
+                      snapshot.connectionState == ConnectionState.done;
+                  final s = loaded ? snapshot.data : null;
+                  final times = RecentMissionTimes(s?.recent ?? const []);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          RecordFilter(
+                            value: _type,
+                            includeAll: true,
+                            onChanged: _pick,
+                          ),
+                          if (s != null)
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                ),
+                                minimumSize: const Size(48, 48),
+                              ),
+                              icon: const Icon(
+                                Icons.volume_up_outlined,
+                                size: 22,
+                              ),
+                              label: const RecordText('읽어 주기'),
+                              onPressed: () => voice.speak(_summary(s, times)),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      if (!loaded)
+                        const Center(child: CircularProgressIndicator())
+                      else if (s == null)
+                        _message('기록을 불러오지 못했어요.\n잠시 후 다시 눌러 주세요.', retry: true)
+                      else ...[
+                        RecordText(
+                          '${member.name} 님의 연습 결과',
+                          style: const TextStyle(
+                            fontSize: 17,
+                            color: statMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        _counts(s),
+                        const Divider(height: 34, color: NotebookPaper.rule),
+                        if (s.total == 0)
+                          _message('아직 도전한 미션이 없어요.\n미션을 하나 골라 시작해 보세요.')
+                        else ...[
+                          _stamps(times.attempts),
+                          const Divider(height: 32, color: NotebookPaper.rule),
+                          SuccessTimeSection(times),
+                          const SizedBox(height: 22),
+                          _advice(s),
+                        ],
+                        const SizedBox(height: 18),
+                        OutlinedButton.icon(
+                          onPressed: _showDetails,
+                          icon: const Icon(Icons.bar_chart),
+                          label: const RecordText('자세한 통계 보기'),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      TextButton.icon(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const MissionRecordListScreen(),
+                          ),
+                        ),
+                        icon: const Icon(Icons.history),
+                        label: const RecordText('지난 기록 모두 보기'),
+                      ),
+                    ],
+                  );
+                },
               ),
-              icon: const Icon(Icons.history, size: 30),
-              label: const Text('지난 기록 모두 보기'),
-            ),
-      child: member == null
-          ? Center(
-              child: _message('로그인 없이 둘러보는 중이에요.\n로그인하고 미션을 하면\n여기에 기록이 쌓여요.'),
+      ),
+    );
+  }
+}
+
+class _ResultStamp extends StatelessWidget {
+  const _ResultStamp({
+    super.key,
+    required this.index,
+    required this.success,
+    required this.diameter,
+  });
+  final int index;
+  final bool success;
+  final double diameter;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = success ? statGreen : statOrange;
+    final label = success ? '성공' : '실패';
+    final stamp = Container(
+      width: diameter,
+      height: diameter,
+      padding: const EdgeInsets.all(2.3),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: success ? const Color(0xFFEAF2E8) : const Color(0xFFF8EDE3),
+        border: Border.all(color: color, width: success ? 1.8 : 1.5),
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: success ? Border.all(color: color) : null,
+        ),
+        child: Icon(
+          success ? Icons.check_rounded : Icons.remove_rounded,
+          color: color,
+          size: diameter * .62,
+        ),
+      ),
+    );
+    return Semantics(
+      label: '${index + 1}번째 도전, $label',
+      excludeSemantics: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (success && !MediaQuery.disableAnimationsOf(context))
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 1.12, end: 1),
+              duration: const Duration(milliseconds: 170),
+              curve: Curves.easeOut,
+              builder: (_, scale, child) =>
+                  Transform.scale(scale: scale, child: child),
+              child: stamp,
             )
-          : FutureBuilder<MissionStats?>(
-              future: _future,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return _page(const [
-                    Padding(
-                      padding: EdgeInsets.all(40),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                  ]);
-                }
-                final s = snapshot.data;
-                if (s == null) {
-                  return _page([
-                    _message('기록을 불러오지 못했어요.\n잠시 후 다시 눌러 주세요.', retry: true),
-                  ]);
-                }
-                if (s.total == 0) {
-                  return _page([
-                    _message('아직 도전한 미션이 없어요.\n미션을 하나 골라 시작해 보세요.'),
-                  ]);
-                }
-                final time = _time(s);
-                return _page([
-                  _greeting(s),
-                  _stamps(s),
-                  ?time,
-                  _hard(s),
-                  _mode(s),
-                  _detailButton(),
-                ]);
-              },
+          else
+            stamp,
+          const SizedBox(height: 3),
+          RecordText(
+            label,
+            style: TextStyle(
+              fontSize: 17,
+              height: 1.25,
+              fontWeight: FontWeight.w600,
+              color: color,
             ),
+          ),
+        ],
+      ),
     );
   }
 }

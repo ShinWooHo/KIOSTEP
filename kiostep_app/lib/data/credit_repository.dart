@@ -102,7 +102,8 @@ class ExchangeResult {
 
 /// 교환 실패. [message]는 화면에 그대로 보여 줄 안내문.
 class CreditException implements Exception {
-  const CreditException(this.message);
+  const CreditException(this.message, {this.statusCode});
+  final int? statusCode;
   final String message;
 }
 
@@ -169,9 +170,15 @@ class CreditRepository {
     } on DioException catch (e) {
       final data = e.response?.data;
       if (data is Map && data['message'] is String) {
-        throw CreditException(data['message'] as String);
+        throw CreditException(
+          data['message'] as String,
+          statusCode: e.response?.statusCode,
+        );
       }
-      throw const CreditException('서버에 연결하지 못했어요. 잠시 후 다시 눌러 주세요.');
+      throw CreditException(
+        '서버에 연결하지 못했어요. 잔액과 내 교환권을 확인한 뒤 다시 시도해 주세요.',
+        statusCode: e.response?.statusCode,
+      );
     }
   }
 }

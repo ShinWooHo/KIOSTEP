@@ -5,24 +5,30 @@ import 'package:kiostep_app/core/voice_service.dart';
 import 'package:kiostep_app/data/mission_models.dart';
 import 'package:kiostep_app/data/models.dart';
 import 'package:kiostep_app/screens/common/mission_brief.dart';
+import 'package:kiostep_app/screens/common/practice_mode_panel.dart';
 import 'package:kiostep_app/screens/common/mode_select_screen.dart';
 import 'package:kiostep_app/widgets/ad_banner.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  Future<void> smallScreen(WidgetTester tester, Widget page) async {
+  Future<void> smallScreen(
+    WidgetTester tester,
+    Widget page, {
+    Size size = const Size(320, 640),
+    double scale = 1.4,
+  }) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(320, 640);
+    tester.view.physicalSize = size;
     addTearDown(tester.view.reset);
     voice = FakeVoiceService();
     await tester.pumpWidget(
       AppSettingsScope(
-        settings: AppSettings()..setTextScale(1.4),
+        settings: AppSettings()..setTextScale(scale),
         child: MaterialApp(
           theme: AppTheme.light(),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context)
-                .copyWith(textScaler: const TextScaler.linear(1.4)),
+                .copyWith(textScaler: TextScaler.linear(scale)),
             child: child!,
           ),
           home: page,
@@ -44,6 +50,92 @@ void main() {
       expect(tester.getBottomRight(title).dy, lessThanOrEqualTo(adTop));
     }
     expect(tester.takeException(), isNull);
+  });
+
+  for (final (size, scale) in const [
+    (Size(320, 640), 1.0),
+    (Size(320, 640), 1.4),
+    (Size(360, 800), 1.2),
+    (Size(390, 844), 1.2),
+    (Size(412, 915), 1.4),
+    (Size(960, 800), 1.2),
+  ]) {
+    testWidgets('$size · $scale 배율에서 카드 전체와 설명·화살표가 광고 위에 있다', (tester) async {
+      await smallScreen(
+        tester,
+        const ModeSelectScreen(type: BusinessType.fastfood),
+        size: size,
+        scale: scale,
+      );
+      final panel = find.byType(PracticeModePanel);
+      expect(
+        find.descendant(of: panel, matching: find.byType(Scrollable)),
+        findsNothing,
+      );
+      final adTop = tester.getTopLeft(find.byType(AdBanner)).dy;
+      final cards = <Rect>[];
+      final textTops = <double>[];
+      for (final mode in PracticeMode.values) {
+        final card = find.byKey(ValueKey('mode-card-${mode.name}'));
+        final rect = tester.getRect(card);
+        cards.add(rect);
+        expect(rect.top, greaterThanOrEqualTo(tester.getTopLeft(panel).dy));
+        expect(rect.bottom, lessThanOrEqualTo(adTop));
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(size.width));
+        final description = mode == PracticeMode.practice
+            ? '안내를 따라 천천히 익혀요.'
+            : '주어진 목표를 스스로 해내요.';
+        expect(
+          find.bySemanticsLabel('${mode.label}. $description'),
+          findsOneWidget,
+        );
+        final title = find.text(mode.label);
+        textTops.add(tester.getTopLeft(title).dy);
+        final parts = [
+          find.descendant(of: card, matching: find.byType(Image)),
+          title,
+          find.text(description),
+          find.descendant(
+            of: card,
+            matching: find.byIcon(Icons.arrow_forward_rounded),
+          ),
+        ];
+        var end = rect.top;
+        for (final part in parts) {
+          final child = tester.getRect(part);
+          expect(child.top + .01, greaterThanOrEqualTo(end));
+          expect(child.width, greaterThan(0));
+          expect(child.height, greaterThan(0));
+          expect(rect.inflate(.01).contains(child.topLeft), isTrue);
+          expect(rect.inflate(.01).contains(child.bottomRight), isTrue);
+          end = child.bottom;
+        }
+      }
+      expect(cards.first.right, lessThan(cards.last.left));
+      expect(cards.first.top, cards.last.top);
+      expect(cards.first.size, cards.last.size);
+      expect(textTops.first, closeTo(textTops.last, .01));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('선택 카드의 반대쪽 모서리도 각각 해당 화면을 연다', (tester) async {
+    await smallScreen(tester, const ModeSelectScreen(type: BusinessType.cafe));
+    final practice = tester.getRect(
+      find.byKey(const ValueKey('mode-card-practice')),
+    );
+    await tester.tapAt(practice.topLeft + const Offset(2, 2));
+    await tester.pumpAndSettle();
+    expect(find.text('어느 카페에서 주문해 볼까요?'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    final mission = tester.getRect(
+      find.byKey(const ValueKey('mode-card-mission')),
+    );
+    await tester.tapAt(mission.bottomRight - const Offset(2, 2));
+    await tester.pumpAndSettle();
+    expect(find.text('새 미션 만들기'), findsOneWidget);
   });
 
   testWidgets('긴 미션 안내에서 상황과 단계를 읽고 마지막 입력 방식까지 누를 수 있다', (tester) async {

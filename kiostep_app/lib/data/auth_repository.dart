@@ -40,12 +40,15 @@ class Member {
       );
 
   /// 나이 확인을 마친 같은 회원.
-  Member withAgeVerified() => Member(
+  Member withAgeVerified() => withAgeVerification(expired: false);
+
+  Member withAgeVerification({required bool expired}) => Member(
         memberId: memberId,
         loginId: loginId,
         name: name,
         birthYear: birthYear,
-        ageVerified: true,
+        ageVerified: !expired,
+        ageVerifyExpired: expired,
         credit: credit,
       );
 }
@@ -111,8 +114,10 @@ class AuthRepository {
         '/api/members/${member.memberId}',
       );
       final fresh = Member.fromJson(res.data!);
-      // 기다리는 사이에 로그아웃했거나 다른 회원이 됐으면 건드리지 않는다.
-      if (current?.memberId != fresh.memberId) return null;
+      // 조회 중 로그인이나 인증 상태가 바뀌면 이전 응답으로 덮어쓰지 않는다.
+      if (!identical(current, member) || fresh.memberId != member.memberId) {
+        return null;
+      }
       return current = fresh;
     } catch (_) {
       return null;

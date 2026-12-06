@@ -78,7 +78,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final credit = await CreditRepository().fetch(id);
     if (!mounted) return;
     setState(() {
-      if (fresh != null) _member = fresh;
+      if (fresh != null && AuthRepository.current?.memberId == id) {
+        _member = AuthRepository.current;
+      }
       if (credit != null) _earnedToday = credit.earnedToday;
     });
   }
@@ -160,6 +162,16 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _openShop() async {
     final member = _member;
     if (member == null) return;
+    void updateVerification(bool verified) {
+      final current = AuthRepository.current;
+      if (!mounted || current == null || current.memberId != member.memberId) {
+        return;
+      }
+      final updated = current.withAgeVerification(expired: !verified);
+      AuthRepository.current = updated;
+      setState(() => _member = updated);
+    }
+
     var canExchange = member.ageVerified && !member.ageVerifyExpired;
     if (!canExchange) {
       final verified = await showNotebookDialog<bool>(
@@ -186,9 +198,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       if (!mounted || verified == null) return;
       if (verified) {
-        final updated = (_member ?? member).withAgeVerified();
-        AuthRepository.current = updated;
-        setState(() => _member = updated);
+        updateVerification(true);
         canExchange = true;
       }
     }
@@ -197,6 +207,7 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (_) => CreditShopScreen(
           memberId: member.memberId,
           ageVerified: canExchange,
+          onAgeVerificationChanged: updateVerification,
         ),
       ),
     );
@@ -373,26 +384,34 @@ class _HomeScreenState extends State<HomeScreen> {
                               );
                               final columns = (constraints.maxWidth / minWidth)
                                   .floor()
-                                  .clamp(1, 3);
-                              return Wrap(
-                                children: [
-                                  for (final type in BusinessType.values)
-                                    SizedBox(
-                                      width: constraints.maxWidth / columns,
-                                      child: _PracticeLink(
-                                        type: type,
-                                        onTap: () async {
-                                          await Navigator.of(context).push(
-                                            MaterialPageRoute(
-                                              builder: (_) =>
-                                                  ModeSelectScreen(type: type),
-                                            ),
-                                          );
-                                          if (mounted) _checkDone();
-                                        },
+                                  .clamp(
+                                    1,
+                                    constraints.maxWidth >= 480 ? 3 : 2,
+                                  );
+                              return CustomPaint(
+                                foregroundPainter: _PracticeRules(columns),
+                                child: Wrap(
+                                  children: [
+                                    for (final type in BusinessType.values)
+                                      SizedBox(
+                                        width: constraints.maxWidth / columns,
+                                        child: _PracticeLink(
+                                          type: type,
+                                          onTap: () async {
+                                            await Navigator.of(context).push(
+                                              MaterialPageRoute(
+                                                builder: (_) =>
+                                                    ModeSelectScreen(
+                                                      type: type,
+                                                    ),
+                                              ),
+                                            );
+                                            if (mounted) _checkDone();
+                                          },
+                                        ),
                                       ),
-                                    ),
-                                ],
+                                  ],
+                                ),
                               );
                             },
                           ),
@@ -556,7 +575,7 @@ class _TodayMission extends StatelessWidget {
   }
 }
 
-class _PracticeLink extends StatelessWidget {
+class _PracticeLink extends StatefulWidget {
   const _PracticeLink({required this.type, required this.onTap});
   final BusinessType type;
   final VoidCallback onTap;
@@ -585,29 +604,89 @@ class _PracticeLink extends StatelessWidget {
   }
 
   @override
+  State<_PracticeLink> createState() => _PracticeLinkState();
+}
+
+class _PracticeLinkState extends State<_PracticeLink> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
-    return TextButton(
-      style: TextButton.styleFrom(
-        foregroundColor: NotebookPaper.ink,
-        padding: const EdgeInsets.symmetric(
-          horizontal: horizontalPadding,
-          vertical: 12,
-        ),
-      ),
-      onPressed: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 업종 그림은 앱의 다른 화면과 같은 원래 그림(☕ 🚆 🏥)을 쓴다.
-          Text(
-            type.emoji,
-            textScaler: TextScaler.noScaling,
-            style: const TextStyle(fontSize: 40),
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      button: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: widget.onTap,
+          onHighlightChanged: (value) => setState(() => _pressed = value),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: _PracticeLink.horizontalPadding,
+              vertical: 10,
+            ),
+            child: AnimatedScale(
+              duration: reduceMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 150),
+              scale: _pressed && !reduceMotion ? .96 : 1,
+              child: Column(
+                children: [
+                  Image.asset(
+                    'assets/illustrations/categories/${widget.type.name}.webp',
+                    width: 74,
+                    height: 58,
+                    fit: BoxFit.contain,
+                    excludeFromSemantics: true,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.type.label,
+                    textAlign: TextAlign.center,
+                    style: _PracticeLink.labelStyle.copyWith(
+                      color: NotebookPaper.ink,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-          const SizedBox(height: 4),
-          Text(type.label, style: labelStyle),
-        ],
+        ),
       ),
     );
   }
+}
+
+class _PracticeRules extends CustomPainter {
+  const _PracticeRules(this.columns);
+  final int columns;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pen = Paint()
+      ..color = const Color(0xFFB4C8B5)
+      ..strokeWidth = 1
+      ..strokeCap = StrokeCap.round;
+    final rows = (BusinessType.values.length / columns).ceil();
+    for (var col = 1; col < columns; col++) {
+      final x = size.width * col / columns;
+      for (double y = 2; y < size.height - 2; y += 7) {
+        canvas.drawLine(Offset(x, y), Offset(x, min(y + 2, size.height)), pen);
+      }
+    }
+    for (var row = 1; row < rows; row++) {
+      final y = size.height * row / rows;
+      for (double x = 2; x < size.width - 2; x += 7) {
+        canvas.drawLine(Offset(x, y), Offset(min(x + 2, size.width), y), pen);
+      }
+    }
+  }
+
+  // 장식 선이 아래 업종 버튼의 터치를 가로채지 않게 한다.
+  @override
+  bool hitTest(Offset position) => false;
+
+  @override
+  bool shouldRepaint(_PracticeRules oldDelegate) =>
+      columns != oldDelegate.columns;
 }

@@ -71,6 +71,9 @@ flutter:
     - assets/brand/
     - assets/hospital/
     - assets/cinema/
+    - assets/illustrations/categories/
+    - assets/illustrations/scenes/
+    - assets/illustrations/modes/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

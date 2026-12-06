@@ -12,6 +12,7 @@ import 'package:kiostep_app/data/mission_repository.dart';
 import 'package:kiostep_app/data/mock/mock_missions.dart';
 import 'package:kiostep_app/data/models.dart';
 import 'package:kiostep_app/screens/common/home_screen.dart';
+import 'package:kiostep_app/screens/common/settings_screen.dart';
 import 'package:kiostep_app/widgets/notebook_paper.dart';
 import 'package:material_ui/material_ui.dart'
     show MaterialApp, MediaQuery, TextScaler;
@@ -218,7 +219,7 @@ void main() {
     expect(find.text('0 크레딧'), findsOneWidget);
     await tap(tester, '크레딧샵');
     await tap(tester, '상점 둘러보기');
-    expect(find.text('🎁 크레딧샵'), findsOneWidget);
+    expect(find.text('크레딧샵'), findsOneWidget);
     expect(find.text('크레딧샵 이용 안내'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -243,9 +244,10 @@ void main() {
     await tap(tester, '메뉴');
     await tester.tap(find.text('환경설정'));
     await tester.pump(const Duration(milliseconds: 16));
-    expect(find.text('설정'), findsNothing);
+    expect(find.byType(SettingsScreen), findsNothing);
     await tester.pumpAndSettle();
-    expect(find.text('설정'), findsOneWidget);
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    expect(find.text('환경설정'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(tester.state(find.byType(HomeScreen)), same(home));
@@ -270,7 +272,7 @@ void main() {
     await tap(tester, '메뉴');
     await tap(tester, '크레딧샵');
     expect(find.text('크레딧샵 이용 안내'), findsNothing);
-    expect(find.text('🎁 크레딧샵'), findsOneWidget);
+    expect(find.text('크레딧샵'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

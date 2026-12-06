@@ -26,7 +26,7 @@ void main() {
     expect(primary('☕ 카페 고르기'), AppTheme.primary);
     await tester.tap(find.byTooltip('글씨 크기 설정'));
     await tester.pumpAndSettle();
-    expect(primary('설정'), NotebookPaper.pen);
+    expect(primary('환경설정'), NotebookPaper.pen);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(primary('☕ 카페 고르기'), AppTheme.primary);
