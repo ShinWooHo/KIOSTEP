@@ -83,11 +83,11 @@ class CafeServiceTest {
 
     @Test
     void F_C03_주문하면_합계가_서버에서_계산된다() {
-        // 메가 아메리카노 차갑게(1700+300) 2잔 = 4000, 따뜻하게(1700) 1잔, 감자빵(3500) 1개 → 9200
+        // 메가 아메리카노 차갑게(1700+300) 2잔 = 4000, 따뜻하게(1700) 1잔, 치즈 케익(3500) 1개 → 9200
         OrderRequest request = new OrderRequest("TAKE_OUT", List.of(
                 new OrderRequest.Line("mega-americano", "iced", null, 2),
                 new OrderRequest.Line("mega-americano", "hot", null, 1),
-                new OrderRequest.Line("mega-potato", null, null, 1)
+                new OrderRequest.Line("mega-cheesecake", null, null, 1)
         ), null);
 
         OrderResponse res = cafeService.createOrder(request);

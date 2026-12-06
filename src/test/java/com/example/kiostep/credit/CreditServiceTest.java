@@ -153,7 +153,7 @@ class CreditServiceTest {
         Long id = member("credit04", 0);
         GeneratedMissionResponse mission = missionGenerator.generateCafe("mega", id, true);
         // 미션과 상관없는 주문(같은 카페의 다른 메뉴를 3잔).
-        String other = mission.lines().get(0).menuItemId().equals("mega-zero") ? "mega-megaade" : "mega-zero";
+        String other = mission.lines().get(0).menuItemId().equals("mega-lemonade") ? "mega-megaade" : "mega-lemonade";
         Long orderId = cafeService.createOrder(new OrderRequest(mission.dining(), List.of(
                 new OrderRequest.Line(other, null, null, 3)), id)).orderId();
 
