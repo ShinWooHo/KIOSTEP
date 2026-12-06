@@ -70,6 +70,8 @@ flutter:
     # 카페 로고와 시작 화면의 미션 노트 로고.
     - assets/brand/
     - assets/hospital/
+    # 패스트푸드 메뉴 사진. assets/fastfood/<가게 id>-<메뉴 id>.png 가 있으면 이모지 대신 쓴다.
+    - assets/fastfood/
 
   # To add assets to your application, add an assets section, like this:
   # assets:
