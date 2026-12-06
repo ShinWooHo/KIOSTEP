@@ -208,7 +208,11 @@ class FastfoodGoal {
 }
 
 /// 패스트푸드 미션 채점. 단계 이름은 화면 위 단계 줄(가게, 방법, 메뉴, 확인, 결제)과 같다.
-MissionGrade? gradeFastfoodMission(Mission mission, FastfoodOrder order, int sec) {
+MissionGrade? gradeFastfoodMission(
+  Mission mission,
+  FastfoodOrder order,
+  int sec,
+) {
   final goal = mission.fastfoodGoal;
   if (goal == null) return null;
   final reasons = <String>[];
@@ -238,11 +242,15 @@ MissionGrade? gradeFastfoodMission(Mission mission, FastfoodOrder order, int sec
         wrong.add('메뉴');
       }
       if (l.side?.id != goal.side) {
-        reasons.add('사이드는 ${fastfoodSide(goal.side)?.name ?? ''}이어야 해요. (지금 ${l.side?.name})');
+        reasons.add(
+          '사이드는 ${fastfoodSide(goal.side)?.name ?? ''}이어야 해요. (지금 ${l.side?.name})',
+        );
         wrong.add('메뉴');
       }
       if (l.drink?.id != goal.drink) {
-        reasons.add('음료는 ${fastfoodDrink(goal.drink)?.name ?? ''}이어야 해요. (지금 ${l.drink?.name})');
+        reasons.add(
+          '음료는 ${fastfoodDrink(goal.drink)?.name ?? ''}이어야 해요. (지금 ${l.drink?.name})',
+        );
         wrong.add('메뉴');
       }
     }
@@ -255,7 +263,12 @@ MissionGrade? gradeFastfoodMission(Mission mission, FastfoodOrder order, int sec
 
 /// 상영작 한 편. [fromPublicData]면 KOBIS 박스오피스에서 받은 것이다.
 class Movie {
-  const Movie(this.rank, this.title, {this.audience = 0, this.fromPublicData = false});
+  const Movie(
+    this.rank,
+    this.title, {
+    this.audience = 0,
+    this.fromPublicData = false,
+  });
 
   final int rank;
   final String title;
@@ -274,12 +287,24 @@ class Movie {
 
 /// 서버에 못 붙었을 때 쓰는 상영작과 상영 시각(서버에 넣어 둔 목록과 같다).
 const List<Movie> builtinMovies = [
-  Movie(1, '국제시장'), Movie(2, '명량'), Movie(3, '극한직업'),
-  Movie(4, '7번방의 선물'), Movie(5, '광해, 왕이 된 남자'), Movie(6, '변호인'),
-  Movie(7, '베테랑'), Movie(8, '암살'), Movie(9, '택시운전사'),
+  Movie(1, '국제시장'),
+  Movie(2, '명량'),
+  Movie(3, '극한직업'),
+  Movie(4, '7번방의 선물'),
+  Movie(5, '광해, 왕이 된 남자'),
+  Movie(6, '변호인'),
+  Movie(7, '베테랑'),
+  Movie(8, '암살'),
+  Movie(9, '택시운전사'),
   Movie(10, '신과함께-죄와 벌'),
 ];
-const List<String> builtinShowTimes = ['10:20', '12:50', '15:20', '17:50', '20:20'];
+const List<String> builtinShowTimes = [
+  '10:20',
+  '12:50',
+  '15:20',
+  '17:50',
+  '20:20',
+];
 
 /// 입장권 값(연습용). 경로는 만 65세 이상 우대 요금이다.
 const int cinemaAdultPrice = 14000;
@@ -305,7 +330,9 @@ class CinemaBooking {
 
   int get people => adults + teens + seniors;
   int get totalPrice =>
-      adults * cinemaAdultPrice + teens * cinemaTeenPrice + seniors * cinemaSeniorPrice;
+      adults * cinemaAdultPrice +
+      teens * cinemaTeenPrice +
+      seniors * cinemaSeniorPrice;
 
   /// 예) "일반 1명 · 경로 2명"
   String get peopleText => [
@@ -315,7 +342,8 @@ class CinemaBooking {
   ].join(' · ');
 
   /// 서버에 보내는 '한 일'. 영화 제목|상영 시각|일반|청소년|경로
-  String get answer => [movie?.title ?? '', time ?? '', adults, teens, seniors].join('|');
+  String get answer =>
+      [movie?.title ?? '', time ?? '', adults, teens, seniors].join('|');
 }
 
 /// 영화관 미션 정답.
@@ -352,11 +380,15 @@ MissionGrade? gradeCinemaMission(Mission mission, CinemaBooking b, int sec) {
     wrong.add('영화');
   }
   if (b.time != goal.time) {
-    reasons.add('${showTimeText(goal.time)} 상영이어야 해요.'
-        '${b.time == null ? '' : ' (고른 시각: ${showTimeText(b.time!)})'}');
+    reasons.add(
+      '${showTimeText(goal.time)} 상영이어야 해요.'
+      '${b.time == null ? '' : ' (고른 시각: ${showTimeText(b.time!)})'}',
+    );
     wrong.add('시간');
   }
-  if (b.adults != goal.adults || b.teens != goal.teens || b.seniors != goal.seniors) {
+  if (b.adults != goal.adults ||
+      b.teens != goal.teens ||
+      b.seniors != goal.seniors) {
     reasons.add('${goal.peopleText}이어야 해요. (지금 ${b.peopleText})');
     wrong.add('인원');
   }
@@ -461,33 +493,44 @@ class AirportGoal {
     required this.destination,
     this.seat,
     this.bags = 0,
+    this.flight,
   });
 
   final String flightId;
   final String destination;
+
+  /// 서버가 미션을 만들 때 고른 그 편(항공사·출발 시각·탑승구). 앱에 넣어 둔 미션이면 null.
+  /// 미션을 받은 뒤 그 편의 체크인이 끝나 오늘 목록에서 빠져도 같은 편을 보여 줄 때 쓴다.
+  final Flight? flight;
 
   /// 골라야 하는 자리 위치(window / aisle). 아무 자리나 괜찮으면 null.
   final String? seat;
   final int bags;
 }
 
-/// 공항 미션 채점. 단계 이름은 화면 위 단계 줄(조회, 항공편, 좌석, 수하물, 확인)과 같다.
+/// 공항 미션 채점. 단계 이름은 화면 위 단계 줄(항공사, 본인 확인, 항공편, 좌석, 수하물, 탑승권)과 같다.
 MissionGrade? gradeAirportMission(Mission mission, CheckIn c, int sec) {
   final goal = mission.airportGoal;
   if (goal == null) return null;
   final reasons = <String>[];
   final wrong = <String>[];
   if (c.flight?.flightId != goal.flightId) {
-    reasons.add('${goal.destination} 가는 ${goal.flightId}편을 골라야 해요. (고른 편: ${c.flight?.flightId ?? '없음'})');
+    reasons.add(
+      '${goal.destination} 가는 ${goal.flightId}편을 골라야 해요. (고른 편: ${c.flight?.flightId ?? '없음'})',
+    );
     wrong.add('항공편');
   }
   if (goal.seat != null && (c.seat == null || seatKind(c.seat!) != goal.seat)) {
-    reasons.add('${seatKindName(goal.seat!)}를 골라야 해요.'
-        '${c.seat == null ? '' : ' (고른 자리 ${c.seat}는 ${seatKindName(seatKind(c.seat!))})'}');
+    reasons.add(
+      '${seatKindName(goal.seat!)}를 골라야 해요.'
+      '${c.seat == null ? '' : ' (고른 자리 ${c.seat}는 ${seatKindName(seatKind(c.seat!))})'}',
+    );
     wrong.add('좌석');
   }
   if (c.bags != goal.bags) {
-    reasons.add('부칠 짐은 ${goal.bags == 0 ? '없어야' : '${goal.bags}개여야'} 해요. (지금 ${c.bags}개)');
+    reasons.add(
+      '부칠 짐은 ${goal.bags == 0 ? '없어야' : '${goal.bags}개여야'} 해요. (지금 ${c.bags}개)',
+    );
     wrong.add('수하물');
   }
   _checkLimit(mission, sec, reasons);

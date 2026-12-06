@@ -4,7 +4,6 @@ import '../../data/auth_repository.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import '../../widgets/notebook_sheet.dart';
 import '../../widgets/notebook_text_field.dart';
-import 'category_screen.dart';
 import 'home_screen.dart';
 
 /// F-M02 로그인. 서버에서 아이디·비밀번호를 확인한다.
@@ -31,14 +30,11 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  /// 로그인한 회원은 '오늘의 미션'이 있는 첫 화면으로,
-  /// 둘러보는 사람은 업종 선택으로 간다.
+  /// 로그인한 회원도, 로그인 없이 둘러보는 사람도 '오늘의 미션'이 있는 같은 첫 화면으로 간다.
+  /// 둘러보는 사람은 그 화면에서 크레딧샵·미션 기록을 누르면 로그인을 권한다.
   void _goNext() {
-    final loggedIn = AuthRepository.current != null;
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(
-        builder: (_) => loggedIn ? const HomeScreen() : const CategoryScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const HomeScreen()),
       (route) => route.isFirst,
     );
   }

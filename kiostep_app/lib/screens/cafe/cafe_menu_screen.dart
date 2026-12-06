@@ -102,7 +102,8 @@ class _CafeMenuScreenState extends State<CafeMenuScreen> {
   }
 
   void _say(String sentence) {
-    if (AppSettingsScope.of(context).voiceGuideEnabled) voice.speakTap(sentence);
+    if (AppSettingsScope.of(context).voiceGuideEnabled)
+      voice.speakTap(sentence);
   }
 
   Future<void> _toCart() async {
@@ -213,6 +214,7 @@ class _CafeMenuScreenState extends State<CafeMenuScreen> {
         step: 2,
         totalSteps: CafeDiningScreen.totalSteps,
         brand: _layout.storeName,
+        brandLogo: BrandLogo(brand: _layout.brand, size: 34),
         stepLabels: cafeStepLabels,
         body: const Center(child: CircularProgressIndicator()),
       );
@@ -240,6 +242,7 @@ class _CafeMenuScreenState extends State<CafeMenuScreen> {
       step: 2,
       totalSteps: CafeDiningScreen.totalSteps,
       brand: _layout.storeName,
+      brandLogo: BrandLogo(brand: _layout.brand, size: 34),
       stepLabels: cafeStepLabels,
       showMic: true,
       onVoice: _onVoice,

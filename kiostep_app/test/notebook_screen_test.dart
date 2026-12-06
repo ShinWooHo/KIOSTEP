@@ -10,7 +10,9 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(640, 320);
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(KioStepApp(settings: AppSettings()..setTextScale(1.4)));
+    await tester.pumpWidget(
+      KioStepApp(settings: AppSettings()..setTextScale(1.4)),
+    );
     final signup = find.widgetWithText(OutlinedButton, '처음이에요 (회원가입)');
     await tester.ensureVisible(signup);
     await tester.pumpAndSettle();
@@ -50,16 +52,15 @@ void main() {
     await tester.ensureVisible(browse);
     await tester.tap(browse);
     await tester.pumpAndSettle();
+    // 로그인 없이 둘러봐도 로그인한 사람과 같은 첫 화면(오늘의 미션)으로 간다.
+    expect(find.text('오늘의 미션'), findsOneWidget);
     for (final label in ['카페', '기차', '병원']) {
-      final choice = find.widgetWithText(OutlinedButton, label);
+      final choice = find.text(label).first;
       await tester.ensureVisible(choice);
       expect(choice.hitTestable(), findsOneWidget);
-      expect(tester.getSize(choice).height, greaterThanOrEqualTo(56));
     }
-    expect(find.text('업종 선택'), findsOneWidget);
     expect(find.text('광고'), findsOneWidget);
     expect(find.byTooltip('안내 다시 듣기'), findsOneWidget);
-    expect(find.byTooltip('말로 하기'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

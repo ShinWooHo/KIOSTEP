@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/voice_match.dart';
+import '../../core/voice_service.dart';
 import '../../data/extra_missions.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
@@ -8,10 +9,13 @@ import '../../widgets/step_kiosk.dart';
 
 /// 공항 셀프 체크인 키오스크 연습.
 ///
-/// 출발편은 인천국제공항공사 여객편 운항현황 공공데이터를 서버가 받아 준 것이다.
-/// 다른 업종과 다른 점은 돈을 내지 않는다는 것이다. 표는 이미 샀고, 여기서는
-/// 여권으로 본인을 확인하고 → 내 항공편을 찾고 → 자리(창가·통로)를 고르고 →
-/// 부칠 짐 수와 부칠 수 없는 물건을 확인한 뒤 → 탑승권을 뽑는다.
+/// 인천공항의 공용 셀프 체크인 키오스크 순서를 그대로 따른다.
+/// 항공사 고르기 → 여권 스캔과 여권 정보 확인 → 예약된 항공편 고르기 → 위험물 안내 동의
+/// → 자동 배정된 좌석 확인·변경 → 부칠 짐 수 → 탑승권(과 수하물 태그) 출력.
+/// 표는 이미 샀으니 돈은 내지 않는다.
+///
+/// 항공편은 인천국제공항공사 여객편 운항현황 공공데이터를 서버가 받아 준 것으로,
+/// 지금 체크인할 수 있는(출발 1시간 전이 아직 안 된) 오늘 편이다.
 class AirportKiosk extends StatefulWidget {
   const AirportKiosk({super.key, this.repository});
 
@@ -22,18 +26,91 @@ class AirportKiosk extends StatefulWidget {
   State<AirportKiosk> createState() => _AirportKioskState();
 }
 
-class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
-  static const _labels = ['조회', '항공편', '좌석', '수하물', '확인'];
-  static const _color = Color(0xFF0B4F8A);
+/// 연습용 승객(여권에서 읽은 것으로 한다).
+const _surname = 'HONG';
+const _givenName = 'GILDONG';
 
-  /// 자리 배치: 21~28번 줄, 한 줄은 A B C | 통로 | D E F.
+/// 편명 앞 두 글자(항공사 코드)로 항공사 이름을 찾는다. 공공데이터에 이름이 없을 때 쓴다.
+const _airlineNames = {
+  'KE': '대한항공',
+  'OZ': '아시아나항공',
+  '7C': '제주항공',
+  'LJ': '진에어',
+  'TW': '티웨이항공',
+  'BX': '에어부산',
+  'RS': '에어서울',
+  'ZE': '이스타항공',
+  'YP': '에어프레미아',
+};
+
+/// 키오스크 화면 언어. 공공데이터의 lang 값(K 국문, E 영문, J 일문, C 중문) 순서와 같다.
+const _langCodes = ['K', 'E', 'J', 'C'];
+const _langNames = ['한국어', 'English', '日本語', '中文'];
+
+/// 공공데이터에 다른 언어 이름이 없을 때(서버에 못 붙어 넣어 둔 목록을 쓸 때) 쓰는 항공사 이름.
+const _airlineNamesIntl = {
+  'KE': ['Korean Air', '大韓航空', '大韩航空'],
+  'OZ': ['Asiana Airlines', 'アシアナ航空', '韩亚航空'],
+  '7C': ['Jeju Air', 'チェジュ航空', '济州航空'],
+  'LJ': ['Jin Air', 'ジンエアー', '真航空'],
+  'TW': ["T'way Air", 'ティーウェイ航空', '德威航空'],
+  'BX': ['Air Busan', 'エアプサン', '釜山航空'],
+  'RS': ['Air Seoul', 'エアソウル', '首尔航空'],
+  'ZE': ['Eastar Jet', 'イースター航空', '易斯达航空'],
+  'YP': ['Air Premia', 'エアプレミア', '普瑞米亚航空'],
+};
+
+/// 넣어 둔 목록의 목적지 이름(영·일·중).
+const _destinationsIntl = {
+  '도쿄/나리타': ['Tokyo/Narita', '東京/成田', '东京/成田'],
+  '오사카/간사이': ['Osaka/Kansai', '大阪/関西', '大阪/关西'],
+  '후쿠오카': ['Fukuoka', '福岡', '福冈'],
+  '방콕': ['Bangkok', 'バンコク', '曼谷'],
+  '다낭': ['Da Nang', 'ダナン', '岘港'],
+  '뉴욕': ['New York', 'ニューヨーク', '纽约'],
+};
+
+String _codeOf(Flight f) => f.flightId.length >= 2
+    ? f.flightId.substring(0, 2).toUpperCase()
+    : f.flightId;
+
+String _airlineOf(Flight f) => f.airline.isNotEmpty
+    ? f.airline
+    : (_airlineNames[_codeOf(f)] ?? _codeOf(f));
+
+class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
+  static const _labels = ['항공사', '본인 확인', '항공편', '좌석', '수하물', '탑승권'];
+  static const _color = Color(0xFF0B4F8A);
+  static const _soft = Color(0xFFE6EEF6);
+
+  /// 자리 배치: 21~28번 줄, 한 줄은 A B C | 통로 | D E F. 24번 줄 뒤가 비상구다.
   static const _firstRow = 21;
   static const _rowCount = 8;
+  static const _exitAfterRow = 24;
   static const _cols = ['A', 'B', 'C', 'D', 'E', 'F'];
 
   final CheckIn _c = CheckIn();
+
+  /// 국문으로 받은 오늘 출발편. 미션 채점과 말로 하기는 늘 이 목록으로 한다.
   List<Flight>? _flights;
+
+  /// 화면 언어(0 한국어, 1 English, 2 日本語, 3 中文). 실제 키오스크처럼 화면 글자가 모두 바뀐다.
+  int _lang = 0;
+
+  /// 언어별로 받은 출발편(편명 → 그 언어 이름이 든 편).
+  final Map<int, Map<String, Flight>> _intl = {};
+
+  /// 고른 항공사 코드(KE, OZ ...).
+  String? _code;
   bool _scanning = false;
+  bool _scanned = false;
+
+  /// 항공편을 고른 뒤 위험물 안내를 보여 주는 중인지.
+  bool _showDanger = false;
+
+  /// 키오스크가 처음 배정해 준 자리.
+  String? _assigned;
+  bool _printing = false;
   MissionGrade? _grade;
 
   @override
@@ -43,7 +120,8 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
   }
 
   Future<void> _load() async {
-    var flights = await (widget.repository ?? MissionRepository()).fetchFlights();
+    var flights = await (widget.repository ?? MissionRepository())
+        .fetchFlights();
     // 미션의 항공편이 오늘 목록에 없으면(앱에 넣어 둔 미션을 할 때) 목록에 더해 고를 수 있게 한다.
     final goal = currentMission.value?.airportGoal;
     if (goal != null && !flights.any((f) => f.flightId == goal.flightId)) {
@@ -51,38 +129,326 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
       for (final f in builtinFlights) {
         if (f.flightId == goal.flightId) known = f;
       }
+      // 맨 뒤에 붙여, 항공사 단추 순서(서버가 정한 고정 순서)가 미션 때문에 바뀌지 않게 한다.
       flights = [
-        known ?? Flight(goal.flightId, '', goal.destination, '12:00'),
         ...flights,
+        goal.flight ??
+            known ??
+            Flight(goal.flightId, '', goal.destination, '12:00'),
       ];
     }
     if (mounted) setState(() => _flights = flights);
   }
 
-  /// 여권을 올려놓으면 잠깐 읽는 시늉을 하고 항공편 목록으로 넘어간다.
-  Future<void> _scanPassport() async {
-    if (_scanning) return;
-    say('여권을 읽고 있어요. 잠시만 기다려 주세요.');
-    setState(() => _scanning = true);
-    await Future<void>.delayed(const Duration(milliseconds: 1300));
+  /// 화면 언어를 바꾼다. 그 언어의 목적지·항공사 이름을 서버(공공데이터)에서 받아 온다.
+  Future<void> _setLang(int i) async {
+    // 실제 키오스크처럼 읽어 주는 소리와 알아듣는 말도 그 언어로 바꾼다.
+    voice.setLanguage(_voiceCodes[i]);
+    setState(() => _lang = i);
+    say(_t('한국어 화면이에요.', 'English selected.', '日本語を選択しました。', '已选择中文。'));
+    if (i == 0 || _intl.containsKey(i)) return;
+    final list = await (widget.repository ?? MissionRepository()).fetchFlights(
+      lang: _langCodes[i],
+    );
     if (!mounted) return;
-    _scanning = false;
-    say('여권을 확인했어요. 타실 항공편을 골라 주세요.');
+    setState(
+      () => _intl[i] = {
+        for (final f in list)
+          if (f.fromPublicData) f.flightId: f,
+      },
+    );
+  }
+
+  /// 지금 화면 언어의 글. 순서는 한국어, English, 日本語, 中文.
+  String _t(String ko, String en, String ja, String zh) =>
+      [ko, en, ja, zh][_lang];
+
+  /// 화면 언어별 음성 언어(읽어 주기·알아듣기).
+  static const _voiceCodes = ['ko', 'en', 'ja', 'zh'];
+
+  /// 공항을 나가면 다른 키오스크는 다시 한국어로 듣고 읽는다.
+  @override
+  void leave() {
+    voice.setLanguage('ko');
+    super.leave();
+  }
+
+  @override
+  void dispose() {
+    voice.setLanguage('ko');
+    super.dispose();
+  }
+
+  String get _readingText => _t(
+    '여권을 읽고 있어요. 잠시만 기다려 주세요.',
+    'Reading your passport. Please wait.',
+    '旅券を読み取っています。少々お待ちください。',
+    '正在读取护照，请稍候。',
+  );
+
+  String get _checkPassportText => _t(
+    '여권 정보가 맞는지 확인해 주세요.',
+    'Please check your passport details.',
+    '旅券の情報をご確認ください。',
+    '请确认护照信息。',
+  );
+
+  String get _printingText => _t(
+    '탑승권을 뽑고 있어요. 잠시만 기다려 주세요.',
+    'Printing your boarding pass. Please wait.',
+    '搭乗券を印刷しています。少々お待ちください。',
+    '正在打印登机牌，请稍候。',
+  );
+
+  String get _pickAirlineText => _t(
+    '타실 항공사를 눌러 주세요.',
+    'Please select your airline.',
+    '航空会社を選んでください。',
+    '请选择航空公司。',
+  );
+
+  String _bagsText(int n) => n == 0
+      ? _t('부칠 짐이 없어요.', 'No checked bags.', '預け荷物はありません。', '无托运行李。')
+      : _t('부칠 짐 $n개로 했어요.', '$n checked bag(s).', '預け荷物$n個です。', '托运行李$n件。');
+
+  /// 알아들은 말을 견주기 좋게: 소문자로, 띄어쓰기·문장부호는 뺀다.
+  static String _norm(String s) =>
+      s.toLowerCase().replaceAll(RegExp(r"[\s.,!?'’\-·。、，！？「」]"), '');
+
+  /// 지금 언어의 낱말 가운데 하나라도 들었는지. 순서는 한국어, English, 日本語, 中文.
+  bool _heard(
+    String heard,
+    List<String> ko,
+    List<String> en,
+    List<String> ja,
+    List<String> zh,
+  ) {
+    final text = _norm(heard);
+    return [ko, en, ja, zh][_lang].any((w) => text.contains(_norm(w)));
+  }
+
+  /// "네·맞아요·동의" 같은 긍정의 말.
+  bool _yes(String heard, [List<String> koMore = const []]) => _heard(
+    heard,
+    ['맞아', '맞습', '확인', '네', '다음', '동의', ...koMore],
+    [
+      'yes',
+      'yeah',
+      'yep',
+      'agree',
+      'confirm',
+      'correct',
+      'right',
+      'ok',
+      'next',
+      'sure',
+      'continue',
+    ],
+    ['はい', '同意', '確認', '次', '大丈夫', '合って', 'ok', 'オーケー'],
+    ['是', '同意', '确认', '对', '好', '下一步', '可以', '没问题'],
+  );
+
+  /// 몇 개인지. 숫자가 먼저, 없으면 그 언어의 수 낱말.
+  int? _count(String heard) {
+    if (_lang == 0) return VoiceMatch.quantity(heard);
+    final text = _norm(heard);
+    final d = RegExp(r'\d+').firstMatch(text);
+    if (d != null) return int.parse(d.group(0)!);
+    const words = [
+      <String, int>{},
+      {'two': 2, 'couple': 2, 'one': 1, 'single': 1},
+      {'二つ': 2, 'ふたつ': 2, '二個': 2, '一つ': 1, 'ひとつ': 1, '一個': 1},
+      {'两件': 2, '两个': 2, '二件': 2, '一件': 1, '一个': 1},
+    ];
+    for (final e in words[_lang].entries) {
+      if (text.contains(e.key)) return e.value;
+    }
+    return null;
+  }
+
+  /// 말한 항공사. 항공사 코드("KE")가 먼저, 없으면 그 언어의 항공사 이름.
+  String? _airlineFrom(String heard) {
+    final codes = _airlines.keys.toList();
+    final upper = _norm(heard).toUpperCase();
+    for (final code in codes) {
+      if (upper.contains(code)) return code;
+    }
+    if (_lang == 0) {
+      final i = VoiceMatch.bestName(heard, [
+        for (final c in codes) _airlines[c]!,
+      ]);
+      return i < 0 ? null : codes[i];
+    }
+    final text = _norm(heard);
+    for (final code in codes) {
+      final name = _airlineText(code);
+      // "Korean Air" 전체가 아니어도 "Korean", "Asiana"처럼 앞 낱말만 말해도 된다.
+      final first = name.split(' ').first;
+      if (text.contains(_norm(name)) ||
+          (first.length >= 4 && text.contains(_norm(first)))) {
+        return code;
+      }
+    }
+    return null;
+  }
+
+  /// 말한 항공편. 편명("KE651"), 편명의 숫자("651"), 목적지 이름 순서로 찾는다.
+  Flight? _flightFrom(String heard, List<Flight> flights) {
+    final upper = _norm(heard).toUpperCase();
+    for (final f in flights) {
+      if (upper.contains(f.flightId.toUpperCase())) return f;
+    }
+    final numbers = {
+      for (final m in RegExp(r'\d+').allMatches(upper)) m.group(0),
+    };
+    final byNumber = [
+      for (final f in flights)
+        if (numbers.contains(f.flightId.replaceAll(RegExp(r'\D'), ''))) f,
+    ];
+    if (byNumber.length == 1) return byNumber.first;
+    final text = _norm(heard);
+    for (final f in flights) {
+      for (final part in _dest(f).split('/')) {
+        if (part.isNotEmpty && text.contains(_norm(part))) return f;
+      }
+    }
+    if (_lang == 0) {
+      final i = VoiceMatch.bestName(heard, [
+        for (final f in flights) f.destination.split('/').first,
+      ]);
+      if (i >= 0) return flights[i];
+    }
+    return null;
+  }
+
+  /// 지금 화면 언어의 목적지 이름.
+  String _dest(Flight f) {
+    if (_lang == 0) return f.destination;
+    final intl = _intl[_lang]?[f.flightId]?.destination;
+    if (intl != null && intl.isNotEmpty) return intl;
+    return _destinationsIntl[f.destination]?[_lang - 1] ?? f.destination;
+  }
+
+  /// 지금 화면 언어의 항공사 이름.
+  String _airlineText(String code) {
+    if (_lang == 0) return _airlines[code] ?? code;
+    for (final f in _intl[_lang]?.values ?? const <Flight>[]) {
+      if (_codeOf(f) == code && f.airline.isNotEmpty) return f.airline;
+    }
+    return _airlineNamesIntl[code]?[_lang - 1] ?? _airlines[code] ?? code;
+  }
+
+  /// 지금 화면 언어의 자리 위치 이름.
+  String _kindText(String seat) => switch (seatKind(seat)) {
+    'window' => _t('창가 자리', 'Window', '窓側', '靠窗'),
+    'aisle' => _t('통로 자리', 'Aisle', '通路側', '靠过道'),
+    _ => _t('가운데 자리', 'Middle', '中央', '中间'),
+  };
+
+  /// 오늘 편이 있는 항공사들(코드 → 이름), 편이 이른 순서.
+  Map<String, String> get _airlines => {
+    for (final f in _flights ?? const <Flight>[]) _codeOf(f): _airlineOf(f),
+  };
+
+  List<Flight> get _myFlights => [
+    for (final f in _flights ?? const <Flight>[])
+      if (_codeOf(f) == _code) f,
+  ];
+
+  // ───────────── 단계별 동작 ─────────────
+
+  void _pickAirline(String code) {
+    final name = _airlineText(code);
+    say(
+      _t(
+        '$name 체크인이에요. 여권을 스캐너에 올려 주세요.',
+        '$name check-in. Please place your passport on the scanner.',
+        '$nameのチェックインです。旅券をスキャナーに置いてください。',
+        '$name值机。请将护照放在扫描仪上。',
+      ),
+    );
+    setState(() {
+      _code = code;
+      _scanned = false;
+      _c.flight = null;
+    });
     goTo(1);
   }
 
-  void _pickFlight(Flight f) {
-    say('${f.destination} 가는 ${f.flightId}편을 선택했어요.');
-    _c
-      ..flight = f
-      ..seat = null;
+  /// 여권을 올려놓으면 잠깐 읽는 시늉을 하고 여권 정보를 보여 준다.
+  Future<void> _scanPassport() async {
+    if (_scanning) return;
+    say(_readingText);
+    setState(() => _scanning = true);
+    await Future<void>.delayed(const Duration(milliseconds: 1300));
+    if (!mounted) return;
+    setState(() {
+      _scanning = false;
+      _scanned = true;
+    });
+    say(_checkPassportText);
+  }
+
+  void _confirmPassport() {
+    say(
+      _t(
+        '예약을 찾았어요. 타실 항공편을 골라 주세요.',
+        'We found your booking. Please select your flight.',
+        'ご予約が見つかりました。ご搭乗の便を選んでください。',
+        '已找到您的预订。请选择航班。',
+      ),
+    );
+    setState(() => _showDanger = false);
     goTo(2);
+  }
+
+  void _pickFlight(Flight f) {
+    final dest = _dest(f);
+    say(
+      _t(
+        '$dest 가는 ${f.flightId}편이에요. 위험물 안내를 읽어 주세요.',
+        'Flight ${f.flightId} to $dest. Please read the dangerous goods notice.',
+        '$dest行き${f.flightId}便です。危険物のご案内をお読みください。',
+        '飞往$dest的${f.flightId}航班。请阅读危险品须知。',
+      ),
+    );
+    setState(() {
+      _c
+        ..flight = f
+        ..seat = null
+        ..agreed = false;
+      _showDanger = true;
+    });
+  }
+
+  void _agreeDanger() {
+    final seat = _autoSeat();
+    setState(() {
+      _c.agreed = true;
+      _assigned = seat;
+      _c.seat = seat;
+      _showDanger = false;
+    });
+    say(
+      _t(
+        '$seat 자리가 배정됐어요. 바꾸려면 다른 자리를 눌러 주세요.',
+        'Seat $seat has been assigned. Tap another seat to change it.',
+        '座席$seatが割り当てられました。変更するには別の座席を押してください。',
+        '已为您分配座位$seat。如需更换，请点击其他座位。',
+      ),
+    );
+    goTo(3);
   }
 
   /// 이미 다른 사람이 고른 자리. 항공편에 따라 달라지되 같은 편이면 늘 같다(연습용).
   bool _taken(String seat) {
-    final key = '${_c.flight?.flightId}$seat';
-    return key.codeUnits.fold<int>(11, (h, c) => (h * 33 + c) & 0xFFFF) % 3 == 0;
+    // FNV 해시로 줄·열이 고르게 섞이게 한다(한 열이 통째로 막히지 않게).
+    final key = '${_c.flight?.flightId}-$seat';
+    var h = 0x811C9DC5;
+    for (final c in key.codeUnits) {
+      h = ((h ^ c) * 0x01000193) & 0xFFFFFFFF;
+    }
+    return (h >> 7) % 3 == 0;
   }
 
   List<String> get _allSeats => [
@@ -90,9 +456,28 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
       for (final col in _cols) '${_firstRow + r}$col',
   ];
 
+  /// 실제 키오스크처럼 비어 있는 가운데 자리를 먼저 배정한다(없으면 아무 빈자리).
+  String _autoSeat() {
+    for (final s in _allSeats) {
+      if (!_taken(s) && seatKind(s) == 'middle') return s;
+    }
+    return _allSeats.firstWhere(
+      (s) => !_taken(s),
+      orElse: () => _allSeats.first,
+    );
+  }
+
   void _pickSeat(String seat) {
     setState(() => _c.seat = seat);
-    say('$seat, ${seatKindName(seatKind(seat))}를 골랐어요.');
+    final kind = _kindText(seat);
+    say(
+      _t(
+        '$seat, $kind를 골랐어요.',
+        'Seat $seat, $kind, selected.',
+        '$seat、$kindの座席を選びました。',
+        '已选择$seat，$kind座位。',
+      ),
+    );
   }
 
   /// 말로 "창가 자리": 그 위치의 비어 있는 첫 자리를 고른다.
@@ -103,27 +488,107 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
         return true;
       }
     }
-    say('${seatKindName(kind)}가 남아 있지 않아요.');
+    final name = _kindText(
+      kind == 'window'
+          ? 'A'
+          : kind == 'aisle'
+          ? 'C'
+          : 'B',
+    );
+    say(
+      _t(
+        '$name가 남아 있지 않아요.',
+        'No $name seats are left.',
+        '$nameの空席がありません。',
+        '没有剩余的$name座位。',
+      ),
+    );
     return true;
   }
 
-  void _print() {
+  Future<void> _print() async {
+    if (_printing) return;
+    say(_printingText);
+    setState(() => _printing = true);
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    if (!mounted) return;
     final mission = currentMission.value;
     final grade = mission == null
         ? null
         : gradeAirportMission(mission, _c, missionElapsedSec);
     setState(() {
+      _printing = false;
       _grade = grade;
       finished = true;
     });
-    say('탑승권이 나왔어요. 탑승구와 탑승 시각을 확인해 주세요.');
+    say(
+      _c.bags > 0
+          ? _t(
+              '탑승권과 수하물 태그가 나왔어요. 꼭 챙겨 가세요.',
+              'Please take your boarding pass and bag tags.',
+              '搭乗券と手荷物タグをお取りください。',
+              '请取走您的登机牌和行李牌。',
+            )
+          : _t(
+              '탑승권이 나왔어요. 꼭 챙겨 가세요.',
+              'Please take your boarding pass.',
+              '搭乗券をお取りください。',
+              '请取走您的登机牌。',
+            ),
+    );
   }
 
   // ───────────── 말로 하기 ─────────────
 
   Future<bool> _onVoice(String heard) async {
+    // 어느 언어로든 언어 이름을 말하면 화면 언어를 바꾼다(첫 화면에서).
+    // "Korean Air"처럼 항공사 이름에 언어 이름이 들어 있으면 항공사가 먼저다.
+    if (step == 0 && !finished && _airlineFrom(heard) == null) {
+      final text = _norm(heard);
+      const names = [
+        ['한국어', '한국말', 'korean', '韓国語', '韩语'],
+        ['영어', 'english', '英語', '英语'],
+        ['일본어', 'japanese', '日本語', '日语'],
+        ['중국어', 'chinese', '中国語', '中文', '汉语', '普通话'],
+      ];
+      for (final (i, words) in names.indexed) {
+        if (i != _lang && words.any((w) => text.contains(_norm(w)))) {
+          await _setLang(i);
+          return true;
+        }
+      }
+    }
+    // 다른 언어일 때의 "처음으로", "뒤로"(한국어는 공통 틀이 알아듣는다).
+    if (_lang != 0) {
+      if (_heard(
+        heard,
+        const [],
+        ['startover', 'home', 'quit', 'exit', 'cancel'],
+        ['最初', 'やめ', '終了', 'キャンセル'],
+        ['首页', '重新开始', '退出', '取消'],
+      )) {
+        leave();
+        return true;
+      }
+      if (!finished &&
+          step > 0 &&
+          _heard(heard, const [], ['back', 'previous'], ['戻', '前へ'], [
+            '返回',
+            '上一步',
+          ])) {
+        say(_t('', 'Going back.', '前の画面に戻ります。', '返回上一页。'));
+        goTo(step - 1);
+        return true;
+      }
+    }
     if (finished) {
-      if (VoiceMatch.hasAny(heard, ['확인', '끝', '받았'])) {
+      if (_heard(
+        heard,
+        ['확인', '끝', '받았'],
+        ['done', 'ok', 'finish', 'thank', 'yes'],
+        ['完了', '終わ', 'はい', 'ありがとう', 'ok'],
+        ['完成', '好', '结束', '谢谢'],
+      )) {
         leave();
         return true;
       }
@@ -131,77 +596,123 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
     }
     switch (step) {
       case 0:
-        if (VoiceMatch.hasAny(heard, ['체크인', '여권', '스캔', '올려', '시작'])) {
-          await _scanPassport();
+        final code = _airlineFrom(heard);
+        if (code != null) {
+          _pickAirline(code);
+          return true;
+        }
+        if (_heard(
+          heard,
+          ['체크인', '시작'],
+          ['checkin', 'start'],
+          ['チェックイン'],
+          ['值机', '开始'],
+        )) {
+          say(_pickAirlineText);
           return true;
         }
         return false;
       case 1:
-        final flights = _flights ?? const <Flight>[];
-        // 편명("KE703")이 먼저, 없으면 가는 곳("도쿄").
-        final text = heard.replaceAll(RegExp(r'\s+'), '').toUpperCase();
-        for (final f in flights) {
-          if (text.contains(f.flightId.toUpperCase())) {
-            _pickFlight(f);
+        if (!_scanned) {
+          if (_heard(
+            heard,
+            ['여권', '스캔', '올려', '읽어'],
+            ['passport', 'scan'],
+            ['旅券', 'パスポート', 'スキャン'],
+            ['护照', '扫描'],
+          )) {
+            await _scanPassport();
             return true;
           }
+          return false;
         }
-        final names = [for (final f in flights) f.destination.split('/').first];
-        final i = VoiceMatch.bestName(heard, names);
-        if (i < 0) return false;
-        _pickFlight(flights[i]);
-        return true;
-      case 2:
-        if (VoiceMatch.hasAny(heard, ['창가', '창문'])) return _pickSeatOfKind('window');
-        if (VoiceMatch.hasAny(heard, ['통로', '복도'])) return _pickSeatOfKind('aisle');
-        final m = RegExp(r'(\d{2})\s*([A-Fa-f])').firstMatch(heard);
-        if (m != null) {
-          final name = '${m.group(1)}${m.group(2)!.toUpperCase()}';
-          if (_allSeats.contains(name) && !_taken(name)) {
-            _pickSeat(name);
-          } else {
-            say('$name 자리는 고를 수 없어요.');
-          }
-          return true;
-        }
-        if (VoiceMatch.hasAny(heard, ['확인', '다음'])) {
-          if (_c.seat == null) {
-            say('먼저 자리를 골라 주세요.');
-          } else {
-            goTo(3);
-          }
+        if (_yes(heard)) {
+          _confirmPassport();
           return true;
         }
         return false;
-      case 3:
-        if (VoiceMatch.hasAny(heard, ['없어', '없음', '없습', '안부'])) {
-          setState(() => _c.bags = 0);
-          say('부칠 짐이 없어요.');
-          return true;
-        }
-        final n = VoiceMatch.quantity(heard);
-        if (n != null && n <= 2) {
-          setState(() => _c.bags = n);
-          say('부칠 짐 $n개로 했어요.');
-          return true;
-        }
-        if (VoiceMatch.hasAny(heard, ['동의', '없어요', '알겠', '읽었'])) {
-          setState(() => _c.agreed = true);
-          say('부칠 수 없는 물건 안내를 확인했어요.');
-          return true;
-        }
-        if (VoiceMatch.hasAny(heard, ['확인', '다음'])) {
-          if (!_c.agreed) {
-            setState(() => _c.agreed = true);
-            say('부칠 수 없는 물건 안내를 확인했어요. 다음으로 가요.');
+      case 2:
+        if (_showDanger) {
+          if (_yes(heard, ['알겠', '읽었', '없어'])) {
+            _agreeDanger();
+            return true;
           }
+          return false;
+        }
+        final f = _flightFrom(heard, _myFlights);
+        if (f == null) return false;
+        _pickFlight(f);
+        return true;
+      case 3:
+        if (_heard(heard, ['창가', '창문'], ['window'], ['窓'], ['窗'])) {
+          return _pickSeatOfKind('window');
+        }
+        if (_heard(
+          heard,
+          ['통로', '복도'],
+          ['aisle', 'isle'],
+          ['通路'],
+          ['过道', '走道', '通道'],
+        )) {
+          return _pickSeatOfKind('aisle');
+        }
+        final m = RegExp(r'(\d{2})\D{0,3}?([A-F])')
+            .firstMatch(_norm(heard).toUpperCase());
+        if (m != null) {
+          final name = '${m.group(1)}${m.group(2)}';
+          if (_allSeats.contains(name) && !_taken(name)) {
+            _pickSeat(name);
+          } else {
+            say(
+              _t(
+                '$name 자리는 고를 수 없어요.',
+                'Seat $name is not available.',
+                '座席$nameは選べません。',
+                '座位$name不可选。',
+              ),
+            );
+          }
+          return true;
+        }
+        if (_yes(heard, ['이대로'])) {
           goTo(4);
           return true;
         }
         return false;
+      case 4:
+        if (_heard(
+              heard,
+              ['없어', '없음', '없습', '안부'],
+              ['none', 'nothing', 'zero', 'nobag', "don't", 'dont'],
+              ['なし', 'ない', 'ありません', 'ゼロ'],
+              ['没有', '不用', '无'],
+            ) ||
+            (_lang == 1 && _norm(heard) == 'no')) {
+          setState(() => _c.bags = 0);
+          say(_bagsText(0));
+          return true;
+        }
+        final n = _count(heard);
+        if (n != null && n <= 2) {
+          setState(() => _c.bags = n);
+          say(_bagsText(n));
+          return true;
+        }
+        if (_yes(heard)) {
+          goTo(5);
+          return true;
+        }
+        return false;
       default:
-        if (VoiceMatch.hasAny(heard, ['출력', '탑승권', '뽑', '확인', '맞아'])) {
-          _print();
+        if (_yes(heard) ||
+            _heard(
+              heard,
+              ['출력', '탑승권', '뽑'],
+              ['print', 'boardingpass'],
+              ['印刷', '搭乗券', '発行'],
+              ['打印', '登机牌'],
+            )) {
+          await _print();
           return true;
         }
         return false;
@@ -214,7 +725,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
   Widget build(BuildContext context) {
     final (guide, body, bottom) = finished ? _doneStep() : _stepView();
     return frame(
-      brand: '셀프 체크인',
+      brand: _t('셀프 체크인', 'Self Check-in', 'セルフチェックイン', '自助值机'),
       icon: Icons.flight_takeoff,
       color: _color,
       labels: _labels,
@@ -226,63 +737,348 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
   }
 
   (String, Widget, Widget?) _stepView() => switch (step) {
-    0 => (
-      _scanning ? '여권을 읽고 있어요. 잠시만 기다려 주세요.' : '여권의 사진이 있는 쪽을 펼쳐 올려놓아 주세요.',
-      _passportBody(),
-      null,
-    ),
-    1 => ('타실 항공편을 눌러 주세요.', _flightBody(), null),
-    2 => (
-      '앉을 자리를 눌러 주세요. 창가는 양쪽 끝, 통로는 가운데 길 옆이에요.',
+    0 => (_pickAirlineText, _airlineBody(), null),
+    1 =>
+      _scanned
+          ? (
+              _checkPassportText,
+              _passportInfoBody(),
+              ElevatedButton(
+                onPressed: _confirmPassport,
+                child: Text(_t('정보가 맞아요', 'Confirm', '確認しました', '信息正确')),
+              ),
+            )
+          : (
+              _scanning
+                  ? _readingText
+                  : _t(
+                      '여권 사진이 있는 면을 아래로 해서 스캐너에 올려 주세요.',
+                      'Place your passport photo page face down on the scanner.',
+                      '顔写真のページを下にして、旅券をスキャナーに置いてください。',
+                      '请将护照照片页朝下放在扫描仪上。',
+                    ),
+              _scanBody(),
+              null,
+            ),
+    2 =>
+      _showDanger
+          ? (
+              _t(
+                '부치는 짐에 넣으면 안 되는 물건이에요. 읽고 동의해 주세요.',
+                'These items are not allowed in checked baggage. Please read and agree.',
+                'お預け荷物に入れられない物です。お読みのうえ同意してください。',
+                '以下物品禁止托运。请阅读并同意。',
+              ),
+              _dangerBody(),
+              ElevatedButton(
+                onPressed: _agreeDanger,
+                child: Text(_t('확인했어요 (동의)', 'I agree', '同意します', '我同意')),
+              ),
+            )
+          : (
+              _t(
+                '예약된 항공편을 눌러 주세요.',
+                'Please select your booked flight.',
+                'ご予約の便を選んでください。',
+                '请选择您预订的航班。',
+              ),
+              _flightBody(),
+              null,
+            ),
+    3 => (
+      _t(
+        '배정된 자리를 확인해 주세요. 바꾸려면 다른 자리를 누르세요.',
+        'Please check your assigned seat. Tap another seat to change it.',
+        '割り当てられた座席をご確認ください。変更するには別の座席を押してください。',
+        '请确认分配的座位。如需更换，请点击其他座位。',
+      ),
       _seatBody(),
       ElevatedButton(
-        onPressed: _c.seat == null ? null : () => goTo(3),
+        onPressed: _c.seat == null ? null : () => goTo(4),
         child: Text(
           _c.seat == null
-              ? '자리를 골라 주세요'
-              : '${_c.seat} ${seatKindName(seatKind(_c.seat!))} · 다음',
+              ? _t('자리를 골라 주세요', 'Select a seat', '座席を選択', '请选择座位')
+              : '${_c.seat} ${_kindText(_c.seat!)} · ${_t('확인', 'Confirm', '確認', '确认')}',
         ),
       ),
     ),
-    3 => (
-      '부칠 짐이 몇 개인가요? 부칠 수 없는 물건도 확인해 주세요.',
+    4 => (
+      _t(
+        '비행기 짐칸에 부칠 가방이 몇 개인가요?',
+        'How many bags will you check in?',
+        'お預けになる荷物は何個ですか？',
+        '您要托运几件行李？',
+      ),
       _bagBody(),
       ElevatedButton(
-        onPressed: _c.agreed ? () => goTo(4) : null,
-        child: Text(_c.agreed ? '다음' : '아래 안내를 읽고 확인해 주세요'),
+        onPressed: () => goTo(5),
+        child: Text(
+          _c.bags == 0
+              ? _t(
+                  '부칠 짐 없음 · 다음',
+                  'No bags · Next',
+                  '預け荷物なし · 次へ',
+                  '无托运行李 · 下一步',
+                )
+              : _t(
+                  '부칠 짐 ${_c.bags}개 · 다음',
+                  '${_c.bags} bag(s) · Next',
+                  '預け荷物 ${_c.bags}個 · 次へ',
+                  '托运行李 ${_c.bags}件 · 下一步',
+                ),
+        ),
       ),
     ),
     _ => (
-      '내용이 맞는지 보고 탑승권을 뽑아 주세요.',
+      _printing
+          ? _printingText
+          : _t(
+              '내용이 맞는지 보고 탑승권을 뽑아 주세요.',
+              'Please check the details and print your boarding pass.',
+              '内容をご確認のうえ、搭乗券を印刷してください。',
+              '请确认信息并打印登机牌。',
+            ),
       _confirmBody(),
-      ElevatedButton(onPressed: _print, child: const Text('탑승권 출력')),
+      ElevatedButton(
+        onPressed: _printing ? null : _print,
+        child: Text(
+          _printing
+              ? _t('출력 중…', 'Printing…', '印刷中…', '正在打印…')
+              : _t('탑승권 출력', 'Print boarding pass', '搭乗券を印刷', '打印登机牌'),
+        ),
+      ),
     ),
   };
 
-  Widget _passportBody() {
+  /// 첫 화면: 언어와 항공사. 인천공항 공용 키오스크처럼 항공사를 먼저 고른다.
+  Widget _airlineBody() {
+    final flights = _flights;
+    if (flights == null)
+      return const Center(child: CircularProgressIndicator());
+    final airlines = _airlines;
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(14),
       children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF0B4F8A), Color(0xFF1C74C4)],
+            ),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'SELF CHECK-IN',
+                style: TextStyle(
+                  fontSize: 15,
+                  letterSpacing: 2,
+                  color: Color(0xFFB9D6F2),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                _t('셀프 체크인', 'Self Check-in', 'セルフチェックイン', '自助值机'),
+                style: const TextStyle(
+                  fontSize: 30,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                _t(
+                  '예약하신 항공편의 탑승권을 직접 발급받을 수 있어요.',
+                  'Get your boarding pass for a booked flight.',
+                  'ご予約便の搭乗券を発行できます。',
+                  '可为已预订的航班办理登机牌。',
+                ),
+                style: const TextStyle(fontSize: 17, color: Colors.white),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            for (final (i, lang) in _langNames.indexed) ...[
+              if (i > 0) const SizedBox(width: 6),
+              Expanded(
+                child: _LangChip(
+                  label: lang,
+                  selected: i == _lang,
+                  onTap: () => _setLang(i),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 16),
+        Text(
+          _t('항공사를 선택해 주세요', 'Select your airline', '航空会社を選択してください', '请选择航空公司'),
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 10),
+        LayoutBuilder(
+          builder: (context, c) {
+            final columns = c.maxWidth >= 520 ? 3 : 2;
+            final w = (c.maxWidth - 10 * (columns - 1)) / columns;
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final e in airlines.entries)
+                  SizedBox(
+                    width: w,
+                    child: KioskCard(
+                      onTap: () => _pickAirline(e.key),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 16,
+                      ),
+                      child: Row(
+                        children: [
+                          _AirlineBadge(code: e.key),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                _airlineText(e.key),
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+        if (flights.any((f) => f.fromPublicData)) ...[
+          const SizedBox(height: 14),
+          Text(
+            _t(
+              '지금 체크인할 수 있는 오늘 인천공항 출발편이에요 (인천국제공항공사 운항현황)',
+              "Today's ICN departures open for check-in (Incheon Airport flight data)",
+              '本日チェックイン可能な仁川空港出発便です（仁川国際空港公社 運航情報）',
+              '今日可办理值机的仁川机场出发航班（仁川国际机场公社 航班信息）',
+            ),
+            style: const TextStyle(fontSize: 15, color: Colors.black54),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// 여권 스캐너 안내.
+  Widget _scanBody() {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(
+          '${_code == null ? '' : _airlineText(_code!)} ${_t('체크인', 'Check-in', 'チェックイン', '值机')}',
+          style: const TextStyle(fontSize: 18, color: Colors.black54),
+        ),
+        const SizedBox(height: 8),
         KioskCard(
           onTap: _scanning ? null : _scanPassport,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           child: Column(
             children: [
-              Icon(
-                _scanning ? Icons.document_scanner : Icons.menu_book,
-                size: 84,
-                color: _color,
+              // 스캐너 위에 여권을 엎어 올리는 그림.
+              SizedBox(
+                height: 120,
+                child: Stack(
+                  alignment: Alignment.bottomCenter,
+                  children: [
+                    Container(
+                      width: 200,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2B3440),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      alignment: Alignment.center,
+                      child: Container(
+                        width: 160,
+                        height: 6,
+                        color: _scanning
+                            ? const Color(0xFF6CF08A)
+                            : const Color(0xFF4A5868),
+                      ),
+                    ),
+                    Positioned(
+                      bottom: 26,
+                      child: Container(
+                        width: 120,
+                        height: 82,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1F3A68),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          'PASSPORT\n${_t('여권', '', '旅券', '护照')}',
+                          textAlign: TextAlign.center,
+                          textScaler: TextScaler.noScaling,
+                          style: const TextStyle(
+                            color: Color(0xFFE8C96A),
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               Text(
-                _scanning ? '여권을 읽는 중…' : '여권 올려놓기',
-                style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+                _scanning
+                    ? _t(
+                        '여권을 읽는 중…',
+                        'Reading passport…',
+                        '旅券を読み取り中…',
+                        '正在读取护照…',
+                      )
+                    : _t('여권 올려놓기', 'Scan passport', '旅券をスキャン', '扫描护照'),
+                style: const TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 6),
               Text(
-                _scanning ? '움직이지 말고 기다려 주세요' : '누르면 여권을 올려놓은 것으로 해요 (연습)',
+                _scanning
+                    ? _t(
+                        '여권을 움직이지 말고 기다려 주세요',
+                        'Please do not move your passport',
+                        '旅券を動かさずにお待ちください',
+                        '请勿移动护照',
+                      )
+                    : _t(
+                        '사진이 있는 면을 아래로, 스캐너 안쪽 끝에 맞춰 주세요\n(연습: 누르면 올려놓은 것으로 해요)',
+                        'Place the photo page face down,\naligned to the far edge of the scanner',
+                        '顔写真のページを下にして、\nスキャナーの奥に合わせて置いてください',
+                        '请将照片页朝下，\n对齐扫描仪内侧边缘放置',
+                      ),
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 18, color: Colors.black54),
+                style: const TextStyle(
+                  fontSize: 17,
+                  color: Colors.black54,
+                  height: 1.4,
+                ),
               ),
               if (_scanning) ...[
                 const SizedBox(height: 16),
@@ -291,72 +1087,287 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            for (final (i, other) in [
+              _t('예약번호로 찾기', 'Booking reference', '予約番号', '预订编号'),
+              _t('전자항공권 번호', 'E-ticket number', 'eチケット番号', '电子客票号'),
+            ].indexed) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => say(
+                    _t(
+                      '연습에서는 여권으로 확인해요.',
+                      'Please use your passport for this practice.',
+                      '練習では旅券で確認します。',
+                      '练习中请使用护照。',
+                    ),
+                  ),
+                  child: Text(other, style: const TextStyle(fontSize: 16)),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _passportInfoBody() {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        KioskCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.verified_user,
+                    color: Color(0xFF1E8E3E),
+                    size: 28,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _t(
+                        '여권을 읽었어요',
+                        'Passport scanned',
+                        '旅券を読み取りました',
+                        '护照读取完成',
+                      ),
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const Divider(height: 24),
+              _row(_t('성', 'Surname', '姓', '姓'), _surname),
+              _row(_t('이름', 'Given name', '名', '名'), _givenName),
+              _row(
+                _t('국적', 'Nationality', '国籍', '国籍'),
+                _t('대한민국 (KOR)', 'Korea (KOR)', '韓国 (KOR)', '韩国 (KOR)'),
+              ),
+              _row(_t('여권번호', 'Passport No.', '旅券番号', '护照号码'), 'M123****8'),
+              _row(_t('만료일', 'Expiry', '有効期限', '有效期至'), '2031.05.20'),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: const Color(0xFFE6EEF6),
+            color: _soft,
             borderRadius: BorderRadius.circular(14),
           ),
-          child: const Text(
-            '표는 이미 사셨죠? 여기서는 자리를 정하고 탑승권을 뽑아요. 돈은 내지 않아요.',
-            style: TextStyle(fontSize: 19, height: 1.45),
+          child: Text(
+            _t(
+              '여권 정보가 예약한 이름과 같아야 체크인할 수 있어요. 연습용 이름이에요.',
+              'The name on your passport must match your booking.',
+              '旅券の氏名がご予約の氏名と一致している必要があります。',
+              '护照姓名须与预订姓名一致。',
+            ),
+            style: const TextStyle(fontSize: 17, height: 1.45),
           ),
         ),
       ],
     );
   }
 
+  /// 예약 조회 결과. 고른 항공사의 오늘 편을 예약처럼 보여 준다.
   Widget _flightBody() {
-    final flights = _flights;
-    if (flights == null) return const Center(child: CircularProgressIndicator());
-    final public = flights.any((f) => f.fromPublicData);
+    final flights = _myFlights;
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
         Text(
-          public
-              ? '오늘 인천공항에서 떠나는 항공편이에요 (인천국제공항공사 운항현황)'
-              : '오늘 떠나는 항공편이에요 (연습용 목록)',
+          _t(
+            '$_surname $_givenName 님의 예약 · ${_airlineText(_code ?? '')}',
+            'Bookings for $_surname $_givenName · ${_airlineText(_code ?? '')}',
+            '$_surname $_givenName 様のご予約 · ${_airlineText(_code ?? '')}',
+            '$_surname $_givenName 的预订 · ${_airlineText(_code ?? '')}',
+          ),
           style: const TextStyle(fontSize: 17, color: Colors.black54),
         ),
         const SizedBox(height: 10),
         for (final f in flights) ...[
           KioskCard(
             onTap: () => _pickFlight(f),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        f.destination,
+                Row(
+                  children: [
+                    _AirlineBadge(code: _codeOf(f), size: 34),
+                    const SizedBox(width: 8),
+                    Text(
+                      f.flightId,
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      f.departTime,
+                      style: const TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
+                        color: _color,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Text(
+                      _t('인천', 'Incheon', '仁川', '仁川'),
+                      style: const TextStyle(fontSize: 20),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 8),
+                      child: Icon(Icons.flight, color: _color, size: 22),
+                    ),
+                    Expanded(
+                      child: Text(
+                        _dest(f),
                         style: const TextStyle(
-                          fontSize: 24,
+                          fontSize: 22,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      Text(
-                        '${f.flightId} · ${f.airline}',
-                        style: const TextStyle(fontSize: 18, color: Colors.black54),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
                 Text(
-                  f.departTime,
-                  style: const TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                    color: _color,
-                  ),
+                  [
+                    _t('오늘 출발', 'Departs today', '本日出発', '今日出发'),
+                    if (f.terminal.isNotEmpty) f.terminal,
+                    _t('탑승객 1명', '1 passenger', '搭乗者 1名', '乘客 1名'),
+                  ].join(' · '),
+                  style: const TextStyle(fontSize: 16, color: Colors.black54),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 10),
         ],
+        OutlinedButton(
+          onPressed: () => goTo(0),
+          child: Text(
+            _t('다른 항공사 고르기', 'Choose another airline', '他の航空会社を選ぶ', '选择其他航空公司'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 위험물 안내. 실제 키오스크처럼 동의해야 다음으로 간다.
+  Widget _dangerBody() {
+    final items = [
+      (
+        Icons.battery_charging_full,
+        _t('보조배터리', 'Power banks', 'モバイルバッテリー', '充电宝'),
+      ),
+      (
+        Icons.local_fire_department,
+        _t('라이터·성냥', 'Lighters·matches', 'ライター·マッチ', '打火机·火柴'),
+      ),
+      (Icons.smoking_rooms, _t('전자담배', 'E-cigarettes', '電子たばこ', '电子烟')),
+      (Icons.air, _t('스프레이·가스', 'Sprays·gas', 'スプレー·ガス', '喷雾·气体')),
+      (Icons.science, _t('불붙는 물질', 'Flammables', '引火性物質', '易燃物品')),
+      (
+        Icons.content_cut,
+        _t(
+          '칼·가위\n(들고 타기 안 됨)',
+          'Knives·scissors\n(no carry-on)',
+          '刃物·はさみ\n(機内持込不可)',
+          '刀具·剪刀\n(不可随身携带)',
+        ),
+      ),
+    ];
+    return ListView(
+      padding: const EdgeInsets.all(14),
+      children: [
+        Text(
+          _t(
+            '부치는 짐에 넣을 수 없는 물건',
+            'Not allowed in checked baggage',
+            'お預け荷物に入れられない物',
+            '禁止托运的物品',
+          ),
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 10),
+        GridView.count(
+          crossAxisCount: 3,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          childAspectRatio: 0.95,
+          children: [
+            for (final (icon, label) in items)
+              Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF4DC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE8C77A)),
+                ),
+                padding: const EdgeInsets.all(6),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, size: 34, color: const Color(0xFFB3261E)),
+                    const SizedBox(height: 4),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: _soft,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Text(
+            _t(
+              '· 보조배터리·라이터·전자담배는 들고 타는 가방에 넣어 주세요.\n'
+                  '· 물·화장품 같은 액체는 100ml 이하만 들고 탈 수 있어요.\n'
+                  '· 동의하지 않으면 셀프 체크인을 할 수 없어요.',
+              '· Keep power banks, lighters and e-cigarettes in your carry-on.\n'
+                  '· Liquids in carry-on: 100ml or less per container.\n'
+                  '· You must agree to continue self check-in.',
+              '· モバイルバッテリー·ライター·電子たばこは機内持ち込み手荷物へ。\n'
+                  '· 機内に持ち込める液体は100ml以下の容器のみです。\n'
+                  '· 同意しないとセルフチェックインはできません。',
+              '· 充电宝、打火机、电子烟请放入随身行李。\n'
+                  '· 随身携带液体每件不超过100ml。\n'
+                  '· 不同意则无法办理自助值机。',
+            ),
+            style: const TextStyle(fontSize: 17, height: 1.5),
+          ),
+        ),
       ],
     );
   }
@@ -372,14 +1383,18 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
           child: AspectRatio(
             aspectRatio: 1,
             child: Semantics(
-              label: '$name ${seatKindName(seatKind(name))}${taken ? ', 고를 수 없음' : ''}',
+              label:
+                  '$name ${_kindText(name)}${taken ? ', ${_t('고를 수 없음', 'unavailable', '選択不可', '不可选')}' : ''}',
               selected: picked,
               child: Material(
                 color: taken
                     ? const Color(0xFFD5DAE1)
                     : (picked ? _color : Colors.white),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(10),
+                    bottom: Radius.circular(4),
+                  ),
                   side: BorderSide(
                     color: taken ? const Color(0xFFD5DAE1) : _color,
                     width: 1.5,
@@ -389,17 +1404,21 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
                 child: InkWell(
                   onTap: taken ? null : () => _pickSeat(name),
                   child: Center(
-                    child: Text(
-                      name.substring(name.length - 1),
-                      textScaler: TextScaler.noScaling,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: taken
-                            ? const Color(0xFF8A93A0)
-                            : (picked ? Colors.white : _color),
-                      ),
-                    ),
+                    child: taken
+                        ? const Icon(
+                            Icons.close,
+                            size: 16,
+                            color: Color(0xFF8A93A0),
+                          )
+                        : Text(
+                            name.substring(name.length - 1),
+                            textScaler: TextScaler.noScaling,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: picked ? Colors.white : _color,
+                            ),
+                          ),
                   ),
                 ),
               ),
@@ -409,51 +1428,152 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
       );
     }
 
-    const small = TextStyle(fontSize: 14, color: Colors.black54);
+    Widget legend(Color fill, Color border, String text) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 18,
+          height: 18,
+          decoration: BoxDecoration(
+            color: fill,
+            border: Border.all(color: border, width: 1.5),
+            borderRadius: BorderRadius.circular(4),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Text(text, style: const TextStyle(fontSize: 14)),
+      ],
+    );
+
+    const small = TextStyle(fontSize: 13, color: Colors.black54);
+    final f = _c.flight!;
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
-        const Row(
+        Text(
+          '${f.flightId} · ${_t('인천', 'Incheon', '仁川', '仁川')} → ${_dest(f)}',
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+        if (_assigned != null)
+          Text(
+            '${_t('배정된 자리', 'Assigned seat', '割当座席', '已分配座位')}: $_assigned (${_kindText(_assigned!)})',
+            style: const TextStyle(fontSize: 16, color: Colors.black54),
+          ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 12,
+          runSpacing: 4,
           children: [
-            SizedBox(width: 30),
-            Expanded(
-              flex: 3,
-              child: Text('창가 ← → 통로', textAlign: TextAlign.center, style: small),
+            legend(
+              Colors.white,
+              _color,
+              _t('고를 수 있음', 'Available', '選択可', '可选'),
             ),
-            SizedBox(width: 26),
-            Expanded(
-              flex: 3,
-              child: Text('통로 ← → 창가', textAlign: TextAlign.center, style: small),
+            legend(_color, _color, _t('고른 자리', 'Selected', '選択中', '已选')),
+            legend(
+              const Color(0xFFD5DAE1),
+              const Color(0xFFD5DAE1),
+              _t('고를 수 없음', 'Unavailable', '選択不可', '不可选'),
             ),
           ],
         ),
-        const SizedBox(height: 6),
-        for (var r = 0; r < _rowCount; r++)
-          Row(
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF4F7FB),
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(60),
+              bottom: Radius.circular(16),
+            ),
+            border: Border.all(color: const Color(0xFFC9D6E5)),
+          ),
+          child: Column(
             children: [
-              SizedBox(
-                width: 30,
-                child: Text(
-                  '${_firstRow + r}',
-                  textScaler: TextScaler.noScaling,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                ),
+              Text('▲ ${_t('비행기 앞쪽', 'Front', '機首側', '机头方向')}', style: small),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  const SizedBox(width: 30),
+                  for (final col in _cols) ...[
+                    if (col == 'D') const SizedBox(width: 22),
+                    Expanded(
+                      child: Text(
+                        col,
+                        textAlign: TextAlign.center,
+                        textScaler: TextScaler.noScaling,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              for (final col in _cols) ...[
-                if (col == 'D')
-                  const SizedBox(
-                    width: 26,
-                    child: Text('길', textAlign: TextAlign.center, style: small),
+              for (var r = 0; r < _rowCount; r++) ...[
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 30,
+                      child: Text(
+                        '${_firstRow + r}',
+                        textScaler: TextScaler.noScaling,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    for (final col in _cols) ...[
+                      if (col == 'D') const SizedBox(width: 22),
+                      seat('${_firstRow + r}$col'),
+                    ],
+                  ],
+                ),
+                if (_firstRow + r == _exitAfterRow)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.chevron_left,
+                          size: 18,
+                          color: Color(0xFF1E8E3E),
+                        ),
+                        Expanded(
+                          child: Text(
+                            _t('비상구 EXIT', 'EXIT', '非常口 EXIT', '紧急出口 EXIT'),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFF1E8E3E),
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right,
+                          size: 18,
+                          color: Color(0xFF1E8E3E),
+                        ),
+                      ],
+                    ),
                   ),
-                seat('${_firstRow + r}$col'),
               ],
             ],
           ),
-        const SizedBox(height: 10),
-        const Text(
-          '회색 자리는 다른 사람이 이미 고른 자리예요.',
+        ),
+        const SizedBox(height: 8),
+        Text(
+          _t(
+            '창가는 양쪽 끝(A, F), 통로는 가운데 길 옆(C, D)이에요.',
+            'Window: A, F · Aisle: C, D',
+            '窓側: A, F · 通路側: C, D',
+            '靠窗: A, F · 靠过道: C, D',
+          ),
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 16, color: Colors.black54),
+          style: const TextStyle(fontSize: 16, color: Colors.black54),
         ),
       ],
     );
@@ -465,13 +1585,18 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
       children: [
         KioskCard(
           child: CountRow(
-            label: '부칠 짐',
-            note: '비행기 짐칸에 싣는 큰 가방',
+            label: _t('부칠 짐', 'Checked bags', '預け荷物', '托运行李'),
+            note: _t(
+              '가방 1개에 23kg까지 (항공사·좌석 등급마다 달라요)',
+              'Up to 23kg per bag (varies by airline and class)',
+              '1個23kgまで（航空会社·座席クラスにより異なります）',
+              '每件不超过23kg（因航空公司和舱位而异）',
+            ),
             value: _c.bags,
             max: 2,
             onChanged: (v) {
               setState(() => _c.bags = v);
-              say(v == 0 ? '부칠 짐이 없어요.' : '부칠 짐 $v개.');
+              say(_bagsText(v));
             },
           ),
         ),
@@ -479,39 +1604,25 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFF4DC),
+            color: _soft,
             borderRadius: BorderRadius.circular(14),
           ),
-          child: const Text(
-            '부치는 짐에 넣으면 안 되는 물건\n'
-            '· 보조 배터리, 라이터, 전자담배\n'
-            '· 불이 붙기 쉬운 스프레이나 가스\n'
-            '이런 물건은 들고 타는 가방에 넣어 주세요.',
-            style: TextStyle(fontSize: 19, height: 1.5, color: Color(0xFF3D2E00)),
-          ),
-        ),
-        const SizedBox(height: 10),
-        KioskCard(
-          selected: _c.agreed,
-          onTap: () {
-            setState(() => _c.agreed = !_c.agreed);
-            if (_c.agreed) say('부칠 수 없는 물건 안내를 확인했어요.');
-          },
-          child: Row(
-            children: [
-              Icon(
-                _c.agreed ? Icons.check_box : Icons.check_box_outline_blank,
-                size: 36,
-                color: _color,
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Text(
-                  '위 물건이 부칠 짐에 없어요',
-                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
-                ),
-              ),
-            ],
+          child: Text(
+            _t(
+              '· 들고 타는 가방은 작은 가방 1개(10kg쯤)와 개인 물건 1개예요.\n'
+                  '· 부칠 짐이 있으면 탑승권과 함께 수하물 태그가 나와요. '
+                  '가방에 붙인 뒤 셀프 백드롭이나 항공사 카운터에서 부쳐요.',
+              '· Carry-on: 1 small bag (about 10kg) and 1 personal item.\n'
+                  '· Bag tags print with your boarding pass. Attach them and drop '
+                  'your bags at Self Bag Drop or the airline counter.',
+              '· 機内持ち込みは小型手荷物1個（約10kg）と身の回り品1個です。\n'
+                  '· 預け荷物がある場合は搭乗券と一緒に手荷物タグが出ます。'
+                  '荷物に付けてセルフバッグドロップか航空会社カウンターへ。',
+              '· 随身行李为小件行李1件（约10kg）和个人物品1件。\n'
+                  '· 有托运行李时，会与登机牌一起打印行李牌。'
+                  '贴好后到自助行李托运或航空公司柜台托运。',
+            ),
+            style: const TextStyle(fontSize: 17, height: 1.5),
           ),
         ),
       ],
@@ -528,22 +1639,51 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                '인천 → ${f.destination}',
-                style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+                '${_t('인천', 'Incheon', '仁川', '仁川')} → ${_dest(f)}',
+                style: const TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const Divider(height: 22),
-              _row('항공편', '${f.flightId} · ${f.airline}'),
-              _row('출발', '오늘 ${f.departTime}'),
-              _row('자리', '${_c.seat} (${seatKindName(seatKind(_c.seat!))})'),
-              _row('부칠 짐', _c.bags == 0 ? '없음' : '${_c.bags}개'),
+              _row(
+                _t('탑승객', 'Passenger', '搭乗者', '乘客'),
+                '$_surname $_givenName',
+              ),
+              _row(
+                _t('항공편', 'Flight', '便名', '航班'),
+                '${f.flightId} · ${_airlineText(_codeOf(f))}',
+              ),
+              _row(
+                _t('출발', 'Departure', '出発', '出发'),
+                '${_t('오늘', 'Today', '本日', '今日')} ${f.departTime}',
+              ),
+              _row(
+                _t('자리', 'Seat', '座席', '座位'),
+                '${_c.seat} (${_kindText(_c.seat!)})',
+              ),
+              _row(
+                _t('부칠 짐', 'Bags', '預け荷物', '托运行李'),
+                _c.bags == 0
+                    ? _t('없음', 'None', 'なし', '无')
+                    : _t(
+                        '${_c.bags}개',
+                        '${_c.bags}',
+                        '${_c.bags}個',
+                        '${_c.bags}件',
+                      ),
+              ),
             ],
           ),
         ),
         const SizedBox(height: 12),
-        OutlinedButton(
-          onPressed: () => goTo(2),
-          child: const Text('자리 다시 고르기'),
-        ),
+        if (_printing)
+          const LinearProgressIndicator(minHeight: 8)
+        else
+          OutlinedButton(
+            onPressed: () => goTo(3),
+            child: Text(_t('자리 다시 고르기', 'Change seat', '座席を変更', '更改座位')),
+          ),
       ],
     );
   }
@@ -552,7 +1692,19 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
     final f = _c.flight!;
     final goal = currentMission.value?.airportGoal;
     return (
-      '탑승권이 나왔어요. ${_c.bags > 0 ? '짐은 옆 수하물 창구에서 부쳐 주세요.' : '바로 출국장으로 가시면 돼요.'}',
+      _c.bags > 0
+          ? _t(
+              '탑승권과 수하물 태그가 나왔어요. 짐은 셀프 백드롭이나 카운터에서 부쳐 주세요.',
+              'Your boarding pass and bag tags are ready. Drop your bags at Self Bag Drop or the counter.',
+              '搭乗券と手荷物タグが出ました。荷物はセルフバッグドロップかカウンターでお預けください。',
+              '登机牌和行李牌已打印。请到自助行李托运或柜台托运行李。',
+            )
+          : _t(
+              '탑승권이 나왔어요. 바로 출국장으로 가시면 돼요.',
+              'Your boarding pass is ready. Please proceed to departures.',
+              '搭乗券が出ました。そのまま出国エリアへお進みください。',
+              '登机牌已打印。请前往出境区域。',
+            ),
       ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -562,65 +1714,64 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
             okText: '미션대로 체크인했어요.',
             failText: '미션과 다르게 체크인했어요.',
           ),
-          KioskCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  '탑승권 (연습)',
-                  style: TextStyle(fontSize: 17, color: Colors.black54),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '인천 → ${f.destination}',
-                  style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-                ),
-                Text(
-                  '${f.flightId} · ${f.airline}',
-                  style: const TextStyle(fontSize: 19, color: Colors.black54),
-                ),
-                const Divider(height: 22),
-                Row(
-                  children: [
-                    Expanded(child: _big('탑승구', f.gate.isEmpty ? '전광판 확인' : f.gate)),
-                    Expanded(child: _big('탑승 시작', f.boardingTime)),
-                    Expanded(child: _big('자리', _c.seat ?? '')),
-                  ],
-                ),
-                const Divider(height: 22),
-                _row('출발', '오늘 ${f.departTime}'),
-                _row('터미널', f.terminal.isEmpty ? '안내판 확인' : f.terminal),
-                _row('부칠 짐', _c.bags == 0 ? '없음' : '${_c.bags}개 (창구에서 부치기)'),
-              ],
-            ),
+          _BoardingPass(
+            flight: f,
+            destination: _dest(f),
+            lang: _lang,
+            airline: _airlineText(_codeOf(f)),
+            seat: _c.seat ?? '',
+            name: '$_surname/$_givenName',
           ),
-          const SizedBox(height: 10),
-          const Text(
-            '탑승구에는 탑승 시작 시각까지 가 계세요. 출발 10분 전에 문이 닫혀요.',
-            style: TextStyle(fontSize: 18, height: 1.45),
+          if (_c.bags > 0) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF4DC),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.luggage, size: 36, color: Color(0xFF8A5A00)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _t(
+                        '수하물 태그 ${_c.bags}장이 나왔어요 (연습). 가방 손잡이에 붙여 주세요.',
+                        '${_c.bags} bag tag(s) printed. Attach them to your bag handle.',
+                        '手荷物タグ${_c.bags}枚が出ました。荷物の持ち手に付けてください。',
+                        '已打印行李牌${_c.bags}张。请贴在行李提手上。',
+                      ),
+                      style: const TextStyle(fontSize: 18, height: 1.4),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Text(
+            _t('다음에 할 일', 'Next steps', '次の手順', '接下来'),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            [
+              if (_c.bags > 0)
+                '1. ${_t('셀프 백드롭이나 ${_airlineText(_codeOf(f))} 카운터에서 짐 부치기', 'Drop your bags at Self Bag Drop or the ${_airlineText(_codeOf(f))} counter', 'セルフバッグドロップか${_airlineText(_codeOf(f))}カウンターで荷物を預ける', '在自助行李托运或${_airlineText(_codeOf(f))}柜台托运行李')}',
+              '${_c.bags > 0 ? 2 : 1}. ${_t('출국장에서 보안 검색과 출국 심사 받기', 'Go through security and immigration', '保安検査と出国審査を受ける', '通过安检和出境检查')}',
+              '${_c.bags > 0 ? 3 : 2}. ${_t('${f.boardingTime}까지 ${f.gate.isEmpty ? '전광판에 나온' : '${f.gate}번'} 탑승구로 가기', 'Be at gate ${f.gate.isEmpty ? '(see screens)' : f.gate} by ${f.boardingTime}', '${f.boardingTime}までに${f.gate.isEmpty ? '案内表示の' : '${f.gate}番'}搭乗口へ', '${f.boardingTime}前到达${f.gate.isEmpty ? '屏幕显示的' : '${f.gate}号'}登机口')}',
+            ].join('\n'),
+            style: const TextStyle(fontSize: 18, height: 1.55),
           ),
         ],
       ),
-      ElevatedButton(onPressed: leave, child: const Text('확인')),
+      ElevatedButton(
+        onPressed: leave,
+        child: Text(_t('확인', 'Done', '完了', '完成')),
+      ),
     );
   }
-
-  Widget _big(String label, String value) => Column(
-    children: [
-      Text(label, style: const TextStyle(fontSize: 16, color: Colors.black54)),
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-          value,
-          style: const TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.bold,
-            color: _color,
-          ),
-        ),
-      ),
-    ],
-  );
 
   Widget _row(String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 3),
@@ -628,10 +1779,10 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          width: 82,
+          width: 110,
           child: Text(
             label,
-            style: const TextStyle(fontSize: 19, color: Colors.black54),
+            style: const TextStyle(fontSize: 18, color: Colors.black54),
           ),
         ),
         Expanded(
@@ -643,4 +1794,363 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
       ],
     ),
   );
+}
+
+/// 언어 고르기 단추.
+class _LangChip extends StatelessWidget {
+  const _LangChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const color = Color(0xFF0B4F8A);
+    return Material(
+      color: selected ? color : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: const BorderSide(color: color, width: 1.5),
+      ),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: selected ? Colors.white : color,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 항공사 코드 표시(로고 대신). 코드마다 색이 정해져 있다.
+class _AirlineBadge extends StatelessWidget {
+  const _AirlineBadge({required this.code, this.size = 44});
+
+  final String code;
+  final double size;
+
+  static const _palette = [
+    Color(0xFF1B5FAA),
+    Color(0xFFB3261E),
+    Color(0xFFE8710A),
+    Color(0xFF6B3FA0),
+    Color(0xFF0B7A5F),
+    Color(0xFF5F6B7A),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final color =
+        _palette[code.codeUnits.fold<int>(0, (a, b) => a + b) %
+            _palette.length];
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(size * 0.25),
+      ),
+      child: Text(
+        code,
+        textScaler: TextScaler.noScaling,
+        style: TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w900,
+          fontSize: size * 0.4,
+        ),
+      ),
+    );
+  }
+}
+
+/// 실제 탑승권처럼 생긴 연습용 탑승권.
+class _BoardingPass extends StatelessWidget {
+  const _BoardingPass({
+    required this.flight,
+    required this.destination,
+    required this.lang,
+    required this.airline,
+    required this.seat,
+    required this.name,
+  });
+
+  final Flight flight;
+
+  /// 화면 언어로 된 목적지 이름.
+  final String destination;
+
+  /// 화면 언어(0 한국어, 1 English, 2 日本語, 3 中文).
+  final int lang;
+  final String airline;
+  final String seat;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    const color = Color(0xFF0B4F8A);
+    // 탑승권은 실제처럼 영어가 함께 적힌다. 앞의 작은 글씨만 화면 언어로 바꾼다.
+    String t(String ko, String ja, String zh) => switch (lang) {
+      0 => '$ko ',
+      2 => '$ja ',
+      3 => '$zh ',
+      _ => '',
+    };
+    final now = DateTime.now();
+    const months = [
+      'JAN',
+      'FEB',
+      'MAR',
+      'APR',
+      'MAY',
+      'JUN',
+      'JUL',
+      'AUG',
+      'SEP',
+      'OCT',
+      'NOV',
+      'DEC',
+    ];
+    final date =
+        '${now.day.toString().padLeft(2, '0')}${months[now.month - 1]}';
+
+    Widget cell(
+      String label,
+      String value, {
+      double size = 22,
+      Color? valueColor,
+    }) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(fontSize: 13, color: Colors.black54),
+        ),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            style: TextStyle(
+              fontSize: size,
+              fontWeight: FontWeight.w800,
+              color: valueColor ?? Colors.black87,
+            ),
+          ),
+        ),
+      ],
+    );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x22000000),
+            blurRadius: 8,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            color: color,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '$airline  BOARDING PASS',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+                Text(
+                  switch (lang) {
+                    0 => '탑승권 (연습)',
+                    2 => '搭乗券',
+                    3 => '登机牌',
+                    _ => 'PRACTICE',
+                  },
+                  style: const TextStyle(
+                    color: Color(0xFFB9D6F2),
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                cell('${t('성명', '氏名', '姓名')}NAME', name, size: 19),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: cell(
+                        '${t('출발', '出発', '出发')}FROM',
+                        '${['인천', 'Incheon', '仁川', '仁川'][lang]} ICN',
+                        size: 20,
+                      ),
+                    ),
+                    const Icon(Icons.flight_takeoff, color: color),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: cell(
+                        '${t('도착', '到着', '到达')}TO',
+                        destination,
+                        size: 20,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: cell(
+                        '${t('편명', '便名', '航班')}FLIGHT',
+                        flight.flightId,
+                      ),
+                    ),
+                    Expanded(child: cell('${t('날짜', '日付', '日期')}DATE', date)),
+                    Expanded(
+                      child: cell(
+                        '${t('출발', '出発', '出发')}DEP',
+                        flight.departTime,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          // 절취선
+          Row(
+            children: List.generate(
+              30,
+              (i) => Expanded(
+                child: Container(
+                  height: 2,
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 2,
+                    vertical: 8,
+                  ),
+                  color: i.isEven
+                      ? const Color(0xFFC9D6E5)
+                      : Colors.transparent,
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: cell(
+                        '${t('탑승구', '搭乗口', '登机口')}GATE',
+                        flight.gate.isEmpty ? '-' : flight.gate,
+                        size: 26,
+                        valueColor: color,
+                      ),
+                    ),
+                    Expanded(
+                      child: cell(
+                        '${t('탑승 시작', '搭乗開始', '登机')}BOARDING',
+                        flight.boardingTime,
+                        size: 26,
+                        valueColor: color,
+                      ),
+                    ),
+                    Expanded(
+                      child: cell(
+                        '${t('좌석', '座席', '座位')}SEAT',
+                        seat,
+                        size: 26,
+                        valueColor: color,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: cell(
+                        '${t('터미널', 'ターミナル', '航站楼')}TERMINAL',
+                        flight.terminal.isEmpty ? '-' : flight.terminal,
+                        size: 18,
+                      ),
+                    ),
+                    Expanded(
+                      child: cell(
+                        '${t('탑승 그룹', 'グループ', '登机组')}ZONE',
+                        '3',
+                        size: 18,
+                      ),
+                    ),
+                    Expanded(
+                      child: cell(
+                        '${t('순번', '整理番号', '序号')}SEQ',
+                        '042',
+                        size: 18,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                // 바코드처럼 보이는 줄무늬(연습용, 읽히지 않는다).
+                SizedBox(
+                  height: 40,
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < 96; i++)
+                        Expanded(
+                          flex: (i * 7 % 3) + 1,
+                          child: Container(
+                            color: i.isOdd || i % 7 == 0
+                                ? Colors.white
+                                : Colors.black87,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

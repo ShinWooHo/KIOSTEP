@@ -57,10 +57,14 @@ class MissionRepository {
   }
 
   /// F-P01 공항 키오스크에 보여 줄 오늘의 출발편(인천공항 공공데이터).
+  /// [lang]은 키오스크 화면 언어(K 국문, E 영문, J 일문, C 중문)로, 목적지·항공사 이름이 그 언어로 온다.
   /// 서버에 못 붙으면 앱에 넣어 둔 목록.
-  Future<List<Flight>> fetchFlights() async {
+  Future<List<Flight>> fetchFlights({String lang = 'K'}) async {
     try {
-      final res = await _dio.get<List<dynamic>>('/api/airport/flights');
+      final res = await _dio.get<List<dynamic>>(
+        '/api/airport/flights',
+        queryParameters: {'lang': lang},
+      );
       final list = [
         for (final f in res.data!) Flight.fromJson(f as Map<String, dynamic>),
       ];
@@ -80,7 +84,8 @@ class MissionRepository {
           Movie.fromJson(m as Map<String, dynamic>),
       ];
       final times = [for (final t in res.data!['times'] as List) t as String];
-      if (movies.isEmpty || times.isEmpty) return (builtinMovies, builtinShowTimes);
+      if (movies.isEmpty || times.isEmpty)
+        return (builtinMovies, builtinShowTimes);
       return (movies, times);
     } catch (_) {
       return (builtinMovies, builtinShowTimes);
@@ -108,7 +113,9 @@ class MissionRepository {
     List<MissionStepRecord> steps = const [],
   }) async {
     final ticket = trainTicket == null ? null : _trainTicketJson(trainTicket);
-    final visit = hospitalVisit == null ? null : _hospitalVisitJson(hospitalVisit);
+    final visit = hospitalVisit == null
+        ? null
+        : _hospitalVisitJson(hospitalVisit);
     try {
       final res = await _dio.post<Map<String, dynamic>>(
         '/api/missions/results',
@@ -303,9 +310,9 @@ Mission generatedCafeMissionFromJson(Map<String, dynamic> json) {
     // 한 줄 글이 모든 메뉴에 있을 때만 목록으로 보여 준다(없으면 goal 문장을 쓴다).
     steps: lines.every((l) => l['text'] is String)
         ? [
-      for (final l in lines) l['text'] as String,
-      takeOut ? '포장해 가세요' : '매장에서 드세요',
-    ]
+            for (final l in lines) l['text'] as String,
+            takeOut ? '포장해 가세요' : '매장에서 드세요',
+          ]
         : const [],
     level: switch (json['level']) {
       'hard' => MissionLevel.hard,
@@ -339,7 +346,10 @@ Mission generatedCafeMissionFromJson(Map<String, dynamic> json) {
 
 /// F-MS03 패스트푸드·영화관·공항 미션 응답을 앱의 [Mission]으로 바꾼다.
 /// 정답 값은 응답의 extra.spec에 업종마다 다른 이름으로 들어 있다.
-Mission generatedExtraMissionFromJson(BusinessType type, Map<String, dynamic> json) {
+Mission generatedExtraMissionFromJson(
+  BusinessType type,
+  Map<String, dynamic> json,
+) {
   final extra = json['extra'] as Map<String, dynamic>;
   final spec = extra['spec'] as Map<String, dynamic>;
   return Mission(
@@ -383,6 +393,17 @@ Mission generatedExtraMissionFromJson(BusinessType type, Map<String, dynamic> js
             destination: spec['destination'] as String,
             seat: spec['seat'] as String?,
             bags: spec['bags'] as int? ?? 0,
+            flight: spec['departTime'] == null
+                ? null
+                : Flight(
+                    spec['flightId'] as String,
+                    spec['airline'] as String? ?? '',
+                    spec['destination'] as String,
+                    spec['departTime'] as String,
+                    gate: spec['gate'] as String? ?? '',
+                    terminal: spec['terminal'] as String? ?? '',
+                    fromPublicData: spec['source'] == 'incheon',
+                  ),
           ),
   );
 }
@@ -398,7 +419,9 @@ Mission generatedHospitalMissionFromJson(Map<String, dynamic> json) {
     goal: json['goal'] as String,
     story: json['situation'] as String?,
     credit: json['credit'] as int? ?? 0,
-    steps: [for (final t in hospital['texts'] as List? ?? const []) t as String],
+    steps: [
+      for (final t in hospital['texts'] as List? ?? const []) t as String,
+    ],
     level: switch (json['level']) {
       'hard' => MissionLevel.hard,
       'normal' => MissionLevel.normal,

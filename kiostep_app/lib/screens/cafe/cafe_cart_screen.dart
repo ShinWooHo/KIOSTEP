@@ -71,6 +71,7 @@ class _CafeCartScreenState extends State<CafeCartScreen> {
         step: 3,
         totalSteps: CafeDiningScreen.totalSteps,
         brand: order.layout.storeName,
+        brandLogo: BrandLogo(brand: order.layout.brand, size: 34),
         stepLabels: cafeStepLabels,
         showMic: true,
         onVoice: _onVoice,

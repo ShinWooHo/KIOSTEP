@@ -42,44 +42,49 @@ Future<void> toMode(WidgetTester tester, String category) async {
 }
 
 void main() {
-  testWidgets('기차: 승차권 사기 → 도착역 → 날짜 → 종류 → 인원 → 열차 → 카드 → 승차권',
-          (tester) async {
-        await openApp(tester, phone);
-        await toMode(tester, '기차');
-        expect(find.text('서울역'), findsOneWidget); // 지금 계신 곳(출발역)
+  testWidgets('기차: 승차권 사기 → 도착역 → 날짜 → 종류 → 인원 → 열차 → 카드 → 승차권', (
+    tester,
+  ) async {
+    await openApp(tester, phone);
+    await toMode(tester, '기차');
+    expect(find.text('서울역'), findsOneWidget); // 지금 계신 곳(출발역)
 
-        await tap(tester, '승차권 사기');
-        await tap(tester, '부산');
-        await tap(tester, '부산역으로 · 확인');
+    await tap(tester, '승차권 사기');
+    await tap(tester, '부산');
+    await tap(tester, '부산역으로 · 확인');
 
-        // 오늘은 이미 떠난 열차가 숨겨지므로 내일로 고른다.
-        final now = DateTime.now();
-        final tomorrow = DateTime(now.year, now.month, now.day + 1);
-        await tap(tester, '내일');
-        await tap(tester, '${dateText(tomorrow)} · 확인');
+    // 오늘은 이미 떠난 열차가 숨겨지므로 내일로 고른다.
+    final now = DateTime.now();
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
+    await tap(tester, '내일');
+    await tap(tester, '${dateText(tomorrow)} · 확인');
 
-        await tap(tester, '빠른 열차');
-        await tap(tester, '빠른 열차 · 확인');
-        await tap(tester, '모두 1명 · 확인');
+    await tap(tester, '빠른 열차');
+    await tap(tester, '빠른 열차 · 확인');
+    await tap(tester, '모두 1명 · 확인');
 
-        expect(find.text('매진'), findsWidgets);
-        await tap(tester, '일반실');
-        await tap(tester, 'KTX 101 · 일반실 · 확인');
+    expect(find.text('매진'), findsWidgets);
+    await tap(tester, '일반실');
+    await tap(tester, 'KTX 101 · 일반실 · 확인');
 
-        await tap(tester, '카드');
-        // 카드를 끌어서 "카드 넣는 곳"에 놓는다.
-        final card = tester.getCenter(find.byType(Draggable<String>));
-        final slot = tester.getCenter(find.text('카드 넣는 곳'));
-        await tester.timedDragFrom(card, slot - card, const Duration(milliseconds: 600));
-        await tester.pumpAndSettle();
-        expect(find.text('결제가 끝났어요'), findsOneWidget);
-        await tap(tester, '카드 뺐어요 · 승차권 받기');
+    await tap(tester, '카드');
+    // 카드를 끌어서 "카드 넣는 곳"에 놓는다.
+    final card = tester.getCenter(find.byType(Draggable<String>));
+    final slot = tester.getCenter(find.text('카드 넣는 곳'));
+    await tester.timedDragFrom(
+      card,
+      slot - card,
+      const Duration(milliseconds: 600),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('결제가 끝났어요'), findsOneWidget);
+    await tap(tester, '카드 뺐어요 · 승차권 받기');
 
-        expect(find.text('승차권이 나왔어요!'), findsOneWidget);
-        await tap(tester, '처음으로');
-        expect(find.text('승차권이 나왔어요!'), findsNothing);
-        expect(tester.takeException(), isNull);
-      });
+    expect(find.text('승차권이 나왔어요!'), findsOneWidget);
+    await tap(tester, '처음으로');
+    expect(find.text('승차권이 나왔어요!'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   test('고른 것을 읽을 때 받침에 맞춰 을/를을 붙인다', () {
     expect(chosenSentence('부산'), '부산을 선택했어요');
@@ -133,7 +138,7 @@ void main() {
       await openApp(tester, phone);
       await toMode(tester, '카페');
       await tap(tester, '메가MGC커피');
-    await tap(tester, '메가MGC커피');
+      await tap(tester, '메가MGC커피');
       await tap(tester, '포장해\n갈게요');
       await tap(tester, '아메리카노');
       await tap(tester, '차갑게');
@@ -199,7 +204,7 @@ void main() {
     await openApp(tester, phone);
     await tap(tester, '시작하기');
     await tap(tester, '로그인 없이 둘러보기');
-    expect(find.text('업종 선택'), findsOneWidget);
+    expect(find.text('오늘의 미션'), findsOneWidget);
     expect(find.text('광고'), findsOneWidget);
     await tap(tester, '카페');
     await tap(tester, '미션하기');
@@ -210,13 +215,25 @@ void main() {
     expect(currentInputMode, InputMode.touch);
     expect(find.text('드시고 가세요, 가져가세요?'), findsOneWidget);
     // 카페는 가게마다 메뉴가 달라, 배너에 어느 카페의 미션인지 함께 적는다.
-    expect(
-      find.textContaining('미션: 메가MGC커피에서 따뜻한 아메리카노'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('미션: 메가MGC커피에서 따뜻한 아메리카노'), findsOneWidget);
 
     await tap(tester, '힌트');
     expect(find.textContaining('매장에서 먹어요"를 고르세요'), findsOneWidget);
+  });
+
+  testWidgets('로그인 없이 둘러보면 크레딧샵·미션 기록에서 로그인을 권한다', (tester) async {
+    await openApp(tester, phone);
+    await tap(tester, '시작하기');
+    await tap(tester, '로그인 없이 둘러보기');
+    await tap(tester, '크레딧샵');
+    expect(find.text('크레딧샵은 로그인하면 볼 수 있어요'), findsOneWidget);
+    await tap(tester, '나중에 할게요');
+    expect(find.text('오늘의 미션'), findsOneWidget);
+    await tap(tester, '내 미션 기록');
+    expect(find.text('내 미션 기록은 로그인하면 볼 수 있어요'), findsOneWidget);
+    await tap(tester, '로그인하러 가기');
+    expect(find.text('로그인 없이 둘러보기'), findsOneWidget); // 로그인 화면
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('로그인한 첫 화면: 오늘의 미션 → 도전하면 미션 배너', (tester) async {
@@ -251,11 +268,19 @@ void main() {
     expect(find.byTooltip('내 크레딧 0 크레딧'), findsOneWidget);
     final list = find.byType(Scrollable).first;
     final bannerPosition = tester.getCenter(find.text('광고'));
-    await tester.scrollUntilVisible(find.text('내 미션 기록'), 300, scrollable: list);
+    await tester.scrollUntilVisible(
+      find.text('내 미션 기록'),
+      300,
+      scrollable: list,
+    );
     expect(find.text('크레딧샵'), findsOneWidget);
     expect(find.text('내 미션 기록'), findsOneWidget);
     expect(tester.getCenter(find.text('광고')), bannerPosition);
-    await tester.scrollUntilVisible(find.text('새 미션 받기'), -300, scrollable: list);
+    await tester.scrollUntilVisible(
+      find.text('새 미션 받기'),
+      -300,
+      scrollable: list,
+    );
 
     // 서버 없이도 도전하면 해당 업종의 연습 화면에 배너가 붙는다.
     await tap(tester, '새 미션 받기');
@@ -264,10 +289,7 @@ void main() {
     expect(currentInputMode, InputMode.touch);
     expect(currentMission.value, isNotNull);
     // 카페 미션이면 '미션: ○○에서 …'처럼 카페 이름이 앞에 붙는다.
-    expect(
-      find.textContaining(currentMission.value!.goal),
-      findsOneWidget,
-    );
+    expect(find.textContaining(currentMission.value!.goal), findsOneWidget);
     expect(tester.takeException(), isNull); // 화면 넘침 등 오류 없음
   });
 

@@ -64,6 +64,7 @@ class CafeDoneScreen extends StatelessWidget {
           step: CafeDiningScreen.totalSteps + 1,
           totalSteps: CafeDiningScreen.totalSteps,
           brand: order.layout.storeName,
+          brandLogo: BrandLogo(brand: order.layout.brand, size: 34),
           stepLabels: cafeStepLabels,
           showMic: true,
           // "확인", "끝"이라고 하면 아래 확인 단추를 누른 것과 같다.

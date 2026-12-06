@@ -33,12 +33,37 @@ abstract class VoiceService {
   /// 읽어 주는 소리의 크기([volume], 0.0 ~ 1.0)와 빠르기([rate], 0.0 ~ 1.0)를 바꾼다.
   /// 다음에 읽는 말부터 적용된다.
   Future<void> configure({double? volume, double? rate});
+
+  /// 읽어 주고 알아듣는 말의 언어: ko(기본), en, ja, zh.
+  /// 공항 키오스크처럼 화면 언어를 고를 때 바꾸고, 나오면 ko로 돌린다.
+  String get language;
+  void setLanguage(String code);
 }
 
-/// flutter_tts + speech_to_text 를 쓰는 실제 구현 (한국어).
+/// 언어 코드 → 읽어 주기(TTS)·알아듣기(STT) 지역 이름.
+const voiceLocales = {
+  'ko': ('ko-KR', 'ko_KR'),
+  'en': ('en-US', 'en_US'),
+  'ja': ('ja-JP', 'ja_JP'),
+  'zh': ('zh-CN', 'zh_CN'),
+};
+
+/// flutter_tts + speech_to_text 를 쓰는 실제 구현. 기본은 한국어.
 class DeviceVoiceService implements VoiceService {
-  static const _locale = 'ko-KR';
-  static const _sttLocale = 'ko_KR';
+  String _language = 'ko';
+
+  /// TTS 엔진에 마지막으로 맞춘 언어. 읽기 직전에 [_language]와 다르면 바꾼다.
+  String? _ttsLanguage;
+
+  @override
+  String get language => _language;
+
+  @override
+  void setLanguage(String code) {
+    if (voiceLocales.containsKey(code)) _language = code;
+  }
+
+  String get _sttLocale => voiceLocales[_language]!.$2;
 
   final FlutterTts _tts = FlutterTts();
   final SpeechToText _stt = SpeechToText();
@@ -58,7 +83,6 @@ class DeviceVoiceService implements VoiceService {
 
   Future<void> _initTts() async {
     if (_ttsReady) return;
-    await _tts.setLanguage(_locale);
     await _tts.setSpeechRate(_rate);
     await _tts.setVolume(_volume);
     await _tts.awaitSpeakCompletion(true);
@@ -105,11 +129,21 @@ class DeviceVoiceService implements VoiceService {
       try {
         await _initTts();
         await _tts.stop();
+        if (_ttsLanguage != _language) {
+          // 읽기 줄 안에서 바꿔야, 언어를 바꾸기 전에 부탁한 말이 새 언어로 읽히지 않는다.
+          await _tts.setLanguage(voiceLocales[_language]!.$1);
+          _ttsLanguage = _language;
+        }
         // 읽기는 시작만 시키고 줄은 바로 비운다. 다음 말이 와서 끊을 수 있게.
-        _tts.speak(text).then((_) => finish(), onError: (Object e) {
-          debugPrint('[음성 안내 오류] $e');
-          finish();
-        });
+        _tts
+            .speak(text)
+            .then(
+              (_) => finish(),
+              onError: (Object e) {
+                debugPrint('[음성 안내 오류] $e');
+                finish();
+              },
+            );
       } catch (e) {
         debugPrint('[음성 안내 오류] $e');
         finish();
@@ -230,6 +264,12 @@ class DeviceVoiceService implements VoiceService {
 
 /// 테스트·웹 등 실제 음성 기능이 없을 때 쓰는 가짜 구현.
 class FakeVoiceService implements VoiceService {
+  @override
+  String language = 'ko';
+
+  @override
+  void setLanguage(String code) => language = code;
+
   @override
   String? get lastError => '음성 인식은 준비 중입니다.';
 

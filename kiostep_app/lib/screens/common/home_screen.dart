@@ -17,6 +17,7 @@ import '../../widgets/kiosk_scaffold.dart';
 import '../../widgets/mission_steps.dart';
 import '../../widgets/notebook_paper.dart';
 import 'credit_shop_screen.dart';
+import 'login_screen.dart';
 import 'mission_history_screen.dart';
 import 'mode_select_screen.dart';
 
@@ -110,8 +111,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Mission _fixedMission(BusinessType type, {Mission? not}) {
     final all = [
       for (final m in MockMissions.of(type))
-        if (m.gradable && !_sameTask(m, not))
-          m,
+        if (m.gradable && !_sameTask(m, not)) m,
     ];
     return all[_random.nextInt(all.length)];
   }
@@ -205,6 +205,39 @@ class _HomeScreenState extends State<HomeScreen> {
   void _logout() {
     AuthRepository.current = null;
     Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
+  void _goLogin() {
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const LoginScreen()));
+  }
+
+  /// 로그인 없이 둘러보는 사람이 회원 전용 기능([feature])을 누르면 로그인하러 갈지 묻는다.
+  Future<void> _askLogin(String feature, String emoji) async {
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: Text(emoji, style: const TextStyle(fontSize: 44)),
+        title: Text('$feature은 로그인하면 볼 수 있어요', textAlign: TextAlign.center),
+        content: const Text(
+          '로그인 없이 둘러보는 중이에요.\n로그인하면 미션 기록이 남고, 크레딧도 모을 수 있어요.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 18, height: 1.45),
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          OutlinedButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('나중에 할게요'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('로그인하러 가기'),
+          ),
+        ],
+      ),
+    );
+    if (go == true && mounted) _goLogin();
   }
 
   @override
@@ -371,32 +404,39 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 14),
                     // 크레딧샵과 미션 기록은 원래 쓰던 큰 단추 그대로 둔다.
-                    if (member != null) ...[
-                      BigChoiceButton(
-                        leading: '🎁',
-                        label: '크레딧샵',
-                        subtitle: '모은 크레딧을 교환권으로 바꿔요',
-                        onTap: _openShop,
-                      ),
-                      const SizedBox(height: 12),
-                    ],
+                    // 로그인 없이 둘러보는 중이면 같은 단추를 보여 주고, 누르면 로그인을 권한다.
+                    BigChoiceButton(
+                      leading: '🎁',
+                      label: '크레딧샵',
+                      subtitle: member == null
+                          ? '로그인하면 크레딧을 모아 교환권으로 바꿔요'
+                          : '모은 크레딧을 교환권으로 바꿔요',
+                      onTap: member == null
+                          ? () => _askLogin('크레딧샵', '🎁')
+                          : _openShop,
+                    ),
+                    const SizedBox(height: 12),
                     BigChoiceButton(
                       leading: '📋',
                       label: '내 미션 기록',
-                      subtitle: '지금까지 한 미션을 봐요',
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const MissionHistoryScreen(),
-                        ),
-                      ),
+                      subtitle: member == null
+                          ? '로그인하면 지금까지 한 미션을 봐요'
+                          : '지금까지 한 미션을 봐요',
+                      onTap: member == null
+                          ? () => _askLogin('내 미션 기록', '📋')
+                          : () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const MissionHistoryScreen(),
+                              ),
+                            ),
                     ),
                     const SizedBox(height: 4),
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
-                        onPressed: _logout,
-                        child: const Text(
-                          '로그아웃',
+                        onPressed: member == null ? _goLogin : _logout,
+                        child: Text(
+                          member == null ? '로그인하기' : '로그아웃',
                           style: TextStyle(
                             color: NotebookPaper.mutedInk,
                             fontSize: 17,
@@ -584,9 +624,14 @@ class _PracticeLink extends StatelessWidget {
             style: const TextStyle(fontSize: 40),
           ),
           const SizedBox(height: 4),
-          Text(
-            type.label,
-            style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
+          // "패스트푸드"처럼 긴 이름도 한 줄에 들어가게 줄인다.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              type.label,
+              maxLines: 1,
+              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
+            ),
           ),
         ],
       ),

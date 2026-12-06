@@ -32,7 +32,11 @@ void main() {
   late _SpeakingVoice speaking;
   late AppSettings settings;
 
-  Future<void> open(WidgetTester tester, Widget screen, {Mission? mission}) async {
+  Future<void> open(
+    WidgetTester tester,
+    Widget screen, {
+    Mission? mission,
+  }) async {
     speaking = _SpeakingVoice();
     voice = speaking;
     settings = AppSettings();
@@ -68,7 +72,10 @@ void main() {
 
   group('패스트푸드', () {
     /// 빅맥 세트를 담고 결제까지 간다. [large]면 "라지로 키울까요?"에 "네"를 누른다.
-    Future<void> orderBigMacSet(WidgetTester tester, {required bool large}) async {
+    Future<void> orderBigMacSet(
+      WidgetTester tester, {
+      required bool large,
+    }) async {
       // 미션은 가게(맥도날드)가 정해져 있어 가게 고르기를 건너뛴다.
       expect(find.text('맥도날드'), findsWidgets);
       await tap(tester, find.text('매장에서\n식사'));
@@ -114,12 +121,14 @@ void main() {
     test('한 일을 서버가 견줄 글로 적는다', () {
       final order = FastfoodOrder(FastfoodBrand.burgerking)
         ..takeOut = true
-        ..cart.add(FastfoodLine(
-          burger: FastfoodBrand.burgerking.burgers.first,
-          set: true,
-          side: fastfoodSides[1],
-          drink: fastfoodDrinks[1],
-        ));
+        ..cart.add(
+          FastfoodLine(
+            burger: FastfoodBrand.burgerking.burgers.first,
+            set: true,
+            side: fastfoodSides[1],
+            drink: fastfoodDrinks[1],
+          ),
+        );
       expect(order.answer, 'burgerking|TAKE_OUT|whopper|1|cheesesticks|cider');
       final grade = gradeFastfoodMission(_mock('fast3'), order, 30)!;
       expect(grade.success, isTrue);
@@ -163,25 +172,129 @@ void main() {
   });
 
   group('공항', () {
-    testWidgets('여권을 올리고 창가 자리와 짐 1개로 체크인하면 미션 성공', (tester) async {
+    testWidgets('항공사 → 여권 → 항공편 → 위험물 동의 → 창가 자리·짐 1개로 체크인하면 미션 성공', (
+      tester,
+    ) async {
       await open(tester, const AirportKiosk(), mission: _mock('air2'));
+      // 첫 화면: 항공사를 고른다(인천공항 공용 키오스크처럼).
+      await tap(tester, find.text('대한항공'));
       await tap(tester, find.text('여권 올려놓기'));
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
-      // 목록 아래쪽에 있는 편은 편명을 말해서 고른다.
+      expect(find.text('여권을 읽었어요'), findsOneWidget);
+      await tap(tester, find.text('정보가 맞아요'));
+      // 예약 항공편 가운데 아래쪽 편은 편명을 말해서 고른다.
       await say(tester, 'KE651 이요');
-      // 자리는 말로 고른다: 비어 있는 첫 창가 자리.
+      // 위험물 안내에 동의해야 자리로 간다.
+      expect(find.text('부치는 짐에 넣을 수 없는 물건'), findsOneWidget);
+      await tap(tester, find.text('확인했어요 (동의)'));
+      // 처음에는 가운데 자리가 배정된다. 창가로 바꾼다.
+      expect(find.textContaining('가운데 자리 · 확인'), findsOneWidget);
       await say(tester, '창가 자리요');
-      expect(find.textContaining('창가 자리 · 다음'), findsOneWidget);
-      await tap(tester, find.textContaining('창가 자리 · 다음'));
+      await tap(tester, find.textContaining('창가 자리 · 확인'));
       await tap(tester, find.byTooltip('부칠 짐 늘리기'));
-      // 부칠 수 없는 물건 안내를 확인해야 다음으로 갈 수 있다.
-      expect(find.text('아래 안내를 읽고 확인해 주세요'), findsOneWidget);
-      await tap(tester, find.text('위 물건이 부칠 짐에 없어요'));
-      await tap(tester, find.text('다음'));
+      await tap(tester, find.text('부칠 짐 1개 · 다음'));
       await tap(tester, find.text('탑승권 출력'));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
       expect(find.text('🎉 미션 성공!'), findsOneWidget);
       expect(find.text('탑승권 (연습)'), findsOneWidget);
+      expect(
+        find.textContaining('수하물 태그 1장', skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('English를 누르면 키오스크 화면 글자가 영어로 바뀐다', (tester) async {
+      await open(tester, const AirportKiosk(), mission: _mock('air2'));
+      await tap(tester, find.text('English'));
+      expect(find.text('Select your airline'), findsOneWidget);
+      expect(find.text('Korean Air'), findsOneWidget);
+      await tap(tester, find.text('Korean Air'));
+      expect(find.text('Scan passport'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('영어로 바꾸면 영어로 말해서 끝까지 체크인하고, 나가면 한국어로 돌아온다', (tester) async {
+      await open(tester, const AirportKiosk(), mission: _mock('air2'));
+      await say(tester, 'English please');
+      expect(voice.language, 'en');
+      expect(find.text('Select your airline'), findsOneWidget);
+      await say(tester, 'Korean Air');
+      await say(tester, 'scan my passport');
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      await say(tester, 'Yes, that is correct');
+      await say(tester, 'flight 651');
+      expect(find.text('Not allowed in checked baggage'), findsOneWidget);
+      await say(tester, 'I agree');
+      await say(tester, 'window seat');
+      expect(find.textContaining('Window · Confirm'), findsOneWidget);
+      await say(tester, 'OK next');
+      await say(tester, 'one bag');
+      expect(find.text('1 bag(s) · Next'), findsOneWidget);
+      await say(tester, 'next');
+      await say(tester, 'print');
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text('🎉 미션 성공!'), findsOneWidget);
+      await say(tester, 'done');
+      expect(voice.language, 'ko');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('일본어로 말해도 알아듣는다', (tester) async {
+      await open(tester, const AirportKiosk(), mission: _mock('air2'));
+      await tap(tester, find.text('日本語'));
+      expect(voice.language, 'ja');
+      await say(tester, '大韓航空でお願いします');
+      expect(find.text('旅券をスキャン'), findsOneWidget);
+      await say(tester, 'パスポートを置きました');
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      await say(tester, 'はい');
+      expect(find.textContaining('HONG GILDONG 様のご予約'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('서버 미션의 편이 오늘 목록에서 빠져도 그 편 그대로 체크인할 수 있다', (tester) async {
+      const mission = Mission(
+        id: 'ai-airport-1',
+        type: BusinessType.airport,
+        level: MissionLevel.easy,
+        title: '삿포로행 체크인',
+        goal: '삿포로 가는 OZ174편을 체크인하세요. 부칠 짐은 없어요.',
+        airportGoal: AirportGoal(
+          flightId: 'OZ174',
+          destination: '삿포로',
+          flight: Flight(
+            'OZ174',
+            '아시아나항공',
+            '삿포로',
+            '19:40',
+            gate: '27',
+            terminal: 'T1',
+            fromPublicData: true,
+          ),
+        ),
+      );
+      await open(tester, const AirportKiosk(), mission: mission);
+      await tap(tester, find.text('아시아나항공'));
+      await tap(tester, find.text('여권 올려놓기'));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('정보가 맞아요'));
+      expect(find.text('19:40'), findsOneWidget);
+      await tap(tester, find.text('OZ174'));
+      await tap(tester, find.text('확인했어요 (동의)'));
+      await tap(tester, find.textContaining('· 확인'));
+      await tap(tester, find.text('부칠 짐 없음 · 다음'));
+      await tap(tester, find.text('탑승권 출력'));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text('🎉 미션 성공!'), findsOneWidget);
+      expect(find.text('27', skipOffstage: false), findsOneWidget); // 탑승구
       expect(tester.takeException(), isNull);
     });
 
@@ -195,8 +308,12 @@ void main() {
         ..seat = '21C'
         ..bags = 1;
       // 미션이 자리를 정하지 않았으면 자리는 "-"로 적는다.
-      expect(c.answerFor(const AirportGoal(flightId: 'KE651', destination: '방콕', bags: 1)),
-          'KE651|-|1');
+      expect(
+        c.answerFor(
+          const AirportGoal(flightId: 'KE651', destination: '방콕', bags: 1),
+        ),
+        'KE651|-|1',
+      );
       final grade = gradeAirportMission(_mock('air2'), c, 30)!;
       expect(grade.success, isFalse); // 통로 자리를 골랐다
       expect(grade.wrongSteps, ['좌석']);
@@ -214,7 +331,13 @@ void main() {
       'hints': ['영화를 고른 뒤 상영 시각을 누르세요.'],
       'credit': 100,
       'extra': {
-        'spec': {'movie': '명량', 'time': '15:20', 'adults': 0, 'teens': 0, 'seniors': 2},
+        'spec': {
+          'movie': '명량',
+          'time': '15:20',
+          'adults': 0,
+          'teens': 0,
+          'seniors': 2,
+        },
         'texts': ["'명량' 보기", '오후 3시 20분 상영', '경로 2명', '자리 2개 고르기'],
       },
     });

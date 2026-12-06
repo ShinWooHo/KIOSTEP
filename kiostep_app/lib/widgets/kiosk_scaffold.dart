@@ -30,6 +30,7 @@ class KioskScaffold extends StatefulWidget {
     this.showGuide = true,
     this.brand,
     this.brandIcon = Icons.local_cafe,
+    this.brandLogo,
     this.stepLabels,
     this.onVoice,
     this.trailing,
@@ -43,9 +44,11 @@ class KioskScaffold extends StatefulWidget {
 
   /// 화면 위에 크게 보여 주고 음성으로 읽어 줄 안내 문구.
   final String guide;
+
   /// 본문에 별도 안내가 있는 화면은 공통 안내 띠만 생략한다.
   final bool showGuide;
   final bool keepGuideEndingTogether;
+
   /// 안내문과 본문을 함께 스크롤하는 노트 카드로 표시한다.
   final bool notebook;
 
@@ -72,6 +75,9 @@ class KioskScaffold extends StatefulWidget {
 
   /// [brand] 옆에 붙는 그림(카페는 컵, 기차는 기차)
   final IconData brandIcon;
+
+  /// [brand] 옆에 [brandIcon] 대신 붙일 그림(카페는 그 카페 로고).
+  final Widget? brandLogo;
 
   /// [brand] 모양일 때 위에 보여 줄 단계 이름들(예: 방법·메뉴·확인·결제).
   final List<String>? stepLabels;
@@ -117,6 +123,15 @@ class _KioskScaffoldState extends State<KioskScaffold> {
     }
   }
 
+  /// 듣기 창의 글. 공항처럼 다른 언어로 말하고 있으면 그 언어로 쓴다.
+  static String _v(String ko, String en, String ja, String zh) =>
+      switch (voice.language) {
+        'en' => en,
+        'ja' => ja,
+        'zh' => zh,
+        _ => ko,
+      };
+
   Future<void> _listen() async {
     final partial = ValueNotifier<String>('');
     // 듣는 동안 큰 안내 창을 띄워 둡니다.
@@ -124,24 +139,37 @@ class _KioskScaffoldState extends State<KioskScaffold> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.mic, size: 36, color: Colors.red),
-            SizedBox(width: 12),
-            Text('듣고 있어요', style: TextStyle(fontSize: 26)),
+            const Icon(Icons.mic, size: 36, color: Colors.red),
+            const SizedBox(width: 12),
+            Text(
+              _v('듣고 있어요', 'Listening', '聞いています', '正在聆听'),
+              style: const TextStyle(fontSize: 26),
+            ),
           ],
         ),
         content: ValueListenableBuilder<String>(
           valueListenable: partial,
           builder: (_, words, _) => Text(
-            words.isEmpty ? '천천히 말씀해 주세요' : words,
+            words.isEmpty
+                ? _v(
+                    '천천히 말씀해 주세요',
+                    'Please speak slowly',
+                    'ゆっくり話してください',
+                    '请慢慢说',
+                  )
+                : words,
             style: const TextStyle(fontSize: 24),
           ),
         ),
         actions: [
           TextButton(
             onPressed: voice.stopListening,
-            child: const Text('그만 듣기', style: TextStyle(fontSize: 20)),
+            child: Text(
+              _v('그만 듣기', 'Stop', 'やめる', '停止'),
+              style: const TextStyle(fontSize: 20),
+            ),
           ),
         ],
       ),
@@ -161,9 +189,16 @@ class _KioskScaffoldState extends State<KioskScaffold> {
         content: Text(
           heard != null
               ? (widget.onVoice != null
-              ? '"$heard" 라고 들었어요. 다시 말씀해 주세요.'
-              : '"$heard" 라고 들었어요')
-              : (voice.lastError ?? '다시 말씀해 주세요.'),
+                    ? _v(
+                        '"$heard" 라고 들었어요. 다시 말씀해 주세요.',
+                        'I heard "$heard". Please try again.',
+                        '「$heard」と聞こえました。もう一度どうぞ。',
+                        '听到的是"$heard"。请再说一遍。',
+                      )
+                    : '"$heard" 라고 들었어요')
+              : (voice.language == 'ko'
+                    ? (voice.lastError ?? '다시 말씀해 주세요.')
+                    : _v('', 'Please try again.', 'もう一度どうぞ。', '请再说一遍。')),
           style: const TextStyle(fontSize: 20),
         ),
       ),
@@ -190,15 +225,15 @@ class _KioskScaffoldState extends State<KioskScaffold> {
         appBar: AppBar(
           title: kiosk
               ? Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(widget.brandIcon, size: 28),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(brand, overflow: TextOverflow.ellipsis),
-              ),
-            ],
-          )
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    widget.brandLogo ?? Icon(widget.brandIcon, size: 28),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(brand, overflow: TextOverflow.ellipsis),
+                    ),
+                  ],
+                )
               : Text(widget.title),
           actions: [
             ?widget.trailing,
@@ -262,13 +297,15 @@ class _KioskScaffoldState extends State<KioskScaffold> {
                   ),
                 ),
               const _MissionBanner(),
-              Expanded(child: widget.notebook
-                  ? NotebookSheet(
-                      heading: widget.guide,
-                      plain: widget.notebookPlain,
-                      child: widget.body,
-                    )
-                  : widget.body),
+              Expanded(
+                child: widget.notebook
+                    ? NotebookSheet(
+                        heading: widget.guide,
+                        plain: widget.notebookPlain,
+                        child: widget.body,
+                      )
+                    : widget.body,
+              ),
               if (widget.showAd) const AdBanner(),
               if (kiosk && widget.bottom != null)
                 Container(
@@ -329,6 +366,8 @@ class _StepTrack extends StatelessWidget {
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
     final idle = Colors.grey.shade400;
+    // 단계가 많으면(공항 체크인 6단계) 한 줄에 다 들어가지 않으니 지금 단계 이름만 적는다.
+    final compact = labels.length > 5;
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -354,26 +393,28 @@ class _StepTrack extends StatelessWidget {
               child: i + 1 < current
                   ? const Icon(Icons.check, size: 16, color: Colors.white)
                   : Text(
-                '${i + 1}',
-                textScaler: TextScaler.noScaling,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                      '${i + 1}',
+                      textScaler: TextScaler.noScaling,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+            ),
+            if (!compact || i + 1 == current) ...[
+              const SizedBox(width: 4),
+              Text(
+                labels[i],
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: i + 1 == current
+                      ? FontWeight.bold
+                      : FontWeight.normal,
+                  color: i + 1 == current ? primary : Colors.black54,
                 ),
               ),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              labels[i],
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: i + 1 == current
-                    ? FontWeight.bold
-                    : FontWeight.normal,
-                color: i + 1 == current ? primary : Colors.black54,
-              ),
-            ),
+            ],
           ],
         ],
       ),
@@ -383,7 +424,11 @@ class _StepTrack extends StatelessWidget {
 
 /// 키오스크 모양일 때의 안내 줄. 실제 기계에는 없는, 연습을 돕는 도우미 말이다.
 class _CoachBar extends StatelessWidget {
-  const _CoachBar({required this.guide, required this.keepEndingTogether, this.onMic});
+  const _CoachBar({
+    required this.guide,
+    required this.keepEndingTogether,
+    this.onMic,
+  });
   final bool keepEndingTogether;
 
   final String guide;
@@ -400,13 +445,21 @@ class _CoachBar extends StatelessWidget {
           Icon(Icons.record_voice_over, color: primary, size: 26),
           const SizedBox(width: 10),
           Expanded(
-            child: keepEndingTogether ? KoreanGuideText(
-              guide,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ) : Text(
-              guide,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
+            child: keepEndingTogether
+                ? KoreanGuideText(
+                    guide,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  )
+                : Text(
+                    guide,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
           ),
           if (onMic != null)
             IconButton.filledTonal(

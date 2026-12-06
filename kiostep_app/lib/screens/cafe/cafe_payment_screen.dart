@@ -186,6 +186,7 @@ class CafePaymentScreen extends StatelessWidget {
         step: 4,
         totalSteps: CafeDiningScreen.totalSteps,
         brand: order.layout.storeName,
+        brandLogo: BrandLogo(brand: order.layout.brand, size: 34),
         stepLabels: cafeStepLabels,
         showMic: true,
         onVoice: (heard) => _onVoice(context, heard),

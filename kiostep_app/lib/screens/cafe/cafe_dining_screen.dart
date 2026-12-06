@@ -45,6 +45,7 @@ class _CafeDiningScreenState extends State<CafeDiningScreen> {
         step: 1,
         totalSteps: CafeDiningScreen.totalSteps,
         brand: _layout.storeName,
+        brandLogo: BrandLogo(brand: _layout.brand, size: 34),
         stepLabels: cafeStepLabels,
         showMic: true,
         // "매장에서 먹을게요", "포장이요"처럼 말하면 그 단추를 누른 것과 같다.
@@ -121,7 +122,10 @@ class _WelcomeBanner extends StatelessWidget {
     // 밝은 간판 색(노랑)은 조금만, 진한 색은 더 어둡게 내려 그러데이션을 만든다.
     final shade = color.computeLuminance() > 0.5 ? 0.10 : 0.35;
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 20, vertical: compact ? 12 : 24),
+      padding: EdgeInsets.symmetric(
+        horizontal: 20,
+        vertical: compact ? 12 : 24,
+      ),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
         gradient: LinearGradient(
@@ -199,7 +203,10 @@ class _DiningTile extends StatelessWidget {
     final primary = Theme.of(context).colorScheme.primary;
     return KioskPanel(
       onTap: onTap,
-      padding: EdgeInsets.symmetric(horizontal: 12, vertical: compact ? 14 : 24),
+      padding: EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: compact ? 14 : 24,
+      ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
