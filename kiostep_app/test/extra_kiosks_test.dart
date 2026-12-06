@@ -1,0 +1,299 @@
+import 'dart:ui' show Size;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kiostep_app/core/app_settings.dart';
+import 'package:kiostep_app/core/app_theme.dart';
+import 'package:kiostep_app/core/voice_service.dart';
+import 'package:kiostep_app/data/auth_repository.dart';
+import 'package:kiostep_app/data/extra_missions.dart';
+import 'package:kiostep_app/data/mission_models.dart';
+import 'package:kiostep_app/data/mission_repository.dart';
+import 'package:kiostep_app/data/mock/mock_missions.dart';
+import 'package:kiostep_app/data/models.dart';
+import 'package:kiostep_app/screens/airport/airport_kiosk.dart';
+import 'package:kiostep_app/screens/cinema/cinema_kiosk.dart';
+import 'package:kiostep_app/screens/common/settings_screen.dart';
+import 'package:kiostep_app/screens/fastfood/fastfood_kiosk.dart';
+import 'package:material_ui/material_ui.dart'
+    show MaterialApp, MediaQuery, Slider, Text, TextScaler, Widget;
+
+/// 마이크를 누르면 정해 둔 말을 들은 것으로 한다.
+class _SpeakingVoice extends FakeVoiceService {
+  String? next;
+
+  @override
+  Future<String?> listen({void Function(String)? onPartial}) async => next;
+}
+
+Mission _mock(String id) => MockMissions.all.firstWhere((m) => m.id == id);
+
+/// 패스트푸드·영화관·공항 키오스크와 설정의 음성 조절.
+/// 화면은 작은 휴대폰(가로 384dp, 글씨 크게)으로 열어 넘침도 함께 본다.
+void main() {
+  late _SpeakingVoice speaking;
+  late AppSettings settings;
+
+  Future<void> open(
+    WidgetTester tester,
+    Widget screen, {
+    Mission? mission,
+    Size size = const Size(384, 832),
+    double scale = 1,
+  }) async {
+    speaking = _SpeakingVoice();
+    voice = speaking;
+    settings = AppSettings();
+    tester.view.physicalSize = size * 2;
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    addTearDown(() {
+      AuthRepository.current = null;
+      endMission();
+    });
+    if (mission != null) startMission(mission, inputMode: InputMode.touch);
+    await tester.pumpWidget(
+      AppSettingsScope(
+        settings: settings,
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: screen,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester tester, Finder f) async {
+    await tester.ensureVisible(f.first);
+    await tester.pumpAndSettle();
+    await tester.tap(f.first);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> say(WidgetTester tester, String words) async {
+    speaking.next = words;
+    await tester.tap(find.byTooltip('말로 하기'));
+    await tester.pumpAndSettle();
+  }
+
+  group('패스트푸드', () {
+    /// 빅맥 세트를 담고 결제까지 간다. [large]면 "라지로 키울까요?"에 "네"를 누른다.
+    Future<void> orderBigMacSet(WidgetTester tester, {required bool large}) async {
+      // 미션은 가게(맥도날드)가 정해져 있어 가게 고르기를 건너뛴다.
+      expect(find.text('맥도날드'), findsWidgets);
+      await tap(tester, find.text('매장에서\n식사'));
+      await tap(tester, find.text('빅맥'));
+      await tap(tester, find.text('세트'));
+      await tap(tester, find.text('7,500원 담기')); // 사이드·음료는 그대로
+      expect(find.text('라지 세트로 바꾸시겠어요?'), findsOneWidget);
+      await tap(tester, find.text(large ? '네, 크게' : '아니요, 그대로'));
+      await tap(tester, find.textContaining('주문하기'));
+      await tap(tester, find.textContaining('결제하기'));
+      await tap(tester, find.text('카드 결제'));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('세트를 그대로 담고 라지 권유를 거절하면 미션 성공', (tester) async {
+      await open(tester, const FastfoodKiosk(), mission: _mock('fast2'));
+      await orderBigMacSet(tester, large: false);
+      expect(find.text('🎉 미션 성공!'), findsOneWidget);
+      expect(find.text('주문 번호'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('권하는 대로 라지 세트로 키우면 미션 실패로 알려 준다', (tester) async {
+      await open(tester, const FastfoodKiosk(), mission: _mock('fast2'));
+      await orderBigMacSet(tester, large: true);
+      expect(find.text('🎉 미션 성공!'), findsNothing);
+      expect(find.textContaining('라지 세트로 키우지 말고'), findsOneWidget);
+    });
+
+    testWidgets('연습하기: 가게를 고르고 말로 세트를 담는다', (tester) async {
+      await open(tester, const FastfoodKiosk());
+      await say(tester, '롯데리아요');
+      await say(tester, '포장이요');
+      await say(tester, '새우버거 세트 사이다로 주세요');
+      expect(find.textContaining('주문하기'), findsOneWidget);
+      await say(tester, '주문할게요');
+      expect(find.text('새우버거 세트 1개'), findsOneWidget);
+      expect(find.text('감자튀김 · 사이다'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('한 일을 서버가 견줄 글로 적는다', () {
+      final order = FastfoodOrder(FastfoodBrand.burgerking)
+        ..takeOut = true
+        ..cart.add(FastfoodLine(
+          burger: FastfoodBrand.burgerking.burgers.first,
+          set: true,
+          side: fastfoodSides[1],
+          drink: fastfoodDrinks[1],
+        ));
+      expect(order.answer, 'burgerking|TAKE_OUT|whopper|1|cheesesticks|cider');
+      final grade = gradeFastfoodMission(_mock('fast3'), order, 30)!;
+      expect(grade.success, isTrue);
+    });
+  });
+
+  group('영화관', () {
+    testWidgets('작은 화면의 잔여석과 좌석표가 일치하고 선택한 좌석이 발권된다', (tester) async {
+      await open(
+        tester,
+        const CinemaKiosk(),
+        size: const Size(320, 680),
+        scale: 1.4,
+      );
+      await tap(tester, find.text('명량'));
+      final availableText = tester
+          .widget<Text>(find.textContaining('잔여').first)
+          .data!;
+      final count = int.parse(
+        RegExp(r'\d+').firstMatch(availableText)!.group(0)!,
+      );
+      await tap(tester, find.text('10:20'));
+      await tap(tester, find.text('일반 1명 · 자리 고르기'));
+      final seats = find.bySemanticsLabel(RegExp(r'^[A-F][1-8] 자리$'));
+      expect(seats, findsNWidgets(count));
+      final selected = tester.getSemantics(seats.first).label.split(' ').first;
+      await tap(tester, seats.first);
+      await tap(tester, find.text('1석 · 결제하기'));
+      expect(find.text(selected), findsOneWidget);
+      await tap(tester, find.text('카드 결제'));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text('입장권 (연습)'), findsOneWidget);
+      expect(find.text(selected), findsOneWidget);
+      expect(find.text('14,000원'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('경로 2명으로 바꾸고 자리를 2개 골라 예매하면 미션 성공', (tester) async {
+      await open(tester, const CinemaKiosk(), mission: _mock('cine2'));
+      await tap(tester, find.text('명량'));
+      await tap(tester, find.text('오후 12시 50분'));
+      // 처음에는 일반 1명이다. 일반을 0명으로 줄이고 경로를 2명으로 올린다.
+      await tap(tester, find.byTooltip('일반 줄이기'));
+      await tap(tester, find.byTooltip('경로 늘리기'));
+      await tap(tester, find.byTooltip('경로 늘리기'));
+      await tap(tester, find.text('경로 2명 · 자리 고르기'));
+      // 자리를 사람 수만큼 고르기 전에는 다음으로 갈 수 없다.
+      expect(find.text('자리를 2개 더 골라 주세요'), findsOneWidget);
+      await tap(tester, find.text('알아서 골라 주기'));
+      await tap(tester, find.textContaining('결제하기'));
+      await tap(tester, find.text('카드 결제'));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text('🎉 미션 성공!'), findsOneWidget);
+      expect(find.text('입장권 (연습)'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('말로 영화·시각·인원·자리를 고른다', (tester) async {
+      await open(tester, const CinemaKiosk());
+      await say(tester, '국제시장 볼게요');
+      await say(tester, '3시 20분이요');
+      await say(tester, '일반 한 명 청소년 한 명');
+      expect(find.text('일반 1명 · 청소년 1명 · 자리 고르기'), findsOneWidget);
+      await say(tester, '다음');
+      await say(tester, '알아서 골라 줘');
+      await say(tester, '결제할게요');
+      expect(find.text('카드 결제'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('공항', () {
+    testWidgets('여권을 올리고 창가 자리와 짐 1개로 체크인하면 미션 성공', (tester) async {
+      await open(tester, const AirportKiosk(), mission: _mock('air2'));
+      await tap(tester, find.text('여권 올려놓기'));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      // 목록 아래쪽에 있는 편은 편명을 말해서 고른다.
+      await say(tester, 'KE651 이요');
+      // 자리는 말로 고른다: 비어 있는 첫 창가 자리.
+      await say(tester, '창가 자리요');
+      expect(find.textContaining('창가 자리 · 다음'), findsOneWidget);
+      await tap(tester, find.textContaining('창가 자리 · 다음'));
+      await tap(tester, find.byTooltip('부칠 짐 늘리기'));
+      // 부칠 수 없는 물건 안내를 확인해야 다음으로 갈 수 있다.
+      expect(find.text('아래 안내를 읽고 확인해 주세요'), findsOneWidget);
+      await tap(tester, find.text('위 물건이 부칠 짐에 없어요'));
+      await tap(tester, find.text('다음'));
+      await tap(tester, find.text('탑승권 출력'));
+      expect(find.text('🎉 미션 성공!'), findsOneWidget);
+      expect(find.text('탑승권 (연습)'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('자리 글자로 창가·통로를 가리고, 한 일을 서버가 견줄 글로 적는다', () {
+      expect(seatKind('23A'), 'window');
+      expect(seatKind('23F'), 'window');
+      expect(seatKind('23C'), 'aisle');
+      expect(seatKind('23B'), 'middle');
+      final c = CheckIn()
+        ..flight = builtinFlights.firstWhere((f) => f.flightId == 'KE651')
+        ..seat = '21C'
+        ..bags = 1;
+      // 미션이 자리를 정하지 않았으면 자리는 "-"로 적는다.
+      expect(c.answerFor(const AirportGoal(flightId: 'KE651', destination: '방콕', bags: 1)),
+          'KE651|-|1');
+      final grade = gradeAirportMission(_mock('air2'), c, 30)!;
+      expect(grade.success, isFalse); // 통로 자리를 골랐다
+      expect(grade.wrongSteps, ['좌석']);
+    });
+  });
+
+  test('서버가 만든 영화관 미션을 앱의 미션으로 바꾼다', () {
+    final m = generatedExtraMissionFromJson(BusinessType.cinema, {
+      'id': 'ai-cinema-179600000012',
+      'title': "'명량' 예매",
+      'situation': '부부가 같이 영화를 보러 왔어요.',
+      'goal': "'명량' 오후 3시 20분 상영을 경로 2명으로 예매하세요.",
+      'level': 'normal',
+      'timeLimitSec': 240,
+      'hints': ['영화를 고른 뒤 상영 시각을 누르세요.'],
+      'credit': 100,
+      'extra': {
+        'spec': {'movie': '명량', 'time': '15:20', 'adults': 0, 'teens': 0, 'seniors': 2},
+        'texts': ["'명량' 보기", '오후 3시 20분 상영', '경로 2명', '자리 2개 고르기'],
+      },
+    });
+    expect(m.cinemaGoal!.seniors, 2);
+    expect(m.credit, 100);
+    expect(m.gradable, isTrue);
+    final b = CinemaBooking()
+      ..movie = const Movie(1, '명량')
+      ..time = '15:20'
+      ..adults = 0
+      ..seniors = 2;
+    expect(b.answer, '명량|15:20|0|0|2');
+    expect(gradeCinemaMission(m, b, 60)!.success, isTrue);
+  });
+
+  testWidgets('설정: 조절 막대를 밀어 음성 안내의 소리 크기와 빠르기를 바꾼다', (tester) async {
+    await open(tester, const SettingsScreen());
+    expect(settings.voiceVolume, 1.0);
+    final sliders = find.byType(Slider);
+    expect(sliders, findsNWidgets(2));
+    await tester.ensureVisible(sliders.first);
+    await tester.pumpAndSettle();
+    // 소리 크기 막대를 왼쪽으로 민다.
+    await tester.drag(sliders.first, const Offset(-200, 0));
+    await tester.pumpAndSettle();
+    expect(settings.voiceVolume, lessThan(1.0));
+    // 말 빠르기 막대를 오른쪽으로 민다.
+    final before = settings.voiceRate;
+    await tester.ensureVisible(sliders.last);
+    await tester.pumpAndSettle();
+    await tester.drag(sliders.last, const Offset(200, 0));
+    await tester.pumpAndSettle();
+    expect(settings.voiceRate, greaterThan(before));
+    expect(tester.takeException(), isNull);
+  });
+}

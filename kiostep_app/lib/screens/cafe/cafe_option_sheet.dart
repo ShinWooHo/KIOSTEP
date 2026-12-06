@@ -70,7 +70,11 @@ class _OptionDialogState extends State<_OptionDialog> {
               padding: const EdgeInsets.fromLTRB(16, 14, 6, 14),
               child: Row(
                 children: [
-                  MenuPhoto(item: item, size: 72),
+                  MenuPhoto(
+                    item: item,
+                    size: 72,
+                    temperature: _draft.temperature,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -85,7 +89,8 @@ class _OptionDialogState extends State<_OptionDialog> {
                           ),
                         ),
                         Text(
-                          won(item.price),
+                          // 차가운 것이 더 비싼 메뉴는 고른 온도의 값을 보여 준다.
+                          won(item.priceFor(_draft.temperature)),
                           style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
@@ -129,6 +134,9 @@ class _OptionDialogState extends State<_OptionDialog> {
                             child: _OptionTile(
                               emoji: '🧊',
                               label: Temperature.iced.label,
+                              note: item.icedExtra > 0
+                                  ? '+${won(item.icedExtra)}'
+                                  : null,
                               color: _icedColor,
                               selected: _draft.temperature == Temperature.iced,
                               onTap: () => _setTemperature(Temperature.iced),
@@ -138,7 +146,7 @@ class _OptionDialogState extends State<_OptionDialog> {
                       ),
                       const SizedBox(height: 18),
                     ],
-                    // 디저트는 크기를 고르지 않는다.
+                    // 크기를 고르는 메뉴만(지금 세 카페에는 없다).
                     if (item.hasSize) ...[
                       const _SectionTitle('크기'),
                       Row(

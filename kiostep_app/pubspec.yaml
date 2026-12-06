@@ -38,8 +38,9 @@ dependencies:
   flutter_tts: ^4.2.5
   speech_to_text: ^7.5.0
   dio: ^5.7.0
-  shared_preferences: 2.5.6
   qr_flutter: ^4.1.0
+  shared_preferences: 2.5.6
+  camera: ^0.12.2
 
 dev_dependencies:
   flutter_test:
@@ -66,6 +67,10 @@ flutter:
   # 카페 메뉴 사진. assets/menu/<메뉴 id>.png 가 있으면 그림 대신 그 사진을 쓴다.
   assets:
     - assets/menu/
+    # 카페 로고와 시작 화면의 미션 노트 로고.
+    - assets/brand/
+    - assets/hospital/
+    - assets/cinema/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -2,10 +2,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/format.dart';
 import '../../core/practice_flow.dart';
+import '../../core/voice_match.dart';
 import '../../data/cafe_kiosk_layout.dart';
 import '../../data/cafe_models.dart';
 import '../../data/mission_models.dart';
+import '../../data/mission_repository.dart';
+import '../../widgets/credit_result_box.dart';
 import '../../widgets/kiosk_scaffold.dart';
+import '../../widgets/mission_result_box.dart';
 import 'cafe_dining_screen.dart';
 import 'cafe_widgets.dart';
 
@@ -15,6 +19,8 @@ class CafeDoneResult {
     required this.orderNo,
     required this.payLabel,
     this.grade,
+    this.credit = MissionCredit.none,
+    this.creditAmount = 0,
   });
 
   /// 화면에 크게 보여 줄 주문 번호.
@@ -25,6 +31,12 @@ class CafeDoneResult {
 
   /// 미션 채점 결과. 미션 중이 아니면 null.
   final MissionGrade? grade;
+
+  /// F-CR02 이번 미션으로 크레딧이 어떻게 됐는지.
+  final MissionCredit credit;
+
+  /// 받은(받을 수 있었던) 크레딧.
+  final int creditAmount;
 }
 
 /// 카페 연습 마지막: 주문 완료(번호표 + 주문 내역).
@@ -53,13 +65,34 @@ class CafeDoneScreen extends StatelessWidget {
           totalSteps: CafeDiningScreen.totalSteps,
           brand: order.layout.storeName,
           stepLabels: cafeStepLabels,
+          showMic: true,
+          // "확인", "끝"이라고 하면 아래 확인 단추를 누른 것과 같다.
+          onVoice: (heard) async {
+            if (!VoiceMatch.hasAny(heard, ['확인', '끝', '처음', '나가'])) {
+              return false;
+            }
+            sayTap(context, '확인');
+            exitPracticeFlow(Navigator.of(context));
+            return true;
+          },
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
               // 미션 중에는 주문이 됐다는 말보다 미션 성공/실패가 먼저 보여야 한다.
               if (grade != null) ...[
-                _MissionResultBox(grade: grade),
+                MissionResultBox(
+                  grade: grade,
+                  okText: '미션대로 주문했어요.',
+                  failText: '미션과 다르게 주문했어요.',
+                ),
                 const SizedBox(height: 16),
+                if (result.credit != MissionCredit.none) ...[
+                  CreditResultBox(
+                    credit: result.credit,
+                    amount: result.creditAmount,
+                  ),
+                  const SizedBox(height: 16),
+                ],
               ],
               KioskPanel(
                 padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
@@ -156,65 +189,6 @@ class CafeDoneScreen extends StatelessWidget {
               fontWeight: FontWeight.bold,
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 주문 완료 화면 위에 붙는 미션 채점 결과.
-class _MissionResultBox extends StatelessWidget {
-  const _MissionResultBox({required this.grade});
-
-  final MissionGrade grade;
-
-  static const green = Color(0xFF1E6B45);
-  static const red = Color(0xFF9C2B2B);
-
-  @override
-  Widget build(BuildContext context) {
-    final ok = grade.success;
-    final color = ok ? green : red;
-    final min = grade.elapsedSec ~/ 60;
-    final sec = grade.elapsedSec % 60;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(color.withValues(alpha: 0.08), Colors.white),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: color, width: 2),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            ok ? '🎉 미션 성공!' : '😢 미션 실패',
-            style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            ok ? '미션대로 주문했어요.' : '미션과 다르게 주문했어요.',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            '걸린 시간: ${min > 0 ? '$min분 ' : ''}$sec초',
-            style: const TextStyle(fontSize: 20),
-          ),
-          for (final reason in grade.reasons)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text('• $reason', style: const TextStyle(fontSize: 20)),
-            ),
         ],
       ),
     );

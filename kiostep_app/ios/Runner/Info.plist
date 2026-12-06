@@ -6,6 +6,8 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>얼굴을 비춰 나이를 확인하는 데 카메라를 씁니다. 사진은 저장하지 않습니다.</string>
 	<key>CFBundleDisplayName</key>
 	<string>Kiostep App</string>
 	<key>CFBundleExecutable</key>

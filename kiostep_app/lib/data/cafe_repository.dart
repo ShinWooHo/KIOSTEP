@@ -16,7 +16,11 @@ class CafeRepository {
   final Dio _dio;
 
   /// 서버 주소. Android 에뮬레이터에서 호스트는 10.0.2.2.
+  /// 실제 휴대폰에서는 서버 PC의 주소를 넣어 실행한다:
+  /// `flutter run --dart-define=SERVER_URL=http://192.168.0.10:8080`
   static String get baseUrl {
+    const custom = String.fromEnvironment('SERVER_URL');
+    if (custom.isNotEmpty) return custom;
     if (kIsWeb) return 'http://localhost:8080';
     try {
       if (Platform.isAndroid) return 'http://10.0.2.2:8080';
@@ -30,11 +34,19 @@ class CafeRepository {
         receiveTimeout: const Duration(seconds: 3),
       ));
 
-  /// 메뉴(분류 + 항목)를 한 번에 불러온다. 실패 시 목업 사용.
-  Future<CafeMenu> loadMenu() async {
+  /// [brandId] 카페의 메뉴(분류 + 항목)를 한 번에 불러온다. 실패 시 앱에 넣어 둔 같은 메뉴를 쓴다.
+  Future<CafeMenu> loadMenu(String brandId) async {
     try {
-      final cats = await _dio.get<List<dynamic>>('/api/cafe/categories');
-      final items = await _dio.get<List<dynamic>>('/api/cafe/menu');
+      final query = {'brand': brandId};
+      final cats = await _dio.get<List<dynamic>>(
+        '/api/cafe/categories',
+        queryParameters: query,
+      );
+      final items = await _dio.get<List<dynamic>>(
+        '/api/cafe/menu',
+        queryParameters: query,
+      );
+      if (cats.data!.isEmpty || items.data!.isEmpty) throw StateError('empty');
       return CafeMenu(
         categories: cats.data!
             .map((e) => MenuCategory.fromJson(e as Map<String, dynamic>))
@@ -45,9 +57,9 @@ class CafeRepository {
         fromServer: true,
       );
     } catch (_) {
-      return const CafeMenu(
-        categories: MockCafeData.categories,
-        items: MockCafeData.items,
+      return CafeMenu(
+        categories: MockCafeData.categoriesOf(brandId),
+        items: MockCafeData.itemsOf(brandId),
         fromServer: false,
       );
     }

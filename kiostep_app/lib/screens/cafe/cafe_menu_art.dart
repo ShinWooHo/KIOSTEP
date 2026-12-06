@@ -2,19 +2,32 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/cafe_kiosk_layout.dart';
 import '../../data/cafe_models.dart';
+import '../../data/mock/mock_cafe_data.dart';
 import 'cafe_widgets.dart';
 
 /// 메뉴 사진 자리.
 ///
 /// 1. `assets/menu/<메뉴 id>.png` 사진이 있으면 그 사진을 보여 준다.
-/// 2. 없으면 메뉴에 맞게 그린 그림(컵·잔·디저트)을 보여 준다.
+/// 2. 없으면 메뉴에 맞게 그린 그림을 보여 준다. 메뉴마다 색과 모양이 다르고,
+///    컵에는 그 카페 색의 띠를 둘러 어느 카페 것인지 구별된다.
 /// 3. 그림도 없는 메뉴(서버에 새로 생긴 메뉴 등)는 이모지를 보여 준다.
+///
+/// 따뜻하게 고른 메뉴는 `assets/menu/<메뉴 id>-hot.png`(따뜻한 잔 사진)가 있으면 그 사진을 쓴다.
 class MenuPhoto extends StatelessWidget {
-  const MenuPhoto({super.key, required this.item, this.size = 72});
+  const MenuPhoto({
+    super.key,
+    required this.item,
+    this.size = 72,
+    this.temperature,
+  });
 
   final MenuItem item;
   final double size;
+
+  /// 고른 온도. 따뜻한 것이면 따뜻한 잔 사진을 먼저 찾는다.
+  final Temperature? temperature;
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +48,12 @@ class MenuPhoto extends StatelessWidget {
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => const SizedBox.shrink(),
             ),
+            if (temperature == Temperature.hot)
+              Image.asset(
+                'assets/menu/${item.id}-hot.png',
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
           ],
         ),
       ),
@@ -42,80 +61,80 @@ class MenuPhoto extends StatelessWidget {
   }
 }
 
-enum _ArtKind { icedCup, mug, cake, bread, cookie }
+enum _ArtKind { cup, mug, cake, bread, cookie, cone, waffle }
 
-/// 메뉴 하나를 어떻게 그릴지.
+/// 메뉴 하나를 어떻게 그릴지. [MenuItem.art]에 적힌 글에서 읽는다.
+///
+/// 글 모양: `모양;색1;색2;표시` (예: `cup;8C5B3A;F4E8D8;cb`)
+/// - 모양: cup(포장 컵) | mug(따뜻한 잔) | cake | bread | cookie | cone(아이스크림) | waffle
+/// - 색1·색2: 컵은 음료의 위·아래 색, 케이크는 윗면·옆면, 빵은 겉·속, 쿠키는 바탕·알갱이
+/// - 표시: c 휘핑크림 · s 과일 조각(빵은 소금) · b 큰 컵 · n 얼음 없음(갈아 만든 음료)
+///         · d 시럽 줄(빵은 속 재료, 쿠키는 마카롱) · f 우유 거품
 class _ArtSpec {
   const _ArtSpec(
     this.kind, {
-    this.top = const Color(0xFF4A2A18),
-    this.bottom = const Color(0xFF2B170C),
-    this.cream = false,
-    this.slice = false,
+    required this.top,
+    required this.bottom,
+    this.flags = '',
+    this.band,
   });
 
   final _ArtKind kind;
-
-  /// 음료 색. 컵은 위에서 아래로 [top] → [bottom]으로 이어진다(라떼의 층).
   final Color top;
   final Color bottom;
+  final String flags;
 
-  /// 위에 휘핑크림을 올린다.
-  final bool cream;
+  /// 컵에 두르는 띠 색(카페마다 다르다). 없으면 띠를 그리지 않는다.
+  final Color? band;
 
-  /// 레몬·유자 조각을 곁들인다.
-  final bool slice;
+  bool get cream => flags.contains('c');
+  bool get slice => flags.contains('s');
+  bool get big => flags.contains('b');
+  bool get ice => !flags.contains('n');
+  bool get drizzle => flags.contains('d');
+  bool get foam => flags.contains('f');
 
-  static const Map<String, _ArtSpec> _byId = {
-    'americano': _ArtSpec(_ArtKind.icedCup),
-    'decaf': _ArtSpec(
-      _ArtKind.icedCup,
-      top: Color(0xFF5E3A22),
-      bottom: Color(0xFF38200F),
-    ),
-    'latte': _ArtSpec(
-      _ArtKind.icedCup,
-      top: Color(0xFF8C5B3A),
-      bottom: Color(0xFFF4E8D8),
-    ),
-    'vanilla': _ArtSpec(
-      _ArtKind.icedCup,
-      top: Color(0xFFA47247),
-      bottom: Color(0xFFF8EDCF),
-    ),
-    'mocha': _ArtSpec(
-      _ArtKind.icedCup,
-      top: Color(0xFF6A4029),
-      bottom: Color(0xFF3A2015),
-      cream: true,
-    ),
-    'green': _ArtSpec(_ArtKind.mug, top: Color(0xFFA6C25A)),
-    'citron': _ArtSpec(_ArtKind.mug, top: Color(0xFFF2C744), slice: true),
-    'jujube': _ArtSpec(_ArtKind.mug, top: Color(0xFF8E3B2B)),
-    'ginger': _ArtSpec(_ArtKind.mug, top: Color(0xFFDDAA48)),
-    'choco': _ArtSpec(
-      _ArtKind.icedCup,
-      top: Color(0xFF7A4A2E),
-      bottom: Color(0xFF4A2A1A),
-      cream: true,
-    ),
-    'strawberry': _ArtSpec(
-      _ArtKind.icedCup,
-      top: Color(0xFFFCEBEE),
-      bottom: Color(0xFFE4566A),
-    ),
-    'ade': _ArtSpec(
-      _ArtKind.icedCup,
-      top: Color(0xFFFAF2B0),
-      bottom: Color(0xFFF1D54A),
-      slice: true,
-    ),
-    'cake': _ArtSpec(_ArtKind.cake),
-    'bread': _ArtSpec(_ArtKind.bread),
-    'cookie': _ArtSpec(_ArtKind.cookie),
+  /// [item]의 그림 정보. 그림이 정해지지 않았거나 읽을 수 없으면 null(이모지를 쓴다).
+  static _ArtSpec? of(MenuItem item) {
+    return _parse(item.art, item.brandId) ??
+        // 서버가 예전 그림 이름을 주면, 앱에 넣어 둔 같은 메뉴의 그림을 쓴다.
+        _parse(_bundledArt[item.id], item.brandId);
+  }
+
+  static final Map<String, String?> _bundledArt = {
+    for (final m in MockCafeData.items) m.id: m.art,
   };
 
-  static _ArtSpec? of(MenuItem item) => _byId[item.id];
+  static _ArtSpec? _parse(String? art, String brandId) {
+    final parts = art?.split(';');
+    if (parts == null || parts.length < 3) return null;
+    _ArtKind? kind;
+    for (final k in _ArtKind.values) {
+      if (k.name == parts[0]) kind = k;
+    }
+    final top = int.tryParse(parts[1], radix: 16);
+    final bottom = int.tryParse(parts[2], radix: 16);
+    if (kind == null || top == null || bottom == null) return null;
+    return _ArtSpec(
+      kind,
+      top: Color(0xFF000000 | top),
+      bottom: Color(0xFF000000 | bottom),
+      flags: parts.length > 3 ? parts[3] : '',
+      band: CafeBrand.byId(brandId)?.brandColor,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _ArtSpec &&
+      other.kind == kind &&
+      other.top == top &&
+      other.bottom == bottom &&
+      other.flags == flags &&
+      other.band == band;
+
+  @override
+  int get hashCode => Object.hash(kind, top, bottom, flags, band);
 }
 
 class _MenuArtPainter extends CustomPainter {
@@ -139,7 +158,7 @@ class _MenuArtPainter extends CustomPainter {
         ).createShader(Offset.zero & size),
     );
     switch (spec.kind) {
-      case _ArtKind.icedCup:
+      case _ArtKind.cup:
         _icedCup(canvas, s);
       case _ArtKind.mug:
         _mug(canvas, s);
@@ -149,6 +168,10 @@ class _MenuArtPainter extends CustomPainter {
         _bread(canvas, s);
       case _ArtKind.cookie:
         _cookie(canvas, s);
+      case _ArtKind.cone:
+        _cone(canvas, s);
+      case _ArtKind.waffle:
+        _waffle(canvas, s);
     }
   }
 
@@ -186,10 +209,11 @@ class _MenuArtPainter extends CustomPainter {
   /// 투명한 포장 컵에 담긴 차가운 음료.
   void _icedCup(Canvas canvas, double s) {
     final cx = 0.5 * s;
-    final topY = 0.22 * s;
+    // 큰 컵(메가리카노·빽사이즈·빅포즈)은 더 높고 넓게 그린다.
+    final topY = (spec.big ? 0.17 : 0.24) * s;
     final botY = 0.90 * s;
-    final topHalf = 0.25 * s;
-    final botHalf = 0.18 * s;
+    final topHalf = (spec.big ? 0.30 : 0.23) * s;
+    final botHalf = (spec.big ? 0.22 : 0.17) * s;
     final r = 0.05 * s;
     final cup = Path()
       ..moveTo(cx - topHalf, topY)
@@ -230,6 +254,14 @@ class _MenuArtPainter extends CustomPainter {
           stops: const [0, 0.3, 1],
         ).createShader(liquid),
     );
+    // 카페 색 띠(컵 홀더 자리)
+    final band = spec.band;
+    if (band != null) {
+      canvas.drawRect(
+        Rect.fromLTRB(0, 0.60 * s, s, 0.76 * s),
+        Paint()..color = band.withValues(alpha: 0.92),
+      );
+    }
     // 얼음
     final iceFill = Paint()..color = const Color(0x52FFFFFF);
     final iceEdge = Paint()
@@ -242,7 +274,7 @@ class _MenuArtPainter extends CustomPainter {
       (-0.06, 0.46, 0.13, 0.1),
       (0.08, 0.50, 0.11, -0.3),
     ];
-    for (final (dx, y, w, turn) in cubes) {
+    for (final (dx, y, w, turn) in spec.ice ? cubes : const <(double, double, double, double)>[]) {
       canvas.save();
       canvas.translate(cx + dx * s + w * s / 2, y * s + w * s / 2);
       canvas.rotate(turn);
@@ -283,6 +315,23 @@ class _MenuArtPainter extends CustomPainter {
         final center = Offset(cx + dx * s, topY + dy * s);
         canvas.drawCircle(center, cr * s, cream);
         canvas.drawCircle(center, cr * s, edge);
+      }
+      if (spec.drizzle) {
+        // 크림 위에 뿌린 시럽 줄
+        final syrup = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.022 * s
+          ..strokeCap = StrokeCap.round
+          ..color = Color.lerp(spec.top, const Color(0xFF000000), 0.25)!;
+        canvas.drawPath(
+          Path()
+            ..moveTo(cx - 0.16 * s, topY - 0.02 * s)
+            ..lineTo(cx - 0.08 * s, topY - 0.10 * s)
+            ..lineTo(cx, topY - 0.03 * s)
+            ..lineTo(cx + 0.08 * s, topY - 0.10 * s)
+            ..lineTo(cx + 0.16 * s, topY - 0.02 * s),
+          syrup,
+        );
       }
     } else {
       // 컵 뚜껑
@@ -366,6 +415,13 @@ class _MenuArtPainter extends CustomPainter {
     final rim = Rect.fromLTRB(0.22 * s, 0.35 * s, 0.72 * s, 0.49 * s);
     canvas.drawOval(rim, Paint()..color = const Color(0xFFF4F2EC));
     canvas.drawOval(rim.deflate(0.025 * s), Paint()..color = spec.top);
+    if (spec.foam) {
+      // 우유 거품
+      canvas.drawOval(
+        rim.deflate(0.07 * s),
+        Paint()..color = const Color(0xE6FFFFFF),
+      );
+    }
     canvas.drawOval(
       rim,
       Paint()
@@ -425,7 +481,7 @@ class _MenuArtPainter extends CustomPainter {
     // 앞면(치즈), 바닥(과자), 윗면(구운 색)
     canvas.drawPath(
       quad([(0.18, 0.50), (0.82, 0.44), (0.82, 0.70), (0.18, 0.76)]),
-      Paint()..color = const Color(0xFFF8E2A0),
+      Paint()..color = spec.bottom,
     );
     canvas.drawPath(
       quad([(0.18, 0.70), (0.82, 0.64), (0.82, 0.70), (0.18, 0.76)]),
@@ -433,8 +489,15 @@ class _MenuArtPainter extends CustomPainter {
     );
     canvas.drawPath(
       quad([(0.18, 0.50), (0.60, 0.30), (0.82, 0.44)]),
-      Paint()..color = const Color(0xFFE2A84C),
+      Paint()..color = spec.top,
     );
+    if (spec.cream) {
+      // 가운데 크림 층
+      canvas.drawPath(
+        quad([(0.18, 0.59), (0.82, 0.53), (0.82, 0.57), (0.18, 0.63)]),
+        Paint()..color = const Color(0xFFFFF8EC),
+      );
+    }
   }
 
   /// 소금빵.
@@ -448,12 +511,27 @@ class _MenuArtPainter extends CustomPainter {
     canvas.drawOval(
       loaf,
       Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFE6A94F), Color(0xFFB56F27)],
+          colors: [spec.top, Color.lerp(spec.top, const Color(0xFF000000), 0.25)!],
         ).createShader(loaf),
     );
+    if (spec.drizzle) {
+      // 빵 사이에 낀 속 재료(사라다·소세지·크림)
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset(0.5 * s, 0.57 * s),
+            width: 0.62 * s,
+            height: 0.09 * s,
+          ),
+          Radius.circular(0.04 * s),
+        ),
+        Paint()..color = spec.bottom,
+      );
+      return;
+    }
     // 말아 올린 결
     final ridge = Paint()
       ..style = PaintingStyle.stroke
@@ -475,7 +553,7 @@ class _MenuArtPainter extends CustomPainter {
     }
     // 소금
     final salt = Paint()..color = _white;
-    for (final (x, y) in const [
+    for (final (x, y) in !spec.slice ? const <(double, double)>[] : const [
       (0.40, 0.46),
       (0.47, 0.42),
       (0.55, 0.47),
@@ -489,18 +567,35 @@ class _MenuArtPainter extends CustomPainter {
   /// 초코칩 쿠키.
   void _cookie(Canvas canvas, double s) {
     _shadow(canvas, s, 0.84 * s, 0.6 * s);
+    if (spec.drizzle) {
+      // 마카롱: 과자 두 장 사이에 크림
+      for (final (y, c) in [
+        (0.66, spec.top),
+        (0.56, spec.bottom),
+        (0.46, spec.top),
+      ]) {
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(
+              center: Offset(0.5 * s, y * s),
+              width: (y == 0.56 ? 0.50 : 0.58) * s,
+              height: (y == 0.56 ? 0.08 : 0.17) * s,
+            ),
+            Radius.circular(0.08 * s),
+          ),
+          Paint()..color = c,
+        );
+      }
+      return;
+    }
     final center = Offset(0.5 * s, 0.53 * s);
     canvas.drawCircle(
       center,
       0.30 * s,
-      Paint()..color = const Color(0xFFB37A3E),
+      Paint()..color = Color.lerp(spec.top, const Color(0xFF000000), 0.18)!,
     );
-    canvas.drawCircle(
-      center,
-      0.275 * s,
-      Paint()..color = const Color(0xFFD29A58),
-    );
-    final chip = Paint()..color = const Color(0xFF4A2A18);
+    canvas.drawCircle(center, 0.275 * s, Paint()..color = spec.top);
+    final chip = Paint()..color = spec.bottom;
     for (final (x, y, r) in const [
       (0.40, 0.42, 0.035),
       (0.58, 0.40, 0.030),
@@ -511,6 +606,52 @@ class _MenuArtPainter extends CustomPainter {
       (0.42, 0.72, 0.026),
     ]) {
       canvas.drawCircle(Offset(x * s, y * s), r * s, chip);
+    }
+  }
+
+  /// 콘에 올린 소프트 아이스크림.
+  void _cone(Canvas canvas, double s) {
+    _shadow(canvas, s, 0.92 * s, 0.3 * s);
+    canvas.drawPath(
+      Path()
+        ..moveTo(0.34 * s, 0.52 * s)
+        ..lineTo(0.66 * s, 0.52 * s)
+        ..lineTo(0.5 * s, 0.92 * s)
+        ..close(),
+      Paint()..color = spec.bottom,
+    );
+    final swirl = Paint()..color = spec.top;
+    final edge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.008 * s
+      ..color = const Color(0x22000000);
+    for (final (y, w) in const [(0.48, 0.42), (0.36, 0.32), (0.25, 0.22), (0.16, 0.12)]) {
+      final blob = Rect.fromCenter(
+        center: Offset(0.5 * s, y * s),
+        width: w * s,
+        height: 0.15 * s,
+      );
+      canvas.drawOval(blob, swirl);
+      canvas.drawOval(blob, edge);
+    }
+  }
+
+  /// 격자무늬 와플(크로플).
+  void _waffle(Canvas canvas, double s) {
+    _shadow(canvas, s, 0.80 * s, 0.7 * s);
+    final body = RRect.fromRectAndRadius(
+      Rect.fromLTRB(0.18 * s, 0.30 * s, 0.82 * s, 0.76 * s),
+      Radius.circular(0.10 * s),
+    );
+    canvas.drawRRect(body, Paint()..color = spec.top);
+    final groove = Paint()
+      ..strokeWidth = 0.025 * s
+      ..color = spec.bottom;
+    for (final t in const [0.34, 0.50, 0.66]) {
+      canvas.drawLine(Offset(t * s, 0.34 * s), Offset(t * s, 0.72 * s), groove);
+    }
+    for (final t in const [0.42, 0.53, 0.64]) {
+      canvas.drawLine(Offset(0.22 * s, t * s), Offset(0.78 * s, t * s), groove);
     }
   }
 

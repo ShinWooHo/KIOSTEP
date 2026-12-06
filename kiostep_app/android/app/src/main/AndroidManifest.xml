@@ -2,11 +2,13 @@
     <!-- 음성 인식(speech_to_text) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- 얼굴로 나이대 확인(camera) -->
+    <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.BLUETOOTH"/>
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"/>
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
     <application
-        android:label="kiostep_app"
+        android:label="키오스텝"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

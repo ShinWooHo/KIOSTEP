@@ -1,8 +1,10 @@
 import '../cafe_models.dart';
+import '../extra_missions.dart';
+import '../hospital_models.dart';
 import '../mission_models.dart';
 import '../models.dart';
 
-/// 임시 미션 목록. 실제 미션 내용은 팀 회의 후 확정.
+/// 정해 둔 미션 목록. 카페 미션은 카페마다 하나씩 있고, 그 카페의 실제 메뉴로 채점한다.
 class MockMissions {
   MockMissions._();
 
@@ -13,8 +15,9 @@ class MockMissions {
       title: '아메리카노 한 잔',
       goal: '따뜻한 아메리카노 1잔을 매장에서 먹고 가게 주문하세요.',
       hints: ['처음에 "매장에서 먹어요"를 고르세요.', '커피 탭에서 아메리카노를 찾으세요.'],
+      cafeBrand: 'mega',
       cafeGoal: CafeMissionGoal(dining: DiningOption.dineIn, lines: [
-        CafeMissionLine('americano', '아메리카노', 1, temperature: Temperature.hot),
+        CafeMissionLine('mega-americano', '아메리카노', 1, temperature: Temperature.hot),
       ]),
     ),
     Mission(
@@ -22,59 +25,142 @@ class MockMissions {
       title: '손주와 함께',
       goal: '차가운 카페라떼 1잔과 딸기라떼 1잔을 포장 주문하세요.',
       timeLimitSec: 180,
+      cafeBrand: 'compose',
       cafeGoal: CafeMissionGoal(dining: DiningOption.takeOut, lines: [
-        CafeMissionLine('latte', '카페라떼', 1, temperature: Temperature.iced),
-        CafeMissionLine('strawberry', '딸기라떼', 1),
+        CafeMissionLine('compose-latte', '카페라떼', 1, temperature: Temperature.iced),
+        CafeMissionLine('compose-strawberry', '딸기라떼', 1),
       ]),
     ),
     Mission(
       id: 'cafe3', type: BusinessType.cafe, level: MissionLevel.hard,
       title: '친구들 몫까지',
-      goal: '유자차 2잔, 큰 사이즈 아메리카노 1잔, 치즈케이크 1개를 주문하세요.',
+      goal: '자몽에이드 2잔, 빽사이즈 아메리카노 1잔, 사라다빵 1개를 주문하세요.',
       timeLimitSec: 240,
+      hints: ['빽사이즈 아메리카노는 커피 탭에 따로 있어요.', '사라다빵은 디저트 탭에 있어요.'],
+      cafeBrand: 'paik',
       cafeGoal: CafeMissionGoal(lines: [
-        CafeMissionLine('citron', '유자차', 2),
-        CafeMissionLine('americano', '아메리카노', 1, size: CupSize.large),
-        CafeMissionLine('cake', '치즈케이크', 1),
+        CafeMissionLine('paik-grapefruit', '자몽에이드', 2),
+        CafeMissionLine('paik-big-americano', '빽사이즈 아메리카노', 1),
+        CafeMissionLine('paik-salad-bread', '사라다빵', 1),
       ]),
     ),
-    // 기차
+    // 기차 (연습에서는 늘 서울역에서 출발한다)
     Mission(
       id: 'train1', type: BusinessType.train, level: MissionLevel.easy,
       title: '서울에서 대전까지',
-      goal: '오늘 서울 → 대전 기차표를 어른 1명으로 고르세요.',
-      hints: ['출발역은 "서울"이에요.'],
+      goal: '내일 대전 가는 기차표를 어른 1명으로 사세요.',
+      hints: ['처음 화면에서 "승차권 사기"를 누르세요.', '날짜 화면에서 "내일"을 누르세요.'],
+      trainGoal: TrainMissionGoal(arrival: '대전', dayOffset: 1, adults: 1),
     ),
     Mission(
       id: 'train2', type: BusinessType.train, level: MissionLevel.normal,
       title: '부부 여행',
-      goal: '내일 용산 → 광주송정 기차표를 경로 2명으로 고르세요.',
+      goal: '내일 동대구 가는 기차표를 경로 2명으로 사세요.',
       timeLimitSec: 240,
+      hints: ['인원 화면에서 어른은 0명, 경로는 2명으로 바꾸세요.'],
+      trainGoal: TrainMissionGoal(arrival: '동대구', dayOffset: 1, seniors: 2),
     ),
     Mission(
       id: 'train3', type: BusinessType.train, level: MissionLevel.hard,
       title: '오전 KTX 타기',
-      goal: '모레 서울 → 부산, 오전 11시 이전 KTX를 어른 1명·어린이 1명으로 고르세요.',
+      goal: '모레 부산 가는 오전 11시 전 빠른 열차를 어른 1명·어린이 1명으로 사세요.',
       timeLimitSec: 300,
+      trainGoal: TrainMissionGoal(
+        arrival: '부산', dayOffset: 2, adults: 1, children: 1,
+        kind: TrainKind.fast, departBeforeHour: 11,
+      ),
     ),
     // 병원
     Mission(
       id: 'hosp1', type: BusinessType.hospital, level: MissionLevel.easy,
       title: '안과 접수',
-      goal: '생년월일 550312, 휴대폰 뒷자리 1234로 안과에 접수하세요.',
+      goal: '연습용 숫자로 본인 확인을 하고 안과에 접수하세요.',
+      hospitalGoal: HospitalMissionGoal(HospitalService.reception, departmentId: 'eye'),
       hints: ['처음 화면에서 "진료 접수"를 누르세요.'],
     ),
     Mission(
       id: 'hosp2', type: BusinessType.hospital, level: MissionLevel.normal,
       title: '진료비 내기',
       goal: '본인 확인 후 오늘 진료비를 수납하세요.',
+      hospitalGoal: HospitalMissionGoal(HospitalService.payment),
       timeLimitSec: 120,
     ),
     Mission(
       id: 'hosp3', type: BusinessType.hospital, level: MissionLevel.hard,
       title: '어디로 가야 하나',
       goal: '무릎이 아파요. 알맞은 진료과를 찾아 접수하세요.',
+      hospitalGoal: HospitalMissionGoal(HospitalService.reception, departmentId: 'ortho'),
       timeLimitSec: 120,
+    ),
+    // 패스트푸드 (가게마다 버거가 달라 가게가 정해져 있다)
+    Mission(
+      id: 'fast1', type: BusinessType.fastfood, level: MissionLevel.easy,
+      title: '불고기버거 단품 포장',
+      goal: '불고기버거 단품 1개를 포장해 가세요.',
+      steps: ['불고기버거 단품 1개', '포장해 가세요'],
+      hints: ['버거를 누른 뒤 "단품"을 고르세요.'],
+      fastfoodGoal: FastfoodGoal(brand: 'lotteria', takeOut: true, burger: 'bulgogi'),
+    ),
+    Mission(
+      id: 'fast2', type: BusinessType.fastfood, level: MissionLevel.normal,
+      title: '빅맥 세트 매장',
+      goal: '빅맥 세트 1개를 매장에서 드세요.',
+      steps: ['빅맥 세트 1개', '사이드와 음료는 그대로(감자튀김, 콜라)', '매장에서 드세요'],
+      timeLimitSec: 180,
+      hints: ['세트를 고르고 사이드와 음료는 바꾸지 마세요.', '"라지 세트로 바꾸시겠어요?"는 "아니요"를 누르세요.'],
+      fastfoodGoal: FastfoodGoal(
+        brand: 'mcdonalds', takeOut: false, burger: 'bigmac',
+        set: true, side: 'fries', drink: 'cola',
+      ),
+    ),
+    Mission(
+      id: 'fast3', type: BusinessType.fastfood, level: MissionLevel.hard,
+      title: '와퍼 세트 바꿔서 포장',
+      goal: '와퍼 세트 1개를 사이드는 치즈스틱, 음료는 사이다로 바꿔서 포장해 가세요.',
+      steps: ['와퍼 세트 1개', '사이드 바꾸기 → 치즈스틱', '음료 바꾸기 → 사이다', '포장해 가세요'],
+      timeLimitSec: 240,
+      fastfoodGoal: FastfoodGoal(
+        brand: 'burgerking', takeOut: true, burger: 'whopper',
+        set: true, side: 'cheesesticks', drink: 'cider',
+      ),
+    ),
+    // 영화관 (상영작은 공공데이터에서 받지만, 여기 미션은 앱에 넣어 둔 영화를 쓴다)
+    Mission(
+      id: 'cine1', type: BusinessType.cinema, level: MissionLevel.easy,
+      title: "'국제시장' 예매",
+      goal: "'국제시장' 오후 3시 20분 상영을 일반 1명으로 예매하세요.",
+      steps: ["'국제시장' 보기", '오후 3시 20분 상영', '일반 1명', '자리 1개 고르기'],
+      hints: ['영화를 고른 뒤 상영 시각을 누르세요.'],
+      cinemaGoal: CinemaGoal(movie: '국제시장', time: '15:20', adults: 1),
+    ),
+    Mission(
+      id: 'cine2', type: BusinessType.cinema, level: MissionLevel.normal,
+      title: '부부 영화 나들이',
+      goal: "'명량' 낮 12시 50분 상영을 경로 2명으로 예매하세요.",
+      steps: ["'명량' 보기", '오후 12시 50분 상영', '경로 2명', '자리 2개 고르기'],
+      timeLimitSec: 240,
+      hints: ['인원 화면에서 일반은 0명으로 줄이고 경로를 2명으로 올리세요.'],
+      cinemaGoal: CinemaGoal(movie: '명량', time: '12:50', seniors: 2),
+    ),
+    // 공항 (출발편은 공공데이터에서 받지만, 여기 미션은 앱에 넣어 둔 항공편을 쓴다)
+    Mission(
+      id: 'air1', type: BusinessType.airport, level: MissionLevel.easy,
+      title: '후쿠오카행 체크인',
+      goal: '후쿠오카 가는 LJ263편을 체크인하세요. 부칠 짐은 없어요.',
+      steps: ['후쿠오카 가는 LJ263편', '부칠 짐 없음'],
+      hints: ['처음 화면에서 여권을 올려놓으세요.', '목록에서 편명 LJ263을 찾아 누르세요.'],
+      airportGoal: AirportGoal(flightId: 'LJ263', destination: '후쿠오카'),
+    ),
+    Mission(
+      id: 'air2', type: BusinessType.airport, level: MissionLevel.hard,
+      title: '방콕행 창가 자리',
+      goal: '방콕 가는 KE651편을 체크인하세요. 자리는 창가 자리로 고르고, 부칠 짐은 1개예요.',
+      steps: ['방콕 가는 KE651편', '창가 자리 고르기', '부칠 짐 1개'],
+      timeLimitSec: 300,
+      hints: ['자리 그림에서 창가는 양쪽 끝(A, F)이에요.'],
+      airportGoal: AirportGoal(
+        flightId: 'KE651', destination: '방콕', seat: 'window', bags: 1,
+      ),
     ),
   ];
 

@@ -1,16 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_theme.dart';
-import '../../core/responsive.dart';
+import '../../core/tap_voice.dart';
+import '../../core/voice_match.dart';
+import '../../data/auth_repository.dart';
 import '../../data/hospital_models.dart';
-import '../../widgets/kiosk_scaffold.dart';
+import '../../data/mission_models.dart';
 import '../../widgets/number_pad.dart';
+import '../../widgets/korean_guide_text.dart';
 import 'hospital_department_screen.dart';
-import 'hospital_done_screen.dart';
-import 'hospital_home_screen.dart';
+import 'hospital_steps.dart';
 
 /// 병원 연습 2단계: 본인 확인 (생년월일 6자리 → 휴대폰 뒷자리 4자리).
-/// 태블릿: 왼쪽 입력칸 / 오른쪽 키패드. 폰: 위아래.
 class HospitalIdentifyScreen extends StatefulWidget {
   const HospitalIdentifyScreen({super.key, required this.visit});
 
@@ -24,35 +25,80 @@ class _HospitalIdentifyScreenState extends State<HospitalIdentifyScreen> {
   bool get _onPhone => widget.visit.birth.length == 6;
   bool get _done => _onPhone && widget.visit.phoneTail.length == 4;
 
+  /// 가입할 때 적은 출생연도. 미션 중인 회원에게만 본다(연습과 둘러보기는 아무 숫자나 된다).
+  /// 이 해로 시작하는 생년월일을 눌러야 병원 미션을 해낸 것으로 본다.
+  final int? _birthYear = currentMission.value == null
+      ? null
+      : AuthRepository.current?.birthYear;
+
+  String get _yy => ((_birthYear ?? 0) % 100).toString().padLeft(2, '0');
+
   void _digit(String d) => setState(() {
-        final v = widget.visit;
-        if (!_onPhone) {
-          v.birth += d;
-        } else if (v.phoneTail.length < 4) {
-          v.phoneTail += d;
-        }
-      });
+    final v = widget.visit;
+    if (!_onPhone) {
+      v.birth += d;
+    } else if (v.phoneTail.length < 4) {
+      v.phoneTail += d;
+    }
+  });
 
   void _backspace() => setState(() {
-        final v = widget.visit;
-        if (v.phoneTail.isNotEmpty) {
-          v.phoneTail = v.phoneTail.substring(0, v.phoneTail.length - 1);
-        } else if (v.birth.isNotEmpty) {
-          v.birth = v.birth.substring(0, v.birth.length - 1);
-        }
-      });
+    final v = widget.visit;
+    if (v.phoneTail.isNotEmpty) {
+      v.phoneTail = v.phoneTail.substring(0, v.phoneTail.length - 1);
+    } else if (v.birth.isNotEmpty) {
+      v.birth = v.birth.substring(0, v.birth.length - 1);
+    }
+  });
 
   void _clear() => setState(() {
-        widget.visit
-          ..birth = ''
-          ..phoneTail = '';
-      });
+    widget.visit
+      ..birth = ''
+      ..phoneTail = '';
+  });
+
+  /// 말로 누르기. 번호를 부르면 그대로 눌리고, "지워", "전부 지워", "확인"도 알아듣는다.
+  Future<bool> _onVoice(String heard) async {
+    if (VoiceMatch.hasAny(heard, ['전부', '전체', '모두지', '다시'])) {
+      sayChoice(context, '', sentence: '모두 지웠어요.');
+      _clear();
+      return true;
+    }
+    if (VoiceMatch.hasAny(heard, ['지워', '지움', '지우'])) {
+      sayChoice(context, '', sentence: '하나 지웠어요.');
+      _backspace();
+      return true;
+    }
+    if (VoiceMatch.hasAny(heard, ['확인', '다음'])) {
+      if (!_done) {
+        sayChoice(context, '', sentence: '숫자를 끝까지 눌러 주세요.');
+        return true;
+      }
+      _next();
+      return true;
+    }
+    final digits = VoiceMatch.digits(heard);
+    if (digits.isEmpty) return false;
+    for (final d in digits.split('')) {
+      _digit(d);
+    }
+    sayChoice(
+      context,
+      '',
+      sentence: _done
+          ? '다 눌렀어요. 환자 확인을 눌러 주세요.'
+          : (_onPhone ? '이제 휴대폰 번호 뒤 네 자리를 눌러 주세요.' : '$digits 눌렀어요.'),
+    );
+    return true;
+  }
 
   void _next() {
+    sayChoice(context, '환자 확인');
     final v = widget.visit;
-    final Widget next = v.service == HospitalService.reception
+    final Widget next =
+        v.service == HospitalService.reception && !v.hasReservation
         ? HospitalDepartmentScreen(visit: v)
-        : HospitalDoneScreen(visit: v);
+        : HospitalConfirmScreen(visit: v);
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => next));
   }
 
@@ -64,35 +110,53 @@ class _HospitalIdentifyScreenState extends State<HospitalIdentifyScreen> {
       focusPhone: _onPhone,
     );
     final pad = NumberPad(
-        onDigit: _digit, onBackspace: _backspace, onClear: _clear);
+      onDigit: (d) {
+        sayChoice(context, '', sentence: d);
+        _digit(d);
+      },
+      onBackspace: _backspace,
+      onClear: _clear,
+    );
+    final mine = _birthYear != null;
 
-    return KioskScaffold(
-      title: widget.visit.service?.label ?? '본인 확인',
+    return HospitalStep(
+      title: '환자 확인',
       guide: _onPhone
           ? '휴대폰 번호 뒤 4자리를 눌러 주세요.'
-          : '생년월일 6자리를 눌러 주세요. (예: 550312)',
+          : mine
+          ? '내 생년월일 6자리를 눌러 주세요.'
+          : '연습 환자의 생년월일 6자리를 눌러 주세요.',
       step: 2,
-      totalSteps: HospitalHomeScreen.totalSteps,
-      body: context.isTablet
-          ? Padding(
-              padding: const EdgeInsets.all(32),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(child: inputs),
-                  const SizedBox(width: 40),
-                  Expanded(child: pad),
-                ],
-              ),
-            )
-          : ListView(
-              padding: const EdgeInsets.all(AppTheme.pagePadding),
-              children: [inputs, const SizedBox(height: 16), pad],
-            ),
+      service: widget.visit.service,
+      onVoice: _onVoice,
       bottom: ElevatedButton(
         onPressed: _done ? _next : null,
-        child: Text(_done ? '확인' : '번호를 모두 눌러 주세요'),
+        child: const Text('환자 확인'),
       ),
+      children: [
+        KoreanGuideText(
+          // 미션 중인 회원은 가입할 때 적은 출생연도와 맞아야 미션이 인정된다.
+          mine
+              ? '가입할 때 적은 $_birthYear년생에 맞게 $_yy로 시작하는 생년월일을 눌러야 미션이 인정돼요.'
+              : '연습할 숫자를 자유롭게 입력하세요.',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final scale = MediaQuery.textScalerOf(context).scale(20) / 20;
+            if (constraints.maxWidth >= 540 * scale) {
+              return Row(
+                children: [
+                  Expanded(child: inputs),
+                  const SizedBox(width: 20),
+                  Expanded(child: pad),
+                ],
+              );
+            }
+            return Column(children: [inputs, const SizedBox(height: 12), pad]);
+          },
+        ),
+      ],
     );
   }
 }
@@ -117,11 +181,12 @@ class _Inputs extends StatelessWidget {
         _Box(label: '생년월일', value: birth, length: 6, active: !focusPhone),
         const SizedBox(height: 16),
         _Box(
-            label: '휴대폰 뒷자리',
-            value: phoneTail,
-            length: 4,
-            active: focusPhone,
-            masked: true),
+          label: '휴대폰 뒷자리',
+          value: phoneTail,
+          length: 4,
+          active: focusPhone,
+          masked: true,
+        ),
       ],
     );
   }
@@ -179,10 +244,15 @@ class _Box extends StatelessWidget {
                         ),
                       ),
                     ),
-                    child: Text(
-                      i < value.length ? (masked ? '●' : value[i]) : '',
-                      style: const TextStyle(
-                          fontSize: 30, fontWeight: FontWeight.bold),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        i < value.length ? (masked ? '●' : value[i]) : '',
+                        style: const TextStyle(
+                          fontSize: 30,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                   ),
                 ),

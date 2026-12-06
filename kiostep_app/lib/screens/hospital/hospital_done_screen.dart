@@ -1,66 +1,267 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_theme.dart';
+import '../../core/format.dart';
 import '../../core/practice_flow.dart';
+import '../../core/tap_voice.dart';
+import '../../core/voice_match.dart';
+import '../../data/auth_repository.dart';
 import '../../data/hospital_models.dart';
-import '../../widgets/kiosk_scaffold.dart';
-import 'hospital_home_screen.dart';
+import '../../data/mission_models.dart';
+import '../../data/mission_repository.dart';
+import '../../data/mission_tracker.dart';
+import '../../widgets/credit_result_box.dart';
+import '../../widgets/mission_result_box.dart';
+import '../../widgets/korean_guide_text.dart';
+import '../../data/mock/mock_hospital_data.dart';
+import 'hospital_steps.dart';
 
 /// 병원 연습 마지막 단계: 업무별 완료 화면 (접수 번호표 / 수납 금액 / 서류 출력).
 /// 실제 접수·결제·출력은 없습니다.
-class HospitalDoneScreen extends StatelessWidget {
+class HospitalDoneScreen extends StatefulWidget {
   const HospitalDoneScreen({super.key, required this.visit});
 
   final HospitalVisit visit;
 
   @override
+  State<HospitalDoneScreen> createState() => _HospitalDoneScreenState();
+}
+
+class _HospitalDoneScreenState extends State<HospitalDoneScreen> {
+  final _mission = currentMission.value;
+  late final MissionGrade? _grade;
+
+  /// F-MS01 결과를 서버에 남기는 일. 크레딧이 걸린 오늘의 미션이면 서버가 한 일을
+  /// 다시 확인해 크레딧을 주고(F-CR02), 그 답을 이 화면에 보여 준다. 미션 중이 아니면 null.
+  Future<MissionCredit?>? _saved;
+  bool _finishing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final mission = _mission;
+    // 로그인한 회원은 본인 확인에서 누른 생년월일이 가입할 때 적은 출생연도와 맞아야 한다.
+    final grade = mission == null
+        ? null
+        : gradeHospitalMission(
+            mission,
+            widget.visit,
+            missionElapsedSec,
+            birthYear: AuthRepository.current?.birthYear,
+          );
+    _grade = grade;
+    if (mission != null && grade != null) {
+      // 완료 화면이 뜨자마자 남긴다. '끝내기'를 누르지 않고 나가도 기록이 남는다.
+      _saved = MissionRepository().saveResult(
+        mission: mission,
+        grade: grade,
+        hospitalVisit: widget.visit,
+        steps: missionTracker.finish(wrongSteps: grade.wrongSteps),
+      );
+    }
+  }
+
+  Future<void> _finish() async {
+    if (_finishing) return;
+    sayChoice(context, '끝내기');
+    final route = ModalRoute.of(context);
+    final saved = _saved;
+    if (saved != null) {
+      setState(() => _finishing = true);
+      await saved;
+    }
+    if (mounted && route?.isCurrent == true) {
+      exitPracticeFlow(Navigator.of(context));
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final visit = widget.visit;
     final theme = Theme.of(context);
-    final (String guide, String big, String detail) = switch (visit.service) {
+    final (title, guide, big, detail) = switch (visit.service) {
       HospitalService.payment => (
-          '진료비를 확인하고 결제해 주세요.',
-          '12,300원',
-          '카드를 투입구에 꽂아 주세요.\n(연습이라 실제로 결제되지 않아요)'
-        ),
+        '수납 완료',
+        '출력구에서 영수증과 처방전을 받아 주세요.',
+        '영수증 1장 · 처방전 1장',
+        '아래 출력구에서 서류를 가져가세요.',
+      ),
       HospitalService.certificate => (
-          '서류를 뽑고 있어요.',
-          '처방전 1장',
-          '아래 출력구에서 종이를 가져가세요.'
-        ),
-      _ => (
-          '접수가 끝났어요.',
-          '${visit.ticketNumber ?? 23}번',
-          '${visit.department?.name ?? '진료과'} 앞에서 기다려 주세요.\n'
-              '앞에 ${visit.department?.waiting ?? 0}명이 기다리고 있어요.'
-        ),
+        '발급 완료',
+        '처방전을 받아 주세요.',
+        '처방전 1장',
+        '아래 출력구에서 종이를 가져가세요.',
+      ),
+      HospitalService.reception => (
+        visit.hasReservation ? '도착 확인 완료' : '접수 완료',
+        '번호표를 받고 진료과 앞에서 기다려 주세요.',
+        '대기 번호 23번',
+        '${visit.hasReservation ? MockHospitalData.clinicRoom : visit.department?.name ?? '진료과'} 앞에서 기다려 주세요.\n'
+            '앞에 ${visit.department?.waiting ?? 0}명이 기다리고 있어요.',
+      ),
     };
-    return KioskScaffold(
-      title: visit.service?.label ?? '완료',
+    return HospitalStep(
+      title: title,
       guide: guide,
-      step: HospitalHomeScreen.totalSteps,
-      totalSteps: HospitalHomeScreen.totalSteps,
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppTheme.pagePadding),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.check_circle, size: 96, color: Colors.green),
-              const SizedBox(height: 16),
-              Text(big,
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                      fontSize: 56, color: AppTheme.primary)),
-              const SizedBox(height: 16),
-              Text(detail,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleLarge),
-            ],
+      step: visit.service.totalSteps,
+      service: visit.service,
+      track: false,
+      onVoice: (heard) async {
+        if (!VoiceMatch.hasAny(heard, ['끝', '확인', '처음', '나가'])) return false;
+        _finish();
+        return true;
+      },
+      bottom: ElevatedButton(
+        onPressed: _finishing ? null : _finish,
+        child: const Text('끝내기'),
+      ),
+      children: [
+        if (_grade case final grade?)
+          MissionResultBox(
+            grade: grade,
+            okText: '미션에서 요청한 병원 업무를 마쳤어요.',
+            failText: '다음 연습에서 아래 항목을 확인해 보세요.',
+          ),
+        if (_saved != null)
+          FutureBuilder<MissionCredit?>(
+            future: _saved,
+            builder: (context, snapshot) {
+              final result = snapshot.data;
+              if (result == null || result == MissionCredit.none) {
+                return const SizedBox.shrink();
+              }
+              return CreditResultBox(
+                credit: result,
+                amount: _mission?.credit ?? 0,
+              );
+            },
+          ),
+        Container(
+          height: 12,
+          decoration: BoxDecoration(
+            color: const Color(0xff243646),
+            borderRadius: BorderRadius.circular(6),
           ),
         ),
+        if (visit.service != HospitalService.reception) ...[
+          Text(
+            big,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleLarge,
+          ),
+          if (visit.service == HospitalService.payment)
+            _Paper(
+              title: '진료비 계산서·영수증',
+              rows: [
+                ('진료 구분', '내과 외래'),
+                (
+                  '총 진료비',
+                  won(
+                    MockHospitalData.patientAmount +
+                        MockHospitalData.insuranceAmount,
+                  ),
+                ),
+                ('보험 부담금', won(MockHospitalData.insuranceAmount)),
+                ('본인 부담금', won(MockHospitalData.patientAmount)),
+                ('카드 납부액', won(MockHospitalData.patientAmount)),
+                ('미납액', won(0)),
+              ],
+              footer: '환자 보관용',
+            ),
+          const _Paper(
+            title: '원외 처방전',
+            rows: [('진료과', '내과'), ('환자', '연습 환자'), ('처방 항목', '연습용 의약품 1종')],
+            footer: '약국 제출용 · 조제 효력 없음',
+          ),
+        ] else
+          Card(
+            color: Colors.white,
+            margin: const EdgeInsets.symmetric(horizontal: 12),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  const Icon(
+                    Icons.receipt_long,
+                    size: 48,
+                    color: AppTheme.primary,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    big,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineMedium,
+                  ),
+                  const Divider(height: 28),
+                  KoreanGuideText(
+                    detail,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleLarge,
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _Paper extends StatelessWidget {
+  const _Paper({required this.title, required this.rows, required this.footer});
+
+  final String title;
+  final List<(String, String)> rows;
+  final String footer;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final date = DateTime.now();
+    final today = '${date.year}년 ${date.month}월 ${date.day}일';
+    return Card(
+      color: const Color(0xfffffdf7),
+      shape: RoundedRectangleBorder(
+        side: const BorderSide(color: Color(0xffc8c9bf)),
+        borderRadius: BorderRadius.circular(4),
       ),
-      bottom: ElevatedButton(
-        onPressed: () => exitPracticeFlow(Navigator.of(context)),
-        child: const Text('끝내기'),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('키오스텝 연습병원', style: text.labelLarge),
+            Text(title, style: text.headlineSmall),
+            Text('발행일  $today'),
+            const Divider(thickness: 2),
+            Table(
+              columnWidths: const {
+                0: FlexColumnWidth(1),
+                1: FlexColumnWidth(1.3),
+              },
+              border: const TableBorder(
+                horizontalInside: BorderSide(color: Color(0xffdeded4)),
+              ),
+              children: [
+                for (final (label, value) in rows)
+                  TableRow(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(label),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(value, textAlign: TextAlign.end),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+            const Divider(),
+            Text('연습용 · $footer', textAlign: TextAlign.center),
+          ],
+        ),
       ),
     );
   }
