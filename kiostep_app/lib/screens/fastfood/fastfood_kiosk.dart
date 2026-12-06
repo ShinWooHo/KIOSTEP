@@ -5,6 +5,7 @@ import '../../core/voice_match.dart';
 import '../../data/extra_missions.dart';
 import '../../data/mission_models.dart';
 import '../../widgets/step_kiosk.dart';
+import 'fastfood_photo.dart';
 
 /// 패스트푸드 키오스크 연습(버거킹·맥도날드·롯데리아).
 ///
@@ -456,11 +457,7 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
                 },
                 child: Row(
                   children: [
-                    Text(
-                      item.emoji,
-                      textScaler: TextScaler.noScaling,
-                      style: const TextStyle(fontSize: 44),
-                    ),
+                    FoodPhoto(brand: _brand, item: item),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
