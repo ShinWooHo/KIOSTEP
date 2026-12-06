@@ -34,13 +34,13 @@ class MockMissions {
     Mission(
       id: 'cafe3', type: BusinessType.cafe, level: MissionLevel.hard,
       title: '친구들 몫까지',
-      goal: '유자티 2잔, 빽사이즈 아메리카노 1잔, 사라다빵 1개를 주문하세요.',
+      goal: '자몽에이드 2잔, 빽사이즈 아메리카노 1잔, 사라다빵 1개를 주문하세요.',
       timeLimitSec: 240,
       hints: ['빽사이즈 아메리카노는 커피 탭에 따로 있어요.', '사라다빵은 디저트 탭에 있어요.'],
       cafeBrand: 'paik',
       cafeGoal: CafeMissionGoal(lines: [
-        CafeMissionLine('paik-yuja', '유자티', 2),
-        CafeMissionLine('paik-big-americano', '빽사이즈 아메리카노(ICED)', 1),
+        CafeMissionLine('paik-grapefruit', '자몽에이드', 2),
+        CafeMissionLine('paik-big-americano', '빽사이즈 아메리카노', 1),
         CafeMissionLine('paik-salad-bread', '사라다빵', 1),
       ]),
     ),

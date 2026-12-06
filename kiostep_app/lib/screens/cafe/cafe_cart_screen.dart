@@ -225,7 +225,7 @@ class _CartLine extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          MenuPhoto(item: item.item, size: 60),
+          MenuPhoto(item: item.item, size: 60, temperature: item.temperature),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

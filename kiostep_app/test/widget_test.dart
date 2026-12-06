@@ -171,7 +171,7 @@ void main() {
 
     // 먹을거리는 온도도 고르지 않는다.
     await tap(tester, '디저트');
-    await tap(tester, '감자빵');
+    await tap(tester, '치즈 케익');
     expect(find.text('온도'), findsNothing);
     expect(find.text('수량'), findsOneWidget);
     await tap(tester, '3,500원 담기');

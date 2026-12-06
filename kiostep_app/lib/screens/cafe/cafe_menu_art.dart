@@ -13,11 +13,21 @@ import 'cafe_widgets.dart';
 /// 2. 없으면 메뉴에 맞게 그린 그림을 보여 준다. 메뉴마다 색과 모양이 다르고,
 ///    컵에는 그 카페 색의 띠를 둘러 어느 카페 것인지 구별된다.
 /// 3. 그림도 없는 메뉴(서버에 새로 생긴 메뉴 등)는 이모지를 보여 준다.
+///
+/// 따뜻하게 고른 메뉴는 `assets/menu/<메뉴 id>-hot.png`(따뜻한 잔 사진)가 있으면 그 사진을 쓴다.
 class MenuPhoto extends StatelessWidget {
-  const MenuPhoto({super.key, required this.item, this.size = 72});
+  const MenuPhoto({
+    super.key,
+    required this.item,
+    this.size = 72,
+    this.temperature,
+  });
 
   final MenuItem item;
   final double size;
+
+  /// 고른 온도. 따뜻한 것이면 따뜻한 잔 사진을 먼저 찾는다.
+  final Temperature? temperature;
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +48,12 @@ class MenuPhoto extends StatelessWidget {
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => const SizedBox.shrink(),
             ),
+            if (temperature == Temperature.hot)
+              Image.asset(
+                'assets/menu/${item.id}-hot.png',
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
           ],
         ),
       ),

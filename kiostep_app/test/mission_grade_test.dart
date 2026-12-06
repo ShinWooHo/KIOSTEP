@@ -80,8 +80,8 @@ void main() {
     final grade = gradeCafeMission(
       mission('cafe3'),
       order(DiningOption.takeOut, [
-        CartItem(item: menu('paik-yuja'), temperature: Temperature.hot),
-        CartItem(item: menu('paik-yuja'), temperature: Temperature.iced),
+        CartItem(item: menu('paik-grapefruit')),
+        CartItem(item: menu('paik-grapefruit')),
         CartItem(item: menu('paik-big-americano')),
         CartItem(item: menu('paik-salad-bread')),
       ]),

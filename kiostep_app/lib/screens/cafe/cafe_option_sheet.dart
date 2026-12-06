@@ -70,7 +70,11 @@ class _OptionDialogState extends State<_OptionDialog> {
               padding: const EdgeInsets.fromLTRB(16, 14, 6, 14),
               child: Row(
                 children: [
-                  MenuPhoto(item: item, size: 72),
+                  MenuPhoto(
+                    item: item,
+                    size: 72,
+                    temperature: _draft.temperature,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

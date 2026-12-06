@@ -191,7 +191,7 @@ void main() {
         ..dining = DiningOption.dineIn
         ..cart.add(
           CartItem(
-            item: MockCafeData.items.firstWhere((m) => m.id == 'mega-potato'),
+            item: MockCafeData.items.firstWhere((m) => m.id == 'mega-croffle'),
           ),
         );
       await open(
