@@ -310,10 +310,12 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
                 child: Row(
                   children: [
-                    const Text(
-                      '🍔',
-                      textScaler: TextScaler.noScaling,
-                      style: TextStyle(fontSize: 40),
+                    FoodPhoto(
+                      brand: b,
+                      item: b.burgers.first,
+                      size: 72,
+                      background: Colors.transparent,
+                      fit: BoxFit.contain,
                     ),
                     const SizedBox(width: 16),
                     Expanded(

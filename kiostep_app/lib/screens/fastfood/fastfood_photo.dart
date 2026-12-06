@@ -13,11 +13,19 @@ class FoodPhoto extends StatelessWidget {
     required this.brand,
     required this.item,
     this.size = 76,
+    this.background = Colors.white,
+    this.fit = BoxFit.cover,
   });
 
   final FastfoodBrand brand;
   final FoodItem item;
   final double size;
+
+  /// 사진 뒤 바탕색. 가게 색 카드 위에서는 투명하게 둔다.
+  final Color background;
+
+  /// 사진을 칸에 맞추는 방법. contain 이면 잘리지 않고 다 보인다.
+  final BoxFit fit;
 
   /// 이 메뉴 사진의 파일 경로.
   static String path(FastfoodBrand brand, FoodItem item) =>
@@ -30,12 +38,12 @@ class FoodPhoto extends StatelessWidget {
       child: SizedBox(
         width: size,
         height: size,
-        // 배경이 투명한 사진도 있어서 흰 바탕 위에 놓는다.
+        // 배경이 투명한 사진이 많아서 바탕색 위에 놓는다.
         child: ColoredBox(
-          color: Colors.white,
+          color: background,
           child: Image.asset(
             path(brand, item),
-            fit: BoxFit.cover,
+            fit: fit,
             // 사진이 없을 때만 이모지를 보여 준다.
             errorBuilder: (_, _, _) => ColoredBox(
               color: const Color(0xFFF6F1EA),
