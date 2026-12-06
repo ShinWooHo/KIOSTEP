@@ -19,11 +19,15 @@ public class PublicDataController {
     private final AirportService airportService;
     private final CinemaService cinemaService;
 
-    /** F-P01 오늘의 출발편. 공공데이터를 못 받으면 넣어 둔 목록(source = builtin). */
-    @Operation(summary = "공항 셀프 체크인: 오늘의 출발편")
+    /**
+     * F-P01 지금 체크인할 수 있는 오늘의 출발편. 공공데이터를 못 받으면 넣어 둔 목록(source = builtin).
+     * lang은 키오스크 화면 언어(K 국문, E 영문, J 일문, C 중문)로, 목적지·항공사 이름이 그 언어로 온다.
+     */
+    @Operation(summary = "공항 셀프 체크인: 지금 체크인할 수 있는 오늘의 출발편")
     @GetMapping("/airport/flights")
-    public List<AirportService.Flight> flights() {
-        return airportService.getFlights();
+    public List<AirportService.Flight> flights(
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "K") String lang) {
+        return airportService.getFlights(lang);
     }
 
     /** F-V01 오늘의 상영작과 상영 시작 시각. 공공데이터를 못 받으면 넣어 둔 목록(source = builtin). */

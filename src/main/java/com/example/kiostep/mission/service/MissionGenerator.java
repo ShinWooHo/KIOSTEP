@@ -128,6 +128,13 @@ public class MissionGenerator {
 
         List<String> hints = new ArrayList<>();
         hints.add(takeOut ? "처음에 \"포장해 갈게요\"를 고르세요." : "처음에 \"매장에서 먹어요\"를 고르세요.");
+        for (MenuItem item : picked) {
+            String tab = categoryName(item.getCategoryId());
+            if (tab != null) {
+                hints.add(item.getName() + (hasFinalConsonant(item.getName()) ? "은" : "는")
+                        + " 위쪽 \"" + tab + "\" 칸에 있어요.");
+            }
+        }
         if (lines.stream().anyMatch(l -> l.temperature() != null)) {
             hints.add("메뉴를 누른 뒤 \"따뜻하게\"와 \"차갑게\" 중에서 고르세요.");
         }
@@ -151,6 +158,15 @@ public class MissionGenerator {
                 level.code, level.timeLimitSec,
                 hints, dining, lines, written.isPresent(),
                 rewarded ? creditService.dailyMissionCredit() : 0, null);
+    }
+
+    /** 메뉴 칸(카테고리) 이름. 예: "커피", "디저트" */
+    private static String categoryName(String categoryId) {
+        return CafeMenuData.CATEGORIES.stream()
+                .filter(c -> c.getId().equals(categoryId))
+                .map(c -> c.getName())
+                .findFirst()
+                .orElse(null);
     }
 
     /** 예: "차가운 카페라떼 2잔", "감자빵 1개" */

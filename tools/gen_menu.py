@@ -10,14 +10,21 @@ SERVER, APP = sys.argv[1].rstrip('/\\'), sys.argv[2].rstrip('/\\')
 # 값은 2026-12-05 일반 가맹점 포장 값(카카오톡 선물하기·패스오더 메뉴판).
 # 따뜻한 값·차가운 값이 둘 다 있으면 온도를 고르는 메뉴. 먹을거리는 따뜻한 값 자리에만 적는다.
 BRANDS = [
+    # 인기(마지막 칸)는 회사가 발표한 판매 순위가 있는 메뉴에만 붙인다.
+    #   메가: 2023년 판매 1~5위(아메리카노·카페라떼·바닐라라떼·복숭아 아이스티·딸기라떼, 뉴시스 2023-12-19)
+    #         와 2025년 1~11월 상위권(메가리카노·할메가커피, 스마트투데이). 복숭아 아이스티는 메뉴에 없다.
+    #   빽다방: 판매 1위 아메리카노·2위 아샷추(2024-07 보도), 딥크림라떼가 아메리카노·카페라떼에 이어
+    #         판매 5위(2026-11 보도).
+    #   컴포즈: 2023년 1~11월 판매 1~3위 아메리카노·카페라떼·복숭아 아이스티(이데일리 2023-12-28).
+    #   디저트는 판매 순위 자료가 없어 붙이지 않는다.
     # 메뉴는 메뉴 사진(카페마다 음료 30장·디저트 10장)과 하나씩 맞춘다.
     # 같은 음료의 '핫'·'아이스' 사진은 한 메뉴로 묶고 온도를 고르게 한다.
     # 이름이 사진 파일 이름과 같아야 사진 넣기 스크립트(tools/copy_menu_photos.py)가 찾는다.
     ('paik', '빽다방', [
         ('커피', False, [
             ('americano', '아메리카노', 1700, 2000, 'americano', '☕', True),
-            ('wonjo', '원조커피', 2500, 2500, 'latte', '☕', True),
-            ('latte', '카페라떼', 3200, 3200, 'latte', '🥛', False),
+            ('wonjo', '원조커피', 2500, 2500, 'latte', '☕', False),
+            ('latte', '카페라떼', 3200, 3200, 'latte', '🥛', True),
             ('vanilla', '아이스 바닐라라떼', None, 3700, 'vanilla', '🍦', False),
             ('yeonyu', '달달연유라떼', 3700, 3700, 'latte', '🥛', False),
             ('hazel', '헤이즐넛라떼', 3700, 3700, 'vanilla', '🌰', False),
@@ -28,7 +35,7 @@ BRANDS = [
             ('coldbrew-latte', '콜드브루라떼', None, 4500, 'latte', '🥛', False),
             ('ashot', '아샷추', None, 3400, 'ade', '🍑', True),
             ('ashot-mango', '아샷망추', None, 4400, 'ade', '🥭', False),
-            ('big-americano', '빽사이즈 아메리카노', None, 3300, 'americano', '☕', True),
+            ('big-americano', '빽사이즈 아메리카노', None, 3300, 'americano', '☕', False),
             ('big-wonjo', '빽사이즈 원조커피', None, 3500, 'latte', '☕', False),
         ]),
         ('음료', False, [
@@ -46,12 +53,12 @@ BRANDS = [
             ('grape', '청포도에이드', None, 4000, 'ade', '🍇', False),
         ]),
         ('빽스치노', False, [
-            ('ccino', '원조빽스치노', None, 3800, 'mocha', '🥤', True),
+            ('ccino', '원조빽스치노', None, 3800, 'mocha', '🥤', False),
             ('ccino-berry', '딸기바나나빽스치노', None, 4500, 'strawberry', '🍓', False),
         ]),
         ('디저트', True, [
             ('softcream', '원조 소프트', 2500, None, None, '🍦', False),
-            ('salad-bread', '사라다빵', 3500, None, 'bread', '🥪', True),
+            ('salad-bread', '사라다빵', 3500, None, 'bread', '🥪', False),
             ('tiramisu', '떠먹는 티라미수', 4300, None, 'cake', '🍰', False),
             ('cookie', '청키 초코칩 쿠키', 2000, None, 'cookie', '🍪', False),
             ('saltbread', '고메버터소금빵', 2800, None, 'bread', '🥐', False),
@@ -66,14 +73,14 @@ BRANDS = [
         ('커피', False, [
             ('americano', '아메리카노', 1700, 2000, 'americano', '☕', True),
             ('megaricano', '메가리카노', None, 3300, 'americano', '☕', True),
-            ('latte', '카페라떼', 2900, 2900, 'latte', '🥛', False),
-            ('vanilla', '바닐라라떼', 3400, 3400, 'vanilla', '🍦', False),
+            ('latte', '카페라떼', 2900, 2900, 'latte', '🥛', True),
+            ('vanilla', '바닐라라떼', 3400, 3400, 'vanilla', '🍦', True),
             ('caramel', '카라멜마끼아또', 3700, 3700, 'vanilla', '🍮', False),
             ('mocha', '카페모카', 3900, 3900, 'mocha', '🍫', False),
             ('hazel', '헤이즐넛라떼', 3400, 3400, 'vanilla', '🌰', False),
             ('coldbrew', '콜드브루 오리지널', 3500, 3500, 'americano', '☕', False),
             ('coldbrew-latte', '콜드브루 라떼', 4000, 4000, 'latte', '🥛', False),
-            ('cube', '큐브라떼', None, 4200, 'latte', '🧊', True),
+            ('cube', '큐브라떼', None, 4200, 'latte', '🧊', False),
             ('halmega', '할메가커피', None, 2300, 'latte', '☕', True),
             ('halmega-misu', '할메가미숫커피', None, 3100, 'latte', '🌾', False),
             ('big-latte', '왕메가카페라떼', None, 4400, 'latte', '🥛', False),
@@ -87,7 +94,7 @@ BRANDS = [
             ('choco-malcha', '초코젤라또 말차라떼', None, 4400, 'green', '🍵', False),
         ]),
         ('스무디&프라페', False, [
-            ('pong-berry', '딸기퐁크러쉬', None, 3900, 'strawberry', '🍓', True),
+            ('pong-berry', '딸기퐁크러쉬', None, 3900, 'strawberry', '🍓', False),
             ('cookie-frappe', '쿠키프라페', None, 3900, 'choco', '🍪', False),
             ('choco-frappe', '리얼초코프라페', None, 3900, 'choco', '🍫', False),
             ('yogurt', '딸기요거트스무디', None, 3900, 'strawberry', '🍓', False),
@@ -103,7 +110,7 @@ BRANDS = [
             ('chococake', '초코무스 케익', 3500, None, 'cake', '🍰', False),
             ('tiramisu', '티라미수 케익', 3500, None, 'cake', '🍰', False),
             ('honeybread', '허니브레드', 4500, None, 'bread', '🍞', False),
-            ('croffle', '플레인크로플', 2500, None, 'bread', '🧇', True),
+            ('croffle', '플레인크로플', 2500, None, 'bread', '🧇', False),
             ('choco-croffle', '초코젤라또크로플', 3500, None, 'bread', '🧇', False),
             ('macadamia', '마카다미아 쿠키', 2000, None, 'cookie', '🍪', False),
             ('cookie', '초콜릿칩 쿠키', 2000, None, 'cookie', '🍪', False),
@@ -116,13 +123,13 @@ BRANDS = [
             ('americano', '아메리카노', 1500, 1800, 'americano', '☕', True),
             ('big-americano', '빅포즈 아메리카노', None, 3000, 'americano', '☕', False),
             ('latte', '카페라떼', 2900, 2900, 'latte', '🥛', True),
-            ('vanilla', '바닐라라떼', 3300, 3300, 'vanilla', '🍦', True),
+            ('vanilla', '바닐라라떼', 3300, 3300, 'vanilla', '🍦', False),
             ('hazel', '헤이즐넛라떼', 3300, 3300, 'vanilla', '🌰', False),
-            ('dolce', '돌체라떼', 3800, 3800, 'latte', '🥛', True),
+            ('dolce', '돌체라떼', 3800, 3800, 'latte', '🥛', False),
             ('caramel', '캬라멜마끼아또', 3300, 3300, 'vanilla', '🍮', False),
             ('mocha', '카페모카', 3500, 3500, 'mocha', '🍫', False),
             ('dalgona', '달고나라떼', None, 4000, 'latte', '🍯', False),
-            ('ashot', '아샷추', None, 3500, 'ade', '🍑', True),
+            ('ashot', '아샷추', None, 3500, 'ade', '🍑', False),
             ('honey-americano', '꿀아메리카노', 2300, 2300, 'americano', '🍯', False),
             ('mix', '컴포즈믹스커피', 2300, 2300, 'latte', '☕', False),
             ('coldbrew', '콜드브루', 3300, 3300, 'americano', '☕', False),
@@ -145,7 +152,7 @@ BRANDS = [
             ('lemonade', '레몬에이드', None, 3500, 'ade', '🍋', False),
             ('grapefruit', '자몽에이드', None, 3500, 'ade', '🍊', False),
             ('grape', '청포도에이드', None, 3500, 'ade', '🍇', False),
-            ('icetea', '아이스티', None, 3000, 'ade', '🍑', False),
+            ('icetea', '아이스티', None, 3000, 'ade', '🍑', True),
         ]),
         ('디저트', True, [
             ('cheesecake', '치즈케이크', 3500, None, 'cake', '🍰', False),

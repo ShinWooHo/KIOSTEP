@@ -8,6 +8,7 @@ import com.example.kiostep.member.repository.MemberRepository;
 import com.example.kiostep.mission.domain.GeneratedMission;
 import com.example.kiostep.mission.dto.GeneratedMissionResponse;
 import com.example.kiostep.mission.repository.GeneratedMissionRepository;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -152,7 +153,7 @@ public class ExtraMissionGenerator {
 
     public GeneratedMissionResponse generateAirport(Long memberId, boolean daily) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
-        List<AirportService.Flight> flights = airportService.getFlights();
+        List<AirportService.Flight> flights = roomyFlights(airportService.getMissionFlights(), LocalTime.now());
         AirportService.Flight flight = flights.get(random.nextInt(flights.size()));
         int level = random.nextInt(3);
         // 쉬움: 편만 찾아 체크인. 보통: 부칠 짐 1개. 어려움: 창가 또는 통로 자리와 짐.
@@ -171,10 +172,11 @@ public class ExtraMissionGenerator {
         goal.append(bags == 0 ? " 부칠 짐은 없어요." : " 부칠 짐은 " + bags + "개예요.");
         texts.add(bags == 0 ? "부칠 짐 없음" : "부칠 짐 " + bags + "개");
         List<String> hints = new ArrayList<>();
-        hints.add("처음 화면에서 \"체크인\"을 누르고 여권을 올려놓으세요.");
-        hints.add("목록에서 편명 " + flight.flightId() + "을 찾아 누르세요.");
+        String airline = flight.airline().isBlank() ? "타실 항공사" : flight.airline();
+        hints.add("처음 화면의 항공사 목록에서 " + airline + " 단추를 누르고, 여권을 올려놓으세요.");
+        hints.add("예약 항공편에서 " + flight.flightId() + "편을 누르세요.");
         if (seatName != null) {
-            hints.add("자리 그림에서 창가는 양쪽 끝(A, F), 통로는 가운데 길 옆(C, D)이에요.");
+            hints.add("자리는 자동으로 정해져요. 창가는 양쪽 끝(A, F), 통로는 가운데 길 옆(C, D)이에요.");
         }
 
         String answer = String.join("|", flight.flightId(), seat == null ? "-" : seat, String.valueOf(bags));
@@ -183,10 +185,32 @@ public class ExtraMissionGenerator {
         spec.put("destination", flight.destination());
         spec.put("seat", seat);
         spec.put("bags", bags);
+        // 미션을 받은 뒤 그 편의 체크인이 끝나 목록에서 빠져도, 앱이 같은 편을 그대로 보여 줄 수 있게.
+        spec.put("airline", flight.airline());
+        spec.put("departTime", flight.departTime());
+        spec.put("gate", flight.gate());
+        spec.put("terminal", flight.terminal());
+        spec.put("source", flight.source());
 
         return save(AIRPORT, memberId, daily, flight.destination() + "행 체크인",
                 "비행기를 타러 공항에 왔어요.", goal.toString(), level,
                 new Integer[] {null, 240, 300}[level], hints, answer, spec, texts);
+    }
+
+    /**
+     * 미션으로 줄 출발편. 받은 미션을 조금 뒤에 해도 체크인이 끝나 있지 않게,
+     * 출발까지 3시간 넘게 남은 편을 고른다. 그런 편이 없으면(저녁 늦게) 모든 편에서 고른다.
+     * 넣어 둔 목록(builtin)은 시각과 상관없이 쓸 수 있어 모두 고른다.
+     */
+    static List<AirportService.Flight> roomyFlights(List<AirportService.Flight> flights, LocalTime now) {
+        LocalTime from = now.plusHours(3);
+        if (from.isBefore(now)) {
+            return flights; // 밤 9시가 넘으면 남은 편이 적으니 그대로 쓴다
+        }
+        List<AirportService.Flight> roomy = flights.stream()
+                .filter(f -> "builtin".equals(f.source()) || !LocalTime.parse(f.departTime()).isBefore(from))
+                .toList();
+        return roomy.isEmpty() ? flights : roomy;
     }
 
     /** 미션과 정답을 남기고 앱에 보낼 응답을 만든다. 회원이 받은 오늘의 미션만 크레딧이 걸린다. */
