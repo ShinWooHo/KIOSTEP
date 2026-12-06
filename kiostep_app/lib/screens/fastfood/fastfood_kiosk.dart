@@ -331,7 +331,7 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
                             ),
                           ),
                           Text(
-                            [for (final x in b.burgers) x.name].join(' · '),
+                            [for (final x in b.burgers.take(3)) x.name].join(' · '),
                             style: TextStyle(
                               fontSize: 17,
                               color: b.onColor.withValues(alpha: 0.85),

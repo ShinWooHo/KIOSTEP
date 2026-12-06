@@ -4,9 +4,9 @@ import '../../data/extra_missions.dart';
 
 /// 패스트푸드 메뉴 사진 자리.
 ///
-/// `assets/fastfood/<가게 id>-<메뉴 id>.png` 사진이 있으면 그 사진을 보여 주고,
+/// `assets/fastfood/<가게 id>/<메뉴 id>.png` 사진이 있으면 그 사진을 보여 주고,
 /// 없으면 메뉴 이모지를 보여 준다. 같은 이름의 메뉴(불고기버거 등)도 가게마다
-/// 모양이 달라서, 사진은 가게별로 따로 둔다.
+/// 모양이 달라서, 사진은 가게별 폴더에 따로 둔다.
 class FoodPhoto extends StatelessWidget {
   const FoodPhoto({
     super.key,
@@ -29,7 +29,7 @@ class FoodPhoto extends StatelessWidget {
 
   /// 이 메뉴 사진의 파일 경로.
   static String path(FastfoodBrand brand, FoodItem item) =>
-      'assets/fastfood/${brand.id}-${item.id}.png';
+      'assets/fastfood/${brand.id}/${item.id}.png';
 
   @override
   Widget build(BuildContext context) {
