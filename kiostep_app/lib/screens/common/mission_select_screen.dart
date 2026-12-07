@@ -9,7 +9,7 @@ import '../../widgets/notebook_paper.dart';
 import '../../widgets/notebook_theme.dart';
 import 'mission_brief.dart';
 import 'selection_page.dart';
-import 'mission_history_screen.dart';
+import 'mission_record_list_screen.dart';
 
 /// 미션하기: 업종별 미션 목록 → 미션 설명 → 시작하면 연습 화면 위에 미션 배너가 붙습니다.
 class MissionSelectScreen extends StatelessWidget {
@@ -148,7 +148,7 @@ class MissionSelectScreen extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
               onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const MissionHistoryScreen()),
+                MaterialPageRoute(builder: (_) => const MissionRecordListScreen()),
               ),
               icon: const Icon(Icons.history),
               label: const Text('내 미션 기록 보기'),

@@ -11,7 +11,6 @@ import '../../data/models.dart';
 import '../../widgets/notebook_paper.dart';
 import '../../widgets/stat_widgets.dart';
 import 'mission_detail_stats_screen.dart';
-import 'mission_record_list_screen.dart';
 
 /// F-MS04 내 미션 기록(어르신용 한 화면).
 /// 성공 도장, 처음보다 빨라진 시간, 조금 어려운 단계, 나에게 맞는 방법을 보여 준다.
@@ -63,9 +62,9 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
         touchCount = touchStat?.total ?? 0;
     if (voiceCount > 0 && touchCount > 0) {
       return (
-        inputComparison(voiceStat!, touchStat!),
-        '말로 $voiceCount번 · 버튼으로 $touchCount번 도전',
-        Icons.compare_arrows,
+      inputComparison(voiceStat!, touchStat!),
+      '말로 $voiceCount번 · 버튼으로 $touchCount번 도전',
+      Icons.compare_arrows,
       );
     }
     if (voiceCount == 0 && touchCount > 0) {
@@ -172,50 +171,50 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
       child: recent.isEmpty
           ? const RecordText('아직 표시할 도장이 없어요.')
           : LayoutBuilder(
-              builder: (context, box) {
-                final scaler = MediaQuery.textScalerOf(context);
-                final diameter = box.maxWidth < 325 ? 36.0 : 40.0;
-                final cell = math.max(diameter, scaler.scale(36));
-                final gap = math.max(4.0, diameter + 12 - cell);
-                final preferred = math.max(cell + gap, scaler.scale(50));
-                final columns = ((box.maxWidth + gap) / preferred)
-                    .floor()
-                    .clamp(1, 5);
-                // 짧은 기록은 한 묶음으로, 다섯 개부터는 같은 폭의 열로 배치한다.
-                final compact = recent.length < 5;
-                final slots = math.min(columns, recent.length);
-                final width = compact
-                    ? math.min(box.maxWidth, slots * cell + (slots - 1) * gap)
-                    : box.maxWidth;
-                final slotWidth = (width - (slots - 1) * gap) / slots;
-                return Align(
-                  alignment: Alignment.center,
-                  child: SizedBox(
-                    width: width,
-                    child: Wrap(
-                      spacing: gap,
-                      runSpacing: 10,
-                      children: [
-                        for (final (index, attempt) in recent.indexed)
-                          SizedBox(
-                            width: slotWidth,
-                            child: _ResultStamp(
-                              key: ValueKey((
-                                attempt.date,
-                                index,
-                                attempt.success,
-                              )),
-                              index: index,
-                              success: attempt.success,
-                              diameter: diameter,
-                            ),
-                          ),
-                      ],
+        builder: (context, box) {
+          final scaler = MediaQuery.textScalerOf(context);
+          final diameter = box.maxWidth < 325 ? 36.0 : 40.0;
+          final cell = math.max(diameter, scaler.scale(36));
+          final gap = math.max(4.0, diameter + 12 - cell);
+          final preferred = math.max(cell + gap, scaler.scale(50));
+          final columns = ((box.maxWidth + gap) / preferred)
+              .floor()
+              .clamp(1, 5);
+          // 짧은 기록은 한 묶음으로, 다섯 개부터는 같은 폭의 열로 배치한다.
+          final compact = recent.length < 5;
+          final slots = math.min(columns, recent.length);
+          final width = compact
+              ? math.min(box.maxWidth, slots * cell + (slots - 1) * gap)
+              : box.maxWidth;
+          final slotWidth = (width - (slots - 1) * gap) / slots;
+          return Align(
+            alignment: Alignment.center,
+            child: SizedBox(
+              width: width,
+              child: Wrap(
+                spacing: gap,
+                runSpacing: 10,
+                children: [
+                  for (final (index, attempt) in recent.indexed)
+                    SizedBox(
+                      width: slotWidth,
+                      child: _ResultStamp(
+                        key: ValueKey((
+                        attempt.date,
+                        index,
+                        attempt.success,
+                        )),
+                        index: index,
+                        success: attempt.success,
+                        diameter: diameter,
+                      ),
                     ),
-                  ),
-                );
-              },
+                ],
+              ),
             ),
+          );
+        },
+      ),
     );
   }
 
@@ -286,98 +285,88 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
     final member = _member;
     final guide = member == null
         ? '로그인하면 미션 기록이 남아요.'
-        : '${member.name} 님의 미션 기록이에요.';
+        : '${member.name} 님의 미션 통계예요.';
     return RecordPage(
-      title: '내 미션 기록',
+      title: '미션 통계',
       guide: guide,
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         child: member == null
             ? _message('로그인 없이 둘러보는 중이에요.\n로그인하고 미션을 하면\n여기에 기록이 쌓여요.')
             : FutureBuilder<MissionStats?>(
-                future: _future,
-                builder: (context, snapshot) {
-                  final loaded =
-                      snapshot.connectionState == ConnectionState.done;
-                  final s = loaded ? snapshot.data : null;
-                  final times = RecentMissionTimes(s?.recent ?? const []);
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 4,
-                        children: [
-                          RecordFilter(
-                            value: _type,
-                            includeAll: true,
-                            onChanged: _pick,
-                          ),
-                          if (s != null)
-                            TextButton.icon(
-                              style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 5,
-                                ),
-                                minimumSize: const Size(48, 48),
-                              ),
-                              icon: const Icon(
-                                Icons.volume_up_outlined,
-                                size: 22,
-                              ),
-                              label: const RecordText('읽어 주기'),
-                              onPressed: () => voice.speak(_summary(s, times)),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-                      if (!loaded)
-                        const Center(child: CircularProgressIndicator())
-                      else if (s == null)
-                        _message('기록을 불러오지 못했어요.\n잠시 후 다시 눌러 주세요.', retry: true)
-                      else ...[
-                        RecordText(
-                          '${member.name} 님의 연습 결과',
-                          style: const TextStyle(
-                            fontSize: 17,
-                            color: statMuted,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        _counts(s),
-                        const Divider(height: 34, color: NotebookPaper.rule),
-                        if (s.total == 0)
-                          _message('아직 도전한 미션이 없어요.\n미션을 하나 골라 시작해 보세요.')
-                        else ...[
-                          _stamps(times.attempts),
-                          const Divider(height: 32, color: NotebookPaper.rule),
-                          SuccessTimeSection(times),
-                          const SizedBox(height: 22),
-                          _advice(s),
-                        ],
-                        const SizedBox(height: 18),
-                        OutlinedButton.icon(
-                          onPressed: _showDetails,
-                          icon: const Icon(Icons.bar_chart),
-                          label: const RecordText('자세한 통계 보기'),
-                        ),
-                      ],
-                      const SizedBox(height: 8),
+          future: _future,
+          builder: (context, snapshot) {
+            final loaded =
+                snapshot.connectionState == ConnectionState.done;
+            final s = loaded ? snapshot.data : null;
+            final times = RecentMissionTimes(s?.recent ?? const []);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    RecordFilter(
+                      value: _type,
+                      includeAll: true,
+                      onChanged: _pick,
+                    ),
+                    if (s != null)
                       TextButton.icon(
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const MissionRecordListScreen(),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
                           ),
+                          minimumSize: const Size(48, 48),
                         ),
-                        icon: const Icon(Icons.history),
-                        label: const RecordText('지난 기록 모두 보기'),
+                        icon: const Icon(
+                          Icons.volume_up_outlined,
+                          size: 22,
+                        ),
+                        label: const RecordText('읽어 주기'),
+                        onPressed: () => voice.speak(_summary(s, times)),
                       ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                if (!loaded)
+                  const Center(child: CircularProgressIndicator())
+                else if (s == null)
+                  _message('기록을 불러오지 못했어요.\n잠시 후 다시 눌러 주세요.', retry: true)
+                else ...[
+                    RecordText(
+                      '${member.name} 님의 연습 결과',
+                      style: const TextStyle(
+                        fontSize: 17,
+                        color: statMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _counts(s),
+                    const Divider(height: 34, color: NotebookPaper.rule),
+                    if (s.total == 0)
+                      _message('아직 도전한 미션이 없어요.\n미션을 하나 골라 시작해 보세요.')
+                    else ...[
+                      _stamps(times.attempts),
+                      const Divider(height: 32, color: NotebookPaper.rule),
+                      SuccessTimeSection(times),
+                      const SizedBox(height: 22),
+                      _advice(s),
                     ],
-                  );
-                },
-              ),
+                    const SizedBox(height: 18),
+                    OutlinedButton.icon(
+                      onPressed: _showDetails,
+                      icon: const Icon(Icons.bar_chart),
+                      label: const RecordText('자세한 통계 보기'),
+                    ),
+                  ],
+              ],
+            );
+          },
+        ),
       ),
     );
   }
