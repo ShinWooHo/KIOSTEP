@@ -39,16 +39,21 @@ void main() {
   });
 
   testWidgets('사진이 없으면 이모지를 보여 준다', (tester) async {
-    final whopper = FastfoodBrand.burgerking.burger('whopper')!;
+    // 실제 메뉴는 사진이 계속 늘어나므로, 사진 파일이 절대 없는 가짜 메뉴로 확인한다.
+    const noPhoto = FoodItem('no-photo-test-item', '사진 없는 메뉴', 0, '🍔');
+    expect(
+      FoodPhoto.path(FastfoodBrand.burgerking, noPhoto),
+      'assets/fastfood/burgerking/no-photo-test-item.png',
+    );
     await tester.pumpWidget(
       MaterialApp(
         home: Center(
-          child: FoodPhoto(brand: FastfoodBrand.burgerking, item: whopper),
+          child: FoodPhoto(brand: FastfoodBrand.burgerking, item: noPhoto),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text(whopper.emoji), findsOneWidget);
+    expect(find.text(noPhoto.emoji), findsOneWidget);
     expect(tester.getSize(find.byType(FoodPhoto)), const Size(76, 76));
     expect(tester.takeException(), isNull);
   });
