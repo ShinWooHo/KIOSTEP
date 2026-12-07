@@ -13,6 +13,7 @@ import java.util.List;
  * train: 이 미션에서 산 기차표(기차 미션이 아니면 null)
  * hospital: 병원 미션에서 한 일(병원 미션이 아니면 null)
  * answer: 패스트푸드·영화관·공항 미션에서 한 일을 "값|값|값"으로 적은 글(그 밖에는 null)
+ * missionTitle, missionGoal, placeName: 기록 화면에 보여 줄 미션 제목, 목표 문장, 가게 이름(없으면 null)
  */
 public record MissionResultRequest(
         Long memberId,
@@ -26,8 +27,20 @@ public record MissionResultRequest(
         @Valid @Size(max = 30) List<Step> steps,
         @Valid TrainTicket train,
         @Valid HospitalVisit hospital,
-        @Size(max = 300) String answer
+        @Size(max = 300) String answer,
+        @Size(max = 100) String missionTitle,
+        @Size(max = 300) String missionGoal,
+        @Size(max = 30) String placeName
 ) {
+
+    /** 미션 제목·목표·가게 없이 저장할 때(예전 앱, 테스트). */
+    public MissionResultRequest(Long memberId, String missionId, String businessType,
+                                Boolean success, int elapsedSec, String failReason,
+                                Long cafeOrderId, String inputMode, List<Step> steps,
+                                TrainTicket train, HospitalVisit hospital, String answer) {
+        this(memberId, missionId, businessType, success, elapsedSec, failReason,
+                cafeOrderId, inputMode, steps, train, hospital, answer, null, null, null);
+    }
 
     /** 패스트푸드·영화관·공항이 아닌 결과(카페, 기차, 병원). */
     public MissionResultRequest(Long memberId, String missionId, String businessType,

@@ -108,6 +108,28 @@ class MissionServiceTest {
     }
 
     @Test
+    void F_MS02_기록에_미션_내용과_가게와_단계별_기록이_함께_온다() {
+        Long me = memberService.signup(
+                new SignupRequest("detailme", "pw1234", "상세회원", null)).memberId();
+        missionService.saveResult(new MissionResultRequest(
+                me, "ai-fastfood-1", "fastfood", false, 80, "콜라를 골라야 해요.", null, "TOUCH",
+                List.of(new MissionResultRequest.Step("메뉴", 5000, 0, 2, 0, 0),
+                        new MissionResultRequest.Step("음료", 3000, 1, 1, 0, 0)),
+                null, null, null, "불고기버거 세트", "불고기버거 세트를 콜라로 포장해 가세요.", "버거킹"));
+
+        MissionResultResponse r = missionService.getResults(me).get(0);
+
+        assertThat(r.businessType()).isEqualTo("fastfood");
+        assertThat(r.missionTitle()).isEqualTo("불고기버거 세트");
+        assertThat(r.missionGoal()).isEqualTo("불고기버거 세트를 콜라로 포장해 가세요.");
+        assertThat(r.placeName()).isEqualTo("버거킹");
+        assertThat(r.createdAt()).isNotNull();
+        assertThat(r.steps()).extracting(MissionResultResponse.Step::order,
+                        MissionResultResponse.Step::name, MissionResultResponse.Step::mistakeCount)
+                .containsExactly(tuple(1, "메뉴", 0), tuple(2, "음료", 1));
+    }
+
+    @Test
     void F_MS01_없는_주문과는_연결할_수_없다() {
         assertThatThrownBy(() -> missionService.saveResult(new MissionResultRequest(
                 null, "cafe1", "cafe", true, 10, null, 999_999L)))

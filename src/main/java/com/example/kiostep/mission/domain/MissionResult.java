@@ -37,9 +37,21 @@ public class MissionResult {
     @Column(nullable = false, length = 30)
     private String missionId;
 
-    /** 업종(cafe / train / hospital). */
+    /** 업종(cafe / train / hospital / fastfood / cinema / airport). */
     @Column(nullable = false, length = 20)
     private String businessType;
+
+    /** 미션 제목. 예전 기록이거나 앱이 보내지 않았으면 null. */
+    @Column(length = 100)
+    private String missionTitle;
+
+    /** 미션 목표 문장(연습 중 화면 위에 보이던 글). 예전 기록이면 null. */
+    @Column(length = 300)
+    private String missionGoal;
+
+    /** 미션을 한 가게(예: 메가MGC커피, 버거킹). 가게가 따로 없는 업종이면 null. */
+    @Column(length = 30)
+    private String placeName;
 
     private boolean success;
 
@@ -62,7 +74,8 @@ public class MissionResult {
 
     public MissionResult(Member member, String missionId, String businessType,
                          boolean success, int elapsedSec, String failReason,
-                         CafeOrder cafeOrder, String inputMOde) {
+                         CafeOrder cafeOrder, String inputMode,
+                         String missionTitle, String missionGoal, String placeName) {
         this.member = member;
         this.missionId = missionId;
         this.businessType = businessType;
@@ -70,7 +83,10 @@ public class MissionResult {
         this.elapsedSec = elapsedSec;
         this.failReason = failReason;
         this.cafeOrder = cafeOrder;
-        this.inputMode = inputMOde;
+        this.inputMode = inputMode;
+        this.missionTitle = missionTitle;
+        this.missionGoal = missionGoal;
+        this.placeName = placeName;
         this.createdAt = LocalDateTime.now();
     }
 }
