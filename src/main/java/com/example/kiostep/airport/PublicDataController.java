@@ -1,6 +1,7 @@
 package com.example.kiostep.airport;
 
 import com.example.kiostep.cinema.CinemaService;
+import com.example.kiostep.cinema.CinemaSchedule;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
@@ -30,12 +31,10 @@ public class PublicDataController {
         return airportService.getFlights(lang);
     }
 
-    /** F-V01 오늘의 상영작과 상영 시작 시각. 공공데이터를 못 받으면 넣어 둔 목록(source = builtin). */
-    @Operation(summary = "영화관: 상영작(일별 박스오피스)과 상영 시각")
+    /** F-V01 실제 작품 정보에 연습용 회차와 2D 관람료를 붙인다. */
+    @Operation(summary = "영화관: 영화별 연습 시간표, 상영관, 예매 가능 여부와 1인 요금")
     @GetMapping("/cinema/movies")
-    public Movies movies() {
-        return new Movies(cinemaService.getMovies(), CinemaService.SHOW_TIMES);
+    public CinemaSchedule movies() {
+        return cinemaService.schedule();
     }
-
-    public record Movies(List<CinemaService.Movie> movies, List<String> times) {}
 }

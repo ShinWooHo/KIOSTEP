@@ -2,6 +2,7 @@ package com.example.kiostep.mission.service;
 
 import com.example.kiostep.airport.AirportService;
 import com.example.kiostep.cinema.CinemaService;
+import com.example.kiostep.cinema.CinemaSchedule;
 import com.example.kiostep.credit.service.CreditService;
 import com.example.kiostep.member.domain.Member;
 import com.example.kiostep.member.repository.MemberRepository;
@@ -15,7 +16,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * F-MS03 패스트푸드·영화관·공항 미션 만들기.
@@ -117,9 +120,15 @@ public class ExtraMissionGenerator {
 
     public GeneratedMissionResponse generateCinema(Long memberId, boolean daily) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
-        List<CinemaService.Movie> movies = cinemaService.getMovies();
-        CinemaService.Movie movie = movies.get(random.nextInt(movies.size()));
-        String time = CinemaService.SHOW_TIMES.get(random.nextInt(CinemaService.SHOW_TIMES.size()));
+        var choices = cinemaService.schedule().missionChoices();
+        if (choices.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "저장된 영화가 없어 미션을 만들 수 없습니다. 영화 수집 후 다시 시도해 주세요.");
+        }
+        CinemaSchedule.Choice choice = choices.get(random.nextInt(choices.size()));
+        CinemaSchedule.Film movie = choice.film();
+        CinemaSchedule.Screening screening = choice.screening();
+        String time = screening.time();
         int level = random.nextInt(3);
         // 쉬움: 일반 1명. 보통: 경로 2명(경로 우대 요금 고르기). 어려움: 일반 1명과 청소년 1명.
         int adults = level == 1 ? 0 : 1;
@@ -127,6 +136,7 @@ public class ExtraMissionGenerator {
         int seniors = level == 1 ? 2 : 0;
         String people = peopleText(adults, teens, seniors);
 
+        int totalPrice = screening.total(adults, teens, seniors);
         String goal = "'" + movie.title() + "' " + timeText(time) + " 상영을 " + people + "으로 예매하세요.";
         List<String> texts = List.of("'" + movie.title() + "' 보기", timeText(time) + " 상영", people,
                 "자리 " + (adults + teens + seniors) + "개 고르기");
@@ -136,12 +146,16 @@ public class ExtraMissionGenerator {
             hints.add("인원 화면에서 일반이 아니라 \"경로\"를 올리세요. 값이 싸져요.");
         }
         hints.add("자리는 사람 수만큼 눌러야 다음으로 갈 수 있어요. 회색 자리는 이미 팔린 자리예요.");
+        hints.add("결제 전에 총액이 " + String.format(java.util.Locale.KOREA, "%,d원", totalPrice) + "인지 확인하세요.");
 
         String answer = String.join("|", movie.title(), time,
                 String.valueOf(adults), String.valueOf(teens), String.valueOf(seniors));
         Map<String, Object> spec = new LinkedHashMap<>();
         spec.put("movie", movie.title());
         spec.put("time", time);
+        spec.put("showDate", movie.showDate());
+        spec.put("hall", movie.hall());
+        spec.put("totalPrice", totalPrice);
         spec.put("adults", adults);
         spec.put("teens", teens);
         spec.put("seniors", seniors);

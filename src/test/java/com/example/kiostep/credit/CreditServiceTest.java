@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
+import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -325,6 +326,10 @@ class CreditServiceTest {
     }
 
     @Test
+    @Sql(statements = """
+            insert into cinema_movie (snapshot_date, rank_no, title, open_date, audience, poster_url)
+            values ('2026-11-10', 1, '미션 검증 영화', '2026-11-01', 300, 'https://image.tmdb.org/t/p/w500/test.jpg');
+            """)
     void F_CR02_패스트푸드_영화관_공항_오늘의_미션도_정답대로_하면_크레딧을_받는다() {
         Long fast = member("credit20", 0);
         Long cinema = member("credit21", 0);
@@ -334,7 +339,7 @@ class CreditServiceTest {
         GeneratedMissionResponse c = extraMissionGenerator.generateCinema(cinema, true);
         GeneratedMissionResponse a = extraMissionGenerator.generateAirport(airport, true);
         assertThat(List.of(f.credit(), c.credit(), a.credit())).containsOnly(100);
-        // 공공데이터 인증키가 없는 테스트에서는 서버에 넣어 둔 영화·출발편으로 미션을 만든다.
+        // 영화 미션은 외부 API 없이 테스트 DB의 작품으로 만든다.
         assertThat(c.extra().texts()).isNotEmpty();
         assertThat(a.goal()).contains("체크인");
 
