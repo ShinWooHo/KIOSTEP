@@ -1,10 +1,38 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kiostep_app/core/app_settings.dart';
+import 'package:kiostep_app/core/app_theme.dart';
 import 'package:kiostep_app/core/voice_service.dart';
 import 'package:kiostep_app/main.dart';
+import 'package:kiostep_app/widgets/notebook_paper.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('큰 글씨로 연습 중 설정을 열어도 돌아오면 가게 테마가 유지된다', (tester) async {
+    voice = FakeVoiceService();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      KioStepApp(settings: AppSettings()..setTextScale(1.4)),
+    );
+    for (final label in ['시작하기', '로그인 없이 둘러보기', '카페', '연습하기']) {
+      final target = find.text(label);
+      await tester.ensureVisible(target);
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+    Color primary(String title) =>
+        Theme.of(tester.element(find.text(title))).colorScheme.primary;
+    expect(primary('☕ 카페 고르기'), AppTheme.primary);
+    await tester.tap(find.byTooltip('글씨 크기 설정'));
+    await tester.pumpAndSettle();
+    expect(primary('환경설정'), NotebookPaper.pen);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(primary('☕ 카페 고르기'), AppTheme.primary);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('가로로 짧은 큰 글씨 화면에서도 첫 화면을 스크롤해 가입할 수 있다', (tester) async {
     voice = FakeVoiceService();
     tester.view.devicePixelRatio = 1;

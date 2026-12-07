@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/app_theme.dart';
 import '../../core/practice_flow.dart';
 import '../../data/models.dart';
-import '../../widgets/big_choice_button.dart';
 import '../../widgets/kiosk_scaffold.dart';
+import '../../widgets/notebook_theme.dart';
+import 'practice_mode_panel.dart';
 import '../../data/cafe_kiosk_layout.dart';
 import '../../data/mission_models.dart';
 import '../airport/airport_kiosk.dart';
@@ -20,7 +20,9 @@ import 'mission_select_screen.dart';
 /// 카페는 어느 카페인지부터 고른다. 카페가 정해진 미션을 하는 중이면 그 카페로 바로 들어간다.
 Widget practiceFirstScreen(BusinessType type) => switch (type) {
   BusinessType.train => const TrainStartScreen(),
-  BusinessType.cafe => switch (CafeBrand.byId(currentMission.value?.cafeBrand)) {
+  BusinessType.cafe => switch (CafeBrand.byId(
+    currentMission.value?.cafeBrand,
+  )) {
     final brand? => CafeDiningScreen(brand: brand),
     null => const CafeBrandScreen(),
   },
@@ -46,7 +48,7 @@ Route<void> practiceModeRoute(BusinessType type, PracticeMode mode) =>
       ),
     };
 
-/// 업종을 고른 뒤 연습하기/미션하기를 고르는 화면 (로그인 없이 둘러볼 때).
+/// 홈과 둘러보기에서 같은 연습 방식을 고른다.
 class ModeSelectScreen extends StatelessWidget {
   const ModeSelectScreen({super.key, required this.type});
 
@@ -58,22 +60,17 @@ class ModeSelectScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return KioskScaffold(
-      title: '${type.emoji} ${type.label}',
-      guide: '연습하기와 미션하기 중 골라 주세요.',
-      showAd: true,
-      body: ListView(
-        padding: const EdgeInsets.all(AppTheme.pagePadding),
-        children: [
-          for (final mode in PracticeMode.values) ...[
-            BigChoiceButton(
-              label: mode.label,
-              subtitle: mode.description,
-              onTap: () => _start(context, mode),
-            ),
-            const SizedBox(height: 16),
-          ],
-        ],
+    return NotebookTheme(
+      child: KioskScaffold(
+        title: '연습 방식',
+        wrapTitle: true,
+        guide: '어떻게 연습할까요?',
+        showGuide: false,
+        showAd: true,
+        body: PracticeModePanel(
+          type: type,
+          onSelect: (mode) => _start(context, mode),
+        ),
       ),
     );
   }

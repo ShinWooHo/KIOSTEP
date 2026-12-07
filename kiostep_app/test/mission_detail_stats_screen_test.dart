@@ -23,10 +23,10 @@ class _FakeAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-      RequestOptions options,
-      Stream<Uint8List>? requestStream,
-      Future<void>? cancelFuture,
-      ) async {
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     asked = options;
     return ResponseBody.fromString(
       jsonEncode(body),
@@ -63,15 +63,23 @@ void main() {
     ],
     'byInput': [
       {
-        'mode': 'VOICE', 'total': 1, 'success': 1, 'avgSec': 40,
-        'mistakes': 0, 'voiceRetry': 2,
+        'mode': 'VOICE',
+        'total': 1,
+        'success': 1,
+        'avgSec': 40,
+        'mistakes': 0,
+        'voiceRetry': 2,
         'steps': [
           {'name': '메뉴', 'tries': 1, 'avgSec': 20.0, 'mistakes': 0},
         ],
       },
       {
-        'mode': 'TOUCH', 'total': 2, 'success': 1, 'avgSec': 85,
-        'mistakes': 5, 'voiceRetry': 0,
+        'mode': 'TOUCH',
+        'total': 2,
+        'success': 1,
+        'avgSec': 85,
+        'mistakes': 5,
+        'voiceRetry': 0,
         'steps': [
           {'name': '메뉴', 'tries': 2, 'avgSec': 35.0, 'mistakes': 2},
         ],
@@ -86,7 +94,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('자세한 통계: 요약 · 단계별 · 실수 · 말 vs 버튼 탭', (tester) async {
+  testWidgets('자세한 통계: 요약 · 단계별 · 실수 · 입력 방식 탭', (tester) async {
     voice = FakeVoiceService();
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
@@ -105,6 +113,7 @@ void main() {
         child: MaterialApp(
           theme: AppTheme.light(),
           home: MissionDetailStatsScreen(
+            type: BusinessType.cafe,
             repository: MissionRepository(
               dio: Dio()..httpClientAdapter = adapter,
             ),
@@ -115,11 +124,14 @@ void main() {
     await tester.pumpAndSettle();
 
     // 요약: 숫자 세 개, 꺾은선 그래프, 주별 성공률
-    expect(adapter.asked!.queryParameters, {'memberId': 1, 'businessType': 'cafe'});
+    expect(adapter.asked!.queryParameters, {
+      'memberId': 1,
+      'businessType': 'cafe',
+    });
     expect(find.text('3번'), findsOneWidget);
     expect(find.text('67%'), findsOneWidget);
     expect(find.text('1분 10초'), findsOneWidget);
-    expect(find.text('처음보다 1분 빨라졌어요'), findsOneWidget);
+    expect(find.text('이전보다 30초 짧게 걸렸어요.'), findsOneWidget);
     expect(find.byType(TimeLineChart), findsOneWidget);
     expect(find.text('100% (2/2)'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -138,9 +150,9 @@ void main() {
     expect(find.text('5번'), findsOneWidget); // 버튼으로 할 때 실수
     expect(tester.takeException(), isNull);
 
-    // 말 vs 버튼: 성공률·시간·실수 비교와 단계별 표
-    await tap(tester, '말 vs 버튼');
-    expect(find.text('말로 할 때 더 잘했어요'), findsOneWidget);
+    // 입력 방식: 성공률·시간·실수 비교와 단계별 표
+    await tap(tester, '입력 방식');
+    expect(find.text('말로 할 때 성공률이 높아요'), findsOneWidget);
     expect(find.text('말로 1번, 버튼으로 2번 해 봤어요'), findsOneWidget);
     expect(find.text('100% (1/1)'), findsOneWidget);
     expect(find.text('50% (1/2)'), findsOneWidget);
@@ -149,7 +161,42 @@ void main() {
     expect(tester.takeException(), isNull);
 
     // 업종을 바꾸면 그 업종으로 다시 묻는다.
+    await tap(tester, BusinessType.cafe.label);
     await tap(tester, BusinessType.train.label);
-    expect(adapter.asked!.queryParameters, {'memberId': 1, 'businessType': 'train'});
+    expect(adapter.asked!.queryParameters, {
+      'memberId': 1,
+      'businessType': 'train',
+    });
+  });
+
+  testWidgets('성공률 막대의 기준은 두 방식 중 큰 값이 아니라 100퍼센트다', (tester) async {
+    voice = FakeVoiceService();
+    AuthRepository.current = const Member(
+      memberId: 1,
+      loginId: 'tester',
+      name: '김연습',
+    );
+    addTearDown(() => AuthRepository.current = null);
+    final data = jsonDecode(jsonEncode(json)) as Map<String, dynamic>;
+    data['byInput'][0]['total'] = 2;
+    data['byInput'][1]['total'] = 4;
+    await tester.pumpWidget(
+      AppSettingsScope(
+        settings: AppSettings(),
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: MissionDetailStatsScreen(
+            repository: MissionRepository(
+              dio: Dio()..httpClientAdapter = _FakeAdapter(data),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tap(tester, '입력 방식');
+    final bars = tester.widgetList<StatBar>(find.byType(StatBar));
+    expect(bars.firstWhere((b) => b.value == '50% (1/2)').fraction, .5);
+    expect(bars.firstWhere((b) => b.value == '25% (1/4)').fraction, .25);
   });
 }

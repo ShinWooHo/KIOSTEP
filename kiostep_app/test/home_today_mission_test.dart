@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:math';
-import 'dart:ui' show Size;
+import 'dart:ui' show Offset, Size;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kiostep_app/core/app_settings.dart';
@@ -12,6 +12,7 @@ import 'package:kiostep_app/data/mission_repository.dart';
 import 'package:kiostep_app/data/mock/mock_missions.dart';
 import 'package:kiostep_app/data/models.dart';
 import 'package:kiostep_app/screens/common/home_screen.dart';
+import 'package:kiostep_app/screens/common/settings_screen.dart';
 import 'package:kiostep_app/widgets/notebook_paper.dart';
 import 'package:material_ui/material_ui.dart'
     show MaterialApp, MediaQuery, TextScaler;
@@ -206,24 +207,58 @@ void main() {
     expect(find.text('지금은 크레딧을 쌓을 수 없어요'), findsNothing);
     final ad = find.text('광고');
     final position = tester.getCenter(ad);
-    await tester.ensureVisible(find.text('크레딧샵'));
+    await tester.ensureVisible(find.text('공항'));
     await tester.pumpAndSettle();
     expect(tester.getCenter(ad), position);
+    await tap(tester, '메뉴');
     await tap(tester, '크레딧샵');
     expect(find.text('지금은 크레딧을 쌓을 수 없어요'), findsOneWidget);
     await tap(tester, '돌아가기');
     expect(find.text('크레딧샵 이용 안내'), findsNothing);
-    await tester.tap(find.byTooltip('내 크레딧 0 크레딧'));
-    await tester.pumpAndSettle();
+    await tap(tester, '메뉴');
+    expect(find.text('0 크레딧'), findsOneWidget);
+    await tap(tester, '크레딧샵');
     await tap(tester, '상점 둘러보기');
-    expect(find.text('🎁 크레딧샵'), findsOneWidget);
+    expect(find.text('크레딧샵'), findsOneWidget);
     expect(find.text('크레딧샵 이용 안내'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('작은 회원 홈에서 메뉴를 닫거나 설정에 다녀와도 같은 미션이 남는다', (tester) async {
+    await openHome(
+      tester, 107, _FixedRandom([1, 0]),
+      size: const Size(640, 1280), scale: 1.4,
+    );
+    final home = tester.state(find.byType(HomeScreen));
+    expect(tester.getCenter(find.text('키오스텝')).dx, closeTo(160, 1));
+    await tap(tester, '메뉴');
+    await tester.tapAt(const Offset(316, 300));
+    await tester.pumpAndSettle();
+    expect(find.text('환경설정'), findsNothing);
+
+    await tap(tester, '메뉴');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('환경설정'), findsNothing);
+
+    await tap(tester, '메뉴');
+    await tester.tap(find.text('환경설정'));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(find.byType(SettingsScreen), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    expect(find.text('환경설정'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(tester.state(find.byType(HomeScreen)), same(home));
+    expect(find.text('서울에서 대전까지'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('나이 확인이 만료된 회원은 상점에서 다시 확인할 수 있다', (tester) async {
     await openHome(tester, 105, _FixedRandom([2]), expired: true);
     expect(find.text('나이를 다시 확인해 주세요'), findsNothing);
+    await tap(tester, '메뉴');
     await tap(tester, '크레딧샵');
     expect(find.text('나이를 다시 확인해 주세요'), findsOneWidget);
     await tap(tester, '얼굴로 다시 확인하기');
@@ -234,9 +269,10 @@ void main() {
 
   testWidgets('나이 확인이 유효한 회원은 바로 크레딧샵으로 간다', (tester) async {
     await openHome(tester, 106, _FixedRandom([2]), verified: true);
+    await tap(tester, '메뉴');
     await tap(tester, '크레딧샵');
     expect(find.text('크레딧샵 이용 안내'), findsNothing);
-    expect(find.text('🎁 크레딧샵'), findsOneWidget);
+    expect(find.text('크레딧샵'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

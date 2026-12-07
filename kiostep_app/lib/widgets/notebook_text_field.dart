@@ -69,6 +69,8 @@ class _NotebookTextFieldState extends State<NotebookTextField> {
               fontWeight: FontWeight.w500,
             ),
             decoration: InputDecoration(
+              filled: true,
+              fillColor: Colors.white,
               enabledBorder: border,
               border: border,
               focusedBorder: const OutlineInputBorder(

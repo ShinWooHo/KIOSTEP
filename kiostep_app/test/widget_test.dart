@@ -221,17 +221,20 @@ void main() {
     expect(find.textContaining('매장에서 먹어요"를 고르세요'), findsOneWidget);
   });
 
-  testWidgets('로그인 없이 둘러보면 크레딧샵·미션 기록에서 로그인을 권한다', (tester) async {
+  testWidgets('로그인 없이 둘러보면 메뉴의 미션 기록·로그인하기에서 로그인을 권한다', (tester) async {
     await openApp(tester, phone);
     await tap(tester, '시작하기');
     await tap(tester, '로그인 없이 둘러보기');
-    await tap(tester, '크레딧샵');
-    expect(find.text('크레딧샵은 로그인하면 볼 수 있어요'), findsOneWidget);
-    await tap(tester, '나중에 할게요');
-    expect(find.text('오늘의 미션'), findsOneWidget);
+    await tap(tester, '메뉴');
+    // 비회원 메뉴에는 크레딧샵이 없고, 로그아웃 대신 로그인하기가 있다.
+    expect(find.text('크레딧샵'), findsNothing);
+    expect(find.text('로그아웃'), findsNothing);
     await tap(tester, '내 미션 기록');
     expect(find.text('내 미션 기록은 로그인하면 볼 수 있어요'), findsOneWidget);
-    await tap(tester, '로그인하러 가기');
+    await tap(tester, '나중에 할게요');
+    expect(find.text('오늘의 미션'), findsOneWidget);
+    await tap(tester, '메뉴');
+    await tap(tester, '로그인하기');
     expect(find.text('로그인 없이 둘러보기'), findsOneWidget); // 로그인 화면
     expect(tester.takeException(), isNull);
   });
@@ -260,22 +263,25 @@ void main() {
 
     expect(find.text('김연습님, 오늘의 미션에 도전해 보세요.'), findsOneWidget);
     expect(find.text('오늘의 미션'), findsOneWidget);
-    // 그 아래 업종 세 개가 한 줄에, 맨 아래에 미션 기록이 있다.
+    // 너비가 충분하면 한 줄에 세 업종이 들어간다.
     final cafeY = tester.getCenter(find.text('카페')).dy;
     expect(tester.getCenter(find.text('기차')).dy, cafeY);
     expect(tester.getCenter(find.text('병원')).dy, cafeY);
-    // 오른쪽 위에 가진 크레딧이 작게 보인다(F-CR01).
-    expect(find.byTooltip('내 크레딧 0 크레딧'), findsOneWidget);
+    expect(find.text('크레딧샵'), findsNothing);
+    expect(find.text('내 미션 기록'), findsNothing);
     final list = find.byType(Scrollable).first;
     final bannerPosition = tester.getCenter(find.text('광고'));
-    await tester.scrollUntilVisible(
-      find.text('내 미션 기록'),
-      300,
-      scrollable: list,
-    );
-    expect(find.text('크레딧샵'), findsOneWidget);
-    expect(find.text('내 미션 기록'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('공항'), 300, scrollable: list);
     expect(tester.getCenter(find.text('광고')), bannerPosition);
+    await tap(tester, '메뉴');
+    expect(find.text('김연습님'), findsOneWidget);
+    expect(find.text('0 크레딧'), findsOneWidget);
+    for (final label in ['크레딧샵', '내 미션 기록', '환경설정', '로그아웃']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    await tester.tap(find.byTooltip('메뉴 닫기'));
+    await tester.pumpAndSettle();
+    expect(find.text('로그아웃'), findsNothing);
     await tester.scrollUntilVisible(
       find.text('새 미션 받기'),
       -300,

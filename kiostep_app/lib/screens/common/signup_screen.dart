@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/auth_repository.dart';
 import '../../data/face_repository.dart';
 import '../../widgets/kiosk_scaffold.dart';
-import '../../widgets/notebook_sheet.dart';
+import '../../widgets/notebook_theme.dart';
 import '../../widgets/notebook_text_field.dart';
 import 'face_check_dialog.dart';
 import 'home_screen.dart';
@@ -32,8 +32,7 @@ class SignupScreen extends StatefulWidget {
 }
 
 class _SignupScreenState extends State<SignupScreen> {
-  late final AuthRepository _repository =
-      widget.repository ?? AuthRepository();
+  late final AuthRepository _repository = widget.repository ?? AuthRepository();
   final _name = TextEditingController();
   final _id = TextEditingController();
   final _pw = TextEditingController();
@@ -99,10 +98,11 @@ class _SignupScreenState extends State<SignupScreen> {
       final credit = verified
           ? '나이가 확인되어 미션을 깨면 크레딧이 쌓여요.'
           : '얼굴 인식이 되지 않아서 크레딧은 쌓을 수 없어요.';
-      await showDialog<void>(
+      await showNotebookDialog<void>(
         context: context,
         barrierDismissible: false,
         builder: (context) => AlertDialog(
+          scrollable: true,
           title: const Text('가입이 끝났어요'),
           content: Text(
             '$name 님, 환영합니다.\n$credit\n바로 시작할게요.',
@@ -133,61 +133,55 @@ class _SignupScreenState extends State<SignupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return KioskScaffold(
-      title: '회원가입',
-      guide: '이름과 아이디, 비밀번호, 출생연도를 적어 주세요.',
-      // 로그인 화면과 같은 흰 종이 모양. 글을 적는 화면이라 구멍과 밑줄 꾸밈은 뺀다.
-      notebook: true,
-      notebookPlain: true,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          NotebookTextField(label: '이름', controller: _name, enabled: !_busy),
-          const SizedBox(height: 16),
-          NotebookTextField(
-            label: '아이디 (4자 이상)',
-            controller: _id,
-            enabled: !_busy,
-          ),
-          const SizedBox(height: 16),
-          NotebookTextField(
-            label: '비밀번호 (4자 이상)',
-            controller: _pw,
-            enabled: !_busy,
-            password: true,
-          ),
-          const SizedBox(height: 16),
-          NotebookTextField(
-            label: '출생연도 (예: 1955)',
-            controller: _birthYear,
-            enabled: !_busy,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _signup(),
-          ),
-          if (_error != null) ...[
+    return NotebookTheme(
+      child: KioskScaffold(
+        title: '회원가입',
+        guide: '이름과 아이디, 비밀번호, 출생연도를 적어 주세요.',
+        // 로그인 화면과 같은 흰 종이 모양. 글을 적는 화면이라 구멍과 밑줄 꾸밈은 뺀다.
+        notebook: true,
+        notebookPlain: true,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            NotebookTextField(label: '이름', controller: _name, enabled: !_busy),
             const SizedBox(height: 16),
-            Text(
-              _error!,
-              style: TextStyle(
-                fontSize: 20,
-                color: Theme.of(context).colorScheme.error,
-              ),
+            NotebookTextField(
+              label: '아이디 (4자 이상)',
+              controller: _id,
+              enabled: !_busy,
             ),
+            const SizedBox(height: 16),
+            NotebookTextField(
+              label: '비밀번호 (4자 이상)',
+              controller: _pw,
+              enabled: !_busy,
+              password: true,
+            ),
+            const SizedBox(height: 16),
+            NotebookTextField(
+              label: '출생연도 (예: 1955)',
+              controller: _birthYear,
+              enabled: !_busy,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _signup(),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 16),
+              Text(
+                _error!,
+                style: TextStyle(
+                  fontSize: 20,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
+            ],
           ],
-        ],
-      ),
-      bottom: ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: NotebookSheet.blue,
-          foregroundColor: Colors.white,
-          shape: const RoundedRectangleBorder(
-            borderRadius: NotebookSheet.radius,
-          ),
-          elevation: 0,
         ),
-        onPressed: _busy ? null : _signup,
-        child: Text(_busy ? '가입하는 중…' : '가입하기'),
+        bottom: ElevatedButton(
+          onPressed: _busy ? null : _signup,
+          child: Text(_busy ? '가입하는 중…' : '가입하기'),
+        ),
       ),
     );
   }
