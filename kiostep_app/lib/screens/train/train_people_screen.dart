@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/tap_voice.dart';
 import '../../core/voice_match.dart';
+import '../../data/mission_tracker.dart';
 import '../../data/models.dart';
 import 'train_kiosk.dart';
 import 'train_list_screen.dart';
@@ -33,6 +34,9 @@ class TrainPeopleScreen extends StatefulWidget {
 class _TrainPeopleScreenState extends State<TrainPeopleScreen> {
   TrainBookingDraft get _draft => widget.draft;
 
+  /// 직접 고른 종류들. 처음 정해진 수(어른 1명)를 바꾸는 것은 실수가 아니다.
+  final Set<_Group> _picked = {};
+
   int _count(_Group g) => switch (g) {
     _Group.senior => _draft.seniors,
     _Group.adult => _draft.adults,
@@ -52,6 +56,9 @@ class _TrainPeopleScreenState extends State<TrainPeopleScreen> {
 
   /// 숫자 단추. "경로 2명을 선택했어요. 모두 3명이에요."
   void _pick(_Group g, int v) {
+    // 직접 고른 사람 수를 다른 수로 바꾸면 실수로 센다.
+    if (_picked.contains(g) && _count(g) != v) missionTracker.mistake();
+    _picked.add(g);
     setState(() => _setCount(g, v));
     final label = v == 0 ? '${g.spoken} 없음' : '${g.spoken} $v명';
     sayChoice(context, label,
@@ -71,10 +78,20 @@ class _TrainPeopleScreenState extends State<TrainPeopleScreen> {
     if (p.adults == null && p.children == null && p.seniors == null) {
       return false;
     }
+    final next = {
+      _Group.senior: (p.seniors ?? 0).clamp(0, 5),
+      _Group.adult: (p.adults ?? 0).clamp(0, 5),
+      _Group.child: (p.children ?? 0).clamp(0, 5),
+    };
+    // 직접 고른 사람 수가 말로 바뀌면 실수로 센다.
+    if (next.entries.any((e) => _picked.contains(e.key) && _count(e.key) != e.value)) {
+      missionTracker.mistake();
+    }
+    _picked.addAll(_Group.values);
     setState(() {
-      _draft.seniors = (p.seniors ?? 0).clamp(0, 5);
-      _draft.adults = (p.adults ?? 0).clamp(0, 5);
-      _draft.children = (p.children ?? 0).clamp(0, 5);
+      for (final e in next.entries) {
+        _setCount(e.key, e.value);
+      }
     });
     if (_draft.totalPeople == 0) {
       sayChoice(context, '', sentence: '몇 분인지 다시 말씀해 주세요.');

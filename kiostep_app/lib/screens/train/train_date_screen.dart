@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/tap_voice.dart';
 import '../../core/voice_match.dart';
+import '../../data/mission_tracker.dart';
 import '../../data/models.dart';
 import 'train_kind_screen.dart';
 import 'train_kiosk.dart';
@@ -59,6 +60,9 @@ class _TrainDateScreenState extends State<TrainDateScreen> {
     _month = DateTime(_draft.date!.year, _draft.date!.month);
   }
 
+  /// 날짜를 직접 골랐는지. 처음 정해진 날짜(오늘)를 바꾸는 것은 실수가 아니다.
+  bool _picked = false;
+
   bool get _canPrev => _month.isAfter(DateTime(_today.year, _today.month));
   bool get _canNext => _month.isBefore(DateTime(_last.year, _last.month));
 
@@ -68,6 +72,12 @@ class _TrainDateScreenState extends State<TrainDateScreen> {
         ? '오늘, '
         : (_sameDay(d, _days[1]) ? '내일, ' : '');
     sayChoice(context, '$when${spokenDate(d)}');
+    // 직접 고른 날짜를 다른 날로 바꾸면 실수로 센다.
+    final before = _draft.date;
+    if (_picked && before != null && !_sameDay(before, d)) {
+      missionTracker.mistake();
+    }
+    _picked = true;
     setState(() {
       _draft.date = d;
       _month = DateTime(d.year, d.month);

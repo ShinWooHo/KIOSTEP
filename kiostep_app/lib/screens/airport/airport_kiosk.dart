@@ -468,6 +468,12 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
   }
 
   void _pickSeat(String seat) {
+    // 직접 고른 자리를 다른 자리로 바꾸면 실수로 센다.
+    // 처음 자동으로 잡힌 자리([_assigned])를 바꾸는 것은 실수가 아니다.
+    final before = _c.seat;
+    if (before != null && before != _assigned && before != seat) {
+      countMistake('좌석');
+    }
     setState(() => _c.seat = seat);
     final kind = _kindText(seat);
     say(
@@ -577,7 +583,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
             '上一步',
           ])) {
         say(_t('', 'Going back.', '前の画面に戻ります。', '返回上一页。'));
-        goTo(step - 1);
+        goBack();
         return true;
       }
     }

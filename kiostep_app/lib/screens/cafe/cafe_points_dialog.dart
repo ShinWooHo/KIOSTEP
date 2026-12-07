@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/mission_tracker.dart';
 import '../../widgets/number_pad.dart';
 import 'cafe_widgets.dart';
 
@@ -142,6 +143,8 @@ class _PointsDialogState extends State<_PointsDialog> {
                   onBackspace: () {
                     sayTap(context, '지움');
                     if (_digits.isNotEmpty) {
+                      // 누른 번호를 지우면 잘못 누른 것이라 실수로 센다.
+                      missionTracker.mistake();
                       setState(
                         () =>
                             _digits = _digits.substring(0, _digits.length - 1),
@@ -150,6 +153,7 @@ class _PointsDialogState extends State<_PointsDialog> {
                   },
                   onClear: () {
                     sayTap(context, '전체 지움');
+                    if (_digits.isNotEmpty) missionTracker.mistake();
                     setState(() => _digits = '');
                   },
                 ),

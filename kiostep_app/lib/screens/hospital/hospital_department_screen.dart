@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/tap_voice.dart';
 import '../../core/voice_match.dart';
 import '../../data/hospital_models.dart';
+import '../../data/mission_tracker.dart';
 import '../../data/mock/mock_hospital_data.dart';
 import '../../widgets/big_choice_button.dart';
 import 'hospital_done_screen.dart';
@@ -21,6 +22,9 @@ class HospitalDepartmentScreen extends StatefulWidget {
 class _HospitalDepartmentScreenState extends State<HospitalDepartmentScreen> {
   void _pick(Department department) {
     sayChoice(context, department.name);
+    // 고른 진료과를 다른 과로 바꾸면 실수로 센다.
+    final before = widget.visit.department;
+    if (before != null && before.id != department.id) missionTracker.mistake();
     setState(() => widget.visit.department = department);
   }
 

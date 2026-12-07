@@ -109,6 +109,10 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
   ];
 
   void _toggleSeat(String seat) {
+    // 고른 자리를 풀거나, 다 고른 뒤 다른 자리로 바꾸면 실수로 센다.
+    if (_b.seats.contains(seat) || _b.seats.length >= _b.people) {
+      countMistake('좌석');
+    }
     setState(() {
       if (_b.seats.contains(seat)) {
         _b.seats.remove(seat);
@@ -149,10 +153,16 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
   }
 
   void _selectSeats(Iterable<String> seats) {
+    // 이미 고른 자리를 말로 다른 자리로 바꾸면 실수로 센다.
+    final next = seats.toList();
+    if (_b.seats.isNotEmpty &&
+        (_b.seats.length != next.length || !_b.seats.every(next.contains))) {
+      countMistake('좌석');
+    }
     setState(() {
       _b.seats
         ..clear()
-        ..addAll(seats);
+        ..addAll(next);
     });
     say('${_b.seats.join(', ')} 자리를 골랐어요.');
   }
