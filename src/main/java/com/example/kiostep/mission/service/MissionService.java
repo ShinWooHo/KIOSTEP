@@ -14,6 +14,8 @@ import com.example.kiostep.mission.repository.GeneratedMissionRepository;
 import com.example.kiostep.mission.repository.MissionResultRepository;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import com.example.kiostep.mission.repository.MissionStepLogRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -42,19 +44,20 @@ public class MissionService {
     public MissionResultResponse saveResult(MissionResultRequest request) {
         Member member = request.memberId() == null ? null
                 : memberRepository.findById(request.memberId())
-                        .orElseThrow(() -> new IllegalArgumentException(
-                                "없는 회원입니다: " + request.memberId()));
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "없는 회원입니다: " + request.memberId()));
         CafeOrder order = request.cafeOrderId() == null ? null
                 : orderRepository.findById(request.cafeOrderId())
-                        .orElseThrow(() -> new IllegalArgumentException(
-                                "없는 주문입니다: " + request.cafeOrderId()));
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "없는 주문입니다: " + request.cafeOrderId()));
 
         // 성공한 기록에는 실패 이유를 남기지 않는다.
         String failReason = request.success() ? null : request.failReason();
 
         MissionResult result = resultRepository.save(new MissionResult(
                 member, request.missionId(), request.businessType(),
-                request.success(), request.elapsedSec(), failReason, order, request.inputMode()));
+                request.success(), request.elapsedSec(), failReason, order, request.inputMode(),
+                request.missionTitle(), request.missionGoal(), request.placeName()));
 
         // 단계 기록은 보낸 순서대로 1, 2, 3... 번호를 붙여 저장한다.
         List<MissionResultRequest.Step> steps =
@@ -154,10 +157,21 @@ public class MissionService {
                 && member.getBirthYear() % 100 == visit.birthYy();
     }
 
-    /** F-MS02 한 회원의 미션 기록을 최근 것부터 돌려준다. */
+    /** F-MS02 한 회원의 미션 기록을 최근 것부터, 단계별 기록과 함께 돌려준다. */
     @Transactional(readOnly = true)
     public List<MissionResultResponse> getResults(Long memberId) {
-        return resultRepository.findByMemberIdOrderByIdDesc(memberId)
-                .stream().map(MissionResultResponse::from).toList();
+        List<MissionResult> results = resultRepository.findByMemberIdOrderByIdDesc(memberId);
+        if (results.isEmpty()) {
+            return List.of();
+        }
+        // 단계 기록은 한 번에 읽어 미션 기록마다 나눈다.
+        Map<Long, List<MissionStepLog>> steps = stepLogRepository
+                .findByMissionResultIdInOrderByStepOrderAsc(
+                        results.stream().map(MissionResult::getId).toList())
+                .stream()
+                .collect(Collectors.groupingBy(s -> s.getMissionResult().getId()));
+        return results.stream()
+                .map(r -> MissionResultResponse.from(r, steps.getOrDefault(r.getId(), List.of())))
+                .toList();
     }
 }
