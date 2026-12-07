@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/auth_repository.dart';
 import '../../widgets/kiosk_scaffold.dart';
-import '../../widgets/notebook_sheet.dart';
+import '../../widgets/notebook_theme.dart';
 import '../../widgets/notebook_text_field.dart';
 import 'home_screen.dart';
 
@@ -72,57 +72,50 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return KioskScaffold(
-      title: '로그인',
-      guide: '아이디와 비밀번호를 입력해 주세요.',
-      notebook: true,
-      // 글을 적는 화면이라 종이의 구멍과 밑줄 꾸밈은 뺀다.
-      notebookPlain: true,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          NotebookTextField(label: '아이디', controller: _id, enabled: !_busy),
-          const SizedBox(height: 16),
-          NotebookTextField(
-            label: '비밀번호',
-            controller: _pw,
-            enabled: !_busy,
-            password: true,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _login(),
-          ),
-          if (_error != null) ...[
+    return NotebookTheme(
+      child: KioskScaffold(
+        title: '로그인',
+        guide: '아이디와 비밀번호를 입력해 주세요.',
+        notebook: true,
+        // 글을 적는 화면이라 종이의 구멍과 밑줄 꾸밈은 뺀다.
+        notebookPlain: true,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            NotebookTextField(label: '아이디', controller: _id, enabled: !_busy),
             const SizedBox(height: 16),
-            Text(
-              _error!,
-              style: TextStyle(
-                fontSize: 20,
-                color: Theme.of(context).colorScheme.error,
+            NotebookTextField(
+              label: '비밀번호',
+              controller: _pw,
+              enabled: !_busy,
+              password: true,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _login(),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 16),
+              Text(
+                _error!,
+                style: TextStyle(
+                  fontSize: 20,
+                  color: Theme.of(context).colorScheme.error,
+                ),
               ),
+            ],
+            const SizedBox(height: 24),
+            TextButton(
+              style: TextButton.styleFrom(
+                minimumSize: const Size.fromHeight(56),
+              ),
+              onPressed: _busy ? null : _browse,
+              child: const Text('로그인 없이 둘러보기', style: TextStyle(fontSize: 20)),
             ),
           ],
-          const SizedBox(height: 24),
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: NotebookSheet.blue,
-              minimumSize: const Size.fromHeight(56),
-            ),
-            onPressed: _busy ? null : _browse,
-            child: const Text('로그인 없이 둘러보기', style: TextStyle(fontSize: 20)),
-          ),
-        ],
-      ),
-      bottom: ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: NotebookSheet.blue,
-          foregroundColor: Colors.white,
-          shape: const RoundedRectangleBorder(
-            borderRadius: NotebookSheet.radius,
-          ),
-          elevation: 0,
         ),
-        onPressed: _busy ? null : _login,
-        child: Text(_busy ? '확인하는 중…' : '로그인'),
+        bottom: ElevatedButton(
+          onPressed: _busy ? null : _login,
+          child: Text(_busy ? '확인하는 중…' : '로그인'),
+        ),
       ),
     );
   }

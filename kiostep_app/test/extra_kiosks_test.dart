@@ -14,7 +14,8 @@ import 'package:kiostep_app/screens/airport/airport_kiosk.dart';
 import 'package:kiostep_app/screens/cinema/cinema_kiosk.dart';
 import 'package:kiostep_app/screens/common/settings_screen.dart';
 import 'package:kiostep_app/screens/fastfood/fastfood_kiosk.dart';
-import 'package:material_ui/material_ui.dart' show MaterialApp, Slider, Widget;
+import 'package:material_ui/material_ui.dart'
+    show MaterialApp, MediaQuery, Slider, Text, TextScaler, Widget;
 
 /// 마이크를 누르면 정해 둔 말을 들은 것으로 한다.
 class _SpeakingVoice extends FakeVoiceService {
@@ -36,11 +37,13 @@ void main() {
     WidgetTester tester,
     Widget screen, {
     Mission? mission,
+    Size size = const Size(384, 832),
+    double scale = 1,
   }) async {
     speaking = _SpeakingVoice();
     voice = speaking;
     settings = AppSettings();
-    tester.view.physicalSize = const Size(768, 1664);
+    tester.view.physicalSize = size * 2;
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
     addTearDown(() {
@@ -51,7 +54,15 @@ void main() {
     await tester.pumpWidget(
       AppSettingsScope(
         settings: settings,
-        child: MaterialApp(theme: AppTheme.light(), home: screen),
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: screen,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -136,6 +147,37 @@ void main() {
   });
 
   group('영화관', () {
+    testWidgets('작은 화면의 잔여석과 좌석표가 일치하고 선택한 좌석이 발권된다', (tester) async {
+      await open(
+        tester,
+        const CinemaKiosk(),
+        size: const Size(320, 680),
+        scale: 1.4,
+      );
+      await tap(tester, find.text('명량'));
+      final availableText = tester
+          .widget<Text>(find.textContaining('잔여').first)
+          .data!;
+      final count = int.parse(
+        RegExp(r'\d+').firstMatch(availableText)!.group(0)!,
+      );
+      await tap(tester, find.text('10:20'));
+      await tap(tester, find.text('일반 1명 · 자리 고르기'));
+      final seats = find.bySemanticsLabel(RegExp(r'^[A-F][1-8] 자리$'));
+      expect(seats, findsNWidgets(count));
+      final selected = tester.getSemantics(seats.first).label.split(' ').first;
+      await tap(tester, seats.first);
+      await tap(tester, find.text('1석 · 결제하기'));
+      expect(find.text(selected), findsOneWidget);
+      await tap(tester, find.text('카드 결제'));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text('입장권 (연습)'), findsOneWidget);
+      expect(find.text(selected), findsOneWidget);
+      expect(find.text('14,000원'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('경로 2명으로 바꾸고 자리를 2개 골라 예매하면 미션 성공', (tester) async {
       await open(tester, const CinemaKiosk(), mission: _mock('cine2'));
       await tap(tester, find.text('명량'));

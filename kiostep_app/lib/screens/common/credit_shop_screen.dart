@@ -1,39 +1,66 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/app_theme.dart';
 import '../../core/format.dart';
 import '../../data/credit_repository.dart';
-import '../../widgets/kiosk_scaffold.dart';
+import '../../widgets/notebook_paper.dart';
+import '../../widgets/notebook_theme.dart';
+import '../../widgets/stat_widgets.dart'
+    show RecordPage, RecordText, statGreen, statOrange;
+import 'face_check_dialog.dart';
 
-/// F-CR03 크레딧샵. 모은 크레딧을 교환권(네이버페이, GS25)으로 바꾸고, 바꾼 교환권을 본다.
-/// 시연용이라 교환권 번호는 가짜이고 실제로 쓸 수는 없다.
+part 'credit_shop_dialogs.dart';
+
+typedef _Voucher = ({String name, String? code, DateTime? date});
+
+const _heading = TextStyle(
+  fontSize: 22,
+  fontWeight: FontWeight.w800,
+  color: NotebookPaper.ink,
+);
+const _name = TextStyle(
+  fontSize: 19,
+  fontWeight: FontWeight.w700,
+  color: NotebookPaper.ink,
+);
+const _detail = TextStyle(
+  fontSize: 17,
+  height: 1.4,
+  color: NotebookPaper.mutedInk,
+);
+const _demo = '연습용 교환권으로 실제 매장에서는 사용할 수 없어요.';
+const _ageNotice = '나이 확인 후 교환할 수 있어요.';
+const _buttonStyle = ButtonStyle(visualDensity: VisualDensity.standard);
+const _mint = Color(0xFFE6EFE6);
+
 class CreditShopScreen extends StatefulWidget {
   const CreditShopScreen({
     super.key,
     required this.memberId,
     required this.ageVerified,
     this.repository,
+    this.onAgeVerificationChanged,
   });
 
   final int memberId;
-
-  /// 나이 확인이 유효한지. 유효하지 않으면 바꿀 수 없다고 미리 알린다.
   final bool ageVerified;
-
-  /// 테스트에서 가짜 서버를 넣는 자리.
   final CreditRepository? repository;
+  final ValueChanged<bool>? onAgeVerificationChanged;
 
   @override
   State<CreditShopScreen> createState() => _CreditShopScreenState();
 }
 
 class _CreditShopScreenState extends State<CreditShopScreen> {
-  late final CreditRepository _repository =
-      widget.repository ?? CreditRepository();
-
-  CreditSummary? _credit;
+  late final _repository = widget.repository ?? CreditRepository();
+  int? _balance;
+  List<_Voucher> _vouchers = [];
   List<ShopProduct>? _products;
   bool _loading = true;
+  bool _exchangeOpen = false;
+  late bool _verified = widget.ageVerified;
+  bool _verifying = false;
 
   @override
   void initState() {
@@ -42,279 +69,477 @@ class _CreditShopScreenState extends State<CreditShopScreen> {
   }
 
   Future<void> _load() async {
-    final credit = await _repository.fetch(widget.memberId);
-    final products = await _repository.products();
+    final (credit, products) = await (
+      _repository.fetch(widget.memberId),
+      _repository.products(),
+    ).wait;
     if (!mounted) return;
     setState(() {
-      _credit = credit;
+      if (credit != null) {
+        _applyLedger(credit);
+      } else if (!_vouchers.any((v) => v.date == null)) {
+        _balance = null;
+      }
       _products = products;
       _loading = false;
     });
   }
 
-  /// 한 번 물어본 뒤 바꾼다. 되돌릴 수 없기 때문이다.
-  Future<void> _exchange(ShopProduct product) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          '${product.name}으로 바꿀까요?',
-          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-        ),
-        content: Text(
-          '${credits(product.cost)}을 써요. 바꾼 뒤에는 되돌릴 수 없어요.',
-          style: const TextStyle(fontSize: 20),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('아니요', style: TextStyle(fontSize: 20)),
+  void _applyLedger(CreditSummary credit) {
+    final entries = [
+      for (final entry in credit.entries)
+        if (entry.isExchange)
+          (
+            name: entry.description,
+            code: entry.voucherCode,
+            date: entry.createdAt,
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('바꾸기', style: TextStyle(fontSize: 20)),
-          ),
-        ],
-      ),
-    );
-    if (yes != true || !mounted) return;
+    ];
+    final codes = entries.map((entry) => entry.code).toSet();
+    // 발급 직후의 조회에 새 번호가 아직 없으면 확정된 수량과 잔액을 유지한다.
+    if (_vouchers.any((v) => v.date == null && !codes.contains(v.code))) {
+      return;
+    }
+    _balance = credit.balance;
+    _vouchers = entries;
+  }
+
+  Future<void> _refreshLedger() async {
+    final previous = _vouchers;
+    final credit = await _repository.fetch(widget.memberId);
+    if (mounted && credit != null && identical(previous, _vouchers)) {
+      setState(() => _applyLedger(credit));
+    }
+  }
+
+  void _setVerified(bool verified) {
+    setState(() => _verified = verified);
+    widget.onAgeVerificationChanged?.call(verified);
+  }
+
+  Future<void> _verifyAge() async {
+    if (_verified || _verifying || _exchangeOpen) return;
+    setState(() => _verifying = true);
     try {
-      final result = await _repository.exchange(widget.memberId, product.id);
-      if (!mounted) return;
-      await showDialog<void>(
+      final verified = await showFaceCheckDialog(
+        context,
+        memberId: widget.memberId,
+      );
+      if (mounted && verified) _setVerified(true);
+    } finally {
+      if (mounted) setState(() => _verifying = false);
+    }
+  }
+
+  Future<void> _exchange(ShopProduct product) async {
+    final balance = _balance;
+    if (_exchangeOpen ||
+        !_verified ||
+        balance == null ||
+        balance < product.cost) {
+      return;
+    }
+    setState(() => _exchangeOpen = true);
+    try {
+      CreditException? error;
+      final result = await showNotebookDialog<ExchangeResult>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text(
-            '교환권으로 바꿨어요',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(result.productName, style: const TextStyle(fontSize: 20)),
-              const SizedBox(height: 10),
-              const Text('교환권 번호', style: TextStyle(fontSize: 18)),
-              Text(
-                result.voucherCode,
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                '연습용 번호라 실제 매장에서는 쓸 수 없어요.',
-                style: TextStyle(fontSize: 18, color: Colors.black54),
+        barrierDismissible: false,
+        builder: (_) => _ConfirmExchange(
+          product: product,
+          remaining: balance - product.cost,
+          submit: () async {
+            try {
+              return await _repository.exchange(widget.memberId, product.id);
+            } on CreditException catch (e) {
+              error = e;
+            } catch (_) {
+              error = const CreditException(
+                '교환 결과를 확인하지 못했어요. 잔액과 내 교환권을 다시 확인해 주세요.',
+              );
+            }
+            return null;
+          },
+        ),
+      );
+      if (!mounted) return;
+      if (error != null) {
+        if (error!.statusCode == 403) _setVerified(false);
+        await showNotebookDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            scrollable: true,
+            title: const RecordText('교환 안내'),
+            content: RecordText(error!.message),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('확인'),
               ),
             ],
           ),
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('확인', style: TextStyle(fontSize: 20)),
-            ),
-          ],
-        ),
-      );
-      await _load();
-    } on CreditException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.message, style: const TextStyle(fontSize: 20)),
-        ),
-      );
+        );
+        if (mounted) {
+          if (error!.statusCode == 403) {
+            await _refreshLedger();
+          } else {
+            await _load();
+          }
+        }
+      } else if (result != null) {
+        setState(() {
+          _balance = result.balance;
+          _vouchers = [
+            (name: result.productName, code: result.voucherCode, date: null),
+            ..._vouchers.where((v) => v.code != result.voucherCode),
+          ];
+        });
+        unawaited(_refreshLedger());
+        await showNotebookDialog<void>(
+          context: context,
+          builder: (_) => _ExchangeReceipt(result),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _exchangeOpen = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final credit = _credit;
+    final balance = _balance;
     final products = _products;
     final Widget body;
     if (_loading) {
-      body = const Center(child: CircularProgressIndicator());
-    } else if (credit == null || products == null) {
+      body = const Center(
+        child: CircularProgressIndicator(semanticsLabel: '크레딧샵 불러오는 중'),
+      );
+    } else if (balance == null || products == null) {
       body = Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppTheme.pagePadding),
-          child: Text(
-            '서버에 연결하지 못했어요.\n잠시 후 다시 들어와 주세요.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleLarge,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const RecordText('서버에 연결하지 못했어요.', style: _name),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                icon: const Icon(Icons.refresh),
+                label: const Text('다시 불러오기'),
+                onPressed: () {
+                  if (_loading) return;
+                  setState(() => _loading = true);
+                  _load();
+                },
+              ),
+            ],
           ),
         ),
       );
     } else {
-      final vouchers = [
-        for (final e in credit.entries)
-          if (e.isExchange) e,
-      ];
-      body = ListView(
-        padding: const EdgeInsets.all(AppTheme.pagePadding),
-        children: [
-          _BalanceCard(balance: credit.balance),
-          if (!widget.ageVerified) ...[
-            const SizedBox(height: 12),
-            Text(
-              '교환권은 얼굴로 나이를 확인한 뒤에 바꿀 수 있어요.',
-              style: theme.textTheme.bodyLarge,
-            ),
-          ],
-          const SizedBox(height: 20),
-          Text('교환권', style: theme.textTheme.titleLarge),
-          const SizedBox(height: 8),
-          for (final p in products) ...[
-            _ProductTile(
-              product: p,
-              // 모자라거나 나이 확인이 안 됐으면 누를 수 없다.
-              lack: p.cost - credit.balance,
-              enabled: widget.ageVerified,
-              onTap: () => _exchange(p),
-            ),
-            const SizedBox(height: 10),
-          ],
-          const SizedBox(height: 14),
-          Text('내 교환권', style: theme.textTheme.titleLarge),
-          const SizedBox(height: 8),
-          if (vouchers.isEmpty)
-            Text('아직 바꾼 교환권이 없어요.', style: theme.textTheme.bodyLarge)
-          else
-            for (final v in vouchers)
-              Card(
-                child: ListTile(
-                  title: Text(
-                    v.description,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  subtitle: Text(
-                    '${v.voucherCode ?? ''}\n'
-                    '${v.createdAt.month}월 ${v.createdAt.day}일에 바꿈',
-                    style: const TextStyle(fontSize: 18),
-                  ),
-                  isThreeLine: true,
-                ),
-              ),
-        ],
-      );
-    }
-    return KioskScaffold(
-      title: '🎁 크레딧샵',
-      guide: '모은 크레딧을 교환권으로 바꿔요.',
-      body: body,
-    );
-  }
-}
-
-/// 맨 위의 가진 크레딧.
-class _BalanceCard extends StatelessWidget {
-  const _BalanceCard({required this.balance});
-
-  final int balance;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppTheme.primary,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            '내 크레딧',
-            style: TextStyle(fontSize: 20, color: Colors.white70),
-          ),
-          Text(
-            credits(balance),
-            style: const TextStyle(
-              fontSize: 40,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
-          ),
-          const Text(
-            '오늘의 미션을 해내면 하루에 한 번 쌓여요.',
-            style: TextStyle(fontSize: 18, color: Colors.white70),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 교환권 한 가지. 크레딧이 모자라면 얼마나 모자란지 보여 준다.
-class _ProductTile extends StatelessWidget {
-  const _ProductTile({
-    required this.product,
-    required this.lack,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  final ShopProduct product;
-
-  /// 모자란 크레딧. 0 이하면 바꿀 수 있다.
-  final int lack;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final can = enabled && lack <= 0;
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppTheme.primary, width: 2),
-        ),
-        child: Row(
+      body = SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              product.emoji,
-              textScaler: TextScaler.noScaling,
-              style: const TextStyle(fontSize: 40),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            const RecordText('내 크레딧', style: _heading),
+            const SizedBox(height: 4),
+            Text.rich(
+              TextSpan(
                 children: [
-                  Text(
-                    product.name,
+                  TextSpan(
+                    text: credits(balance).split(' ').first,
                     style: const TextStyle(
-                      fontSize: 21,
-                      fontWeight: FontWeight.bold,
-                      height: 1.2,
+                      fontSize: 36,
+                      fontWeight: FontWeight.w800,
+                      color: statGreen,
                     ),
                   ),
-                  Text(
-                    lack > 0
-                        ? '${credits(product.cost)} · ${credits(lack)} 모자라요'
-                        : credits(product.cost),
-                    style: const TextStyle(fontSize: 18, color: Colors.black54),
-                  ),
+                  const TextSpan(text: ' 크레딧', style: _name),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            FilledButton(
-              onPressed: can ? onTap : null,
-              child: const Text('바꾸기', style: TextStyle(fontSize: 20)),
+            const SizedBox(height: 6),
+            const RecordText(
+              '나이 확인 후 오늘의 미션에 성공하면 하루 한\u00a0번 적립돼요.',
+              semanticsLabel: '나이 확인 후 오늘의 미션에 성공하면 하루 한 번 적립돼요.',
+              style: _detail,
+            ),
+            const Divider(height: 36, color: NotebookPaper.rule),
+            const RecordText('교환권', style: _heading),
+            const SizedBox(height: 8),
+            const _Notice(_demo),
+            if (!_verified) ...[
+              const SizedBox(height: 10),
+              const _Notice(
+                _ageNotice,
+                icon: Icons.lock_outline,
+                color: statOrange,
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton(
+                  onPressed: _verifying || _exchangeOpen ? null : _verifyAge,
+                  child: const Text('나이 확인하기'),
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            if (products.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: RecordText('지금은 바꿀 수 있는 상품이 없어요.', style: _detail),
+              ),
+            for (final (i, product) in products.indexed) ...[
+              if (i != 0) const Divider(height: 1, color: NotebookPaper.rule),
+              _ProductRow(
+                product: product,
+                balance: balance,
+                verified: _verified,
+                onExchange: _exchangeOpen ? null : () => _exchange(product),
+              ),
+            ],
+            const SizedBox(height: 16),
+            _Vouchers(
+              entries: _vouchers,
+              onExpand: _vouchers.any((voucher) => voucher.date == null)
+                  ? _refreshLedger
+                  : null,
             ),
           ],
         ),
+      );
+    }
+    return RecordPage(title: '크레딧샵', guide: '모은 크레딧을 교환권으로 바꿔요.', body: body);
+  }
+}
+
+class _Notice extends StatelessWidget {
+  const _Notice(
+    this.message, {
+    this.icon = Icons.info_outline,
+    this.color = NotebookPaper.mutedInk,
+  });
+  final String message;
+  final IconData icon;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: Icon(icon, color: color, size: 20),
+      ),
+      const SizedBox(width: 8),
+      Expanded(
+        child: RecordText(message, style: _detail.copyWith(color: color)),
+      ),
+    ],
+  );
+}
+
+class _ProductRow extends StatelessWidget {
+  const _ProductRow({
+    required this.product,
+    required this.balance,
+    required this.verified,
+    required this.onExchange,
+  });
+  final ShopProduct product;
+  final int balance;
+  final bool verified;
+  final VoidCallback? onExchange;
+
+  // 권면액 필드가 없으므로 이름 끝에 명시된 원화 금액만 따로 표시한다.
+  static final _amount = RegExp(r'\s*\(?([0-9][0-9,]*)\s*원(?:권)?\)?\s*$');
+
+  @override
+  Widget build(BuildContext context) {
+    final match = _amount.firstMatch(product.name);
+    final prefix = match == null
+        ? product.name
+        : product.name.substring(0, match.start).trimRight();
+    final split = match != null && prefix.isNotEmpty;
+    final brand = product.brand.toLowerCase();
+    final (icon, color, tint) = switch (brand) {
+      '네이버페이' ||
+      'naverpay' => (Icons.account_balance_wallet_outlined, statGreen, _mint),
+      'gs25' || 'cu' || '세븐일레븐' || '이마트24' => (
+        Icons.storefront_outlined,
+        NotebookPaper.pen,
+        const Color(0xFFE6EBF5),
+      ),
+      _ => (
+        Icons.confirmation_number_outlined,
+        NotebookPaper.mutedInk,
+        const Color(0xFFEDEAE3),
+      ),
+    };
+    final lack = product.cost - balance;
+    final Widget action = lack > 0
+        ? RecordText(
+            '${credits(lack).replaceAll(' ', '\u00a0')} 부족',
+            semanticsLabel: '${credits(lack)} 부족',
+            style: _detail.copyWith(
+              color: statOrange,
+              fontWeight: FontWeight.w700,
+            ),
+          )
+        : verified
+        ? FilledButton(
+            style: _buttonStyle,
+            key: ValueKey('exchange-${product.id}'),
+            onPressed: onExchange,
+            child: Text('바꾸기', semanticsLabel: '${product.name} 바꾸기'),
+          )
+        : const RecordText(
+            '나이 확인 필요',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: statOrange,
+            ),
+          );
+    final details = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: tint,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, size: 25, color: color),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              RecordText(split ? prefix : product.name, style: _name),
+              if (split) RecordText('${match[1]}원권', style: _detail),
+              const SizedBox(height: 4),
+              RecordText(
+                credits(product.cost),
+                style: const TextStyle(fontSize: 17, color: NotebookPaper.ink),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: LayoutBuilder(
+        builder: (context, size) {
+          final scale = MediaQuery.textScalerOf(context);
+          if (size.maxWidth < scale.scale(278)) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [details, const SizedBox(height: 10), action],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: details),
+              const SizedBox(width: 12),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: size.maxWidth * .36),
+                child: action,
+              ),
+            ],
+          );
+        },
       ),
     );
   }
+}
+
+class _Vouchers extends StatefulWidget {
+  const _Vouchers({required this.entries, this.onExpand});
+  final List<_Voucher> entries;
+  final VoidCallback? onExpand;
+  @override
+  State<_Vouchers> createState() => _VouchersState();
+}
+
+class _VouchersState extends State<_Vouchers> {
+  bool _expanded = false;
+  @override
+  Widget build(BuildContext context) {
+    final entries = widget.entries;
+    final header = Row(
+      children: [
+        const Icon(Icons.confirmation_number_outlined, color: statGreen),
+        const SizedBox(width: 8),
+        const Expanded(child: RecordText('내 교환권', style: _name)),
+        RecordText(
+          '${entries.length}개',
+          style: _name.copyWith(color: statGreen),
+        ),
+        if (entries.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          Icon(_expanded ? Icons.expand_less : Icons.expand_more),
+        ],
+      ],
+    );
+    return Material(
+      color: _mint,
+      borderRadius: NotebookTheme.radius,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (entries.isEmpty)
+            Padding(padding: const EdgeInsets.all(14), child: header)
+          else
+            Semantics(
+              button: true,
+              expanded: _expanded,
+              child: InkWell(
+                onTap: () {
+                  setState(() => _expanded = !_expanded);
+                  if (_expanded) widget.onExpand?.call();
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 16,
+                  ),
+                  child: header,
+                ),
+              ),
+            ),
+          if (entries.isEmpty)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(14, 0, 14, 14),
+              child: RecordText('아직 바꾼 교환권이 없어요.', style: _detail),
+            )
+          else if (_expanded)
+            for (final entry in entries)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Divider(height: 12, color: NotebookPaper.rule),
+                    RecordText(entry.name, style: _name),
+                    const SizedBox(height: 4),
+                    if (entry.date case final date?)
+                      RecordText(_exchangeDate(date.toLocal()), style: _detail),
+                    if (entry.code case final code?)
+                      RecordText('교환권 번호 $code', style: _detail),
+                  ],
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+
+  String _exchangeDate(DateTime date) =>
+      '교환일 ${date.year}년 ${date.month}월 ${date.day}일';
 }

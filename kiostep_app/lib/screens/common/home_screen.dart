@@ -11,18 +11,20 @@ import '../../data/mission_repository.dart';
 import '../../data/mock/mock_missions.dart';
 import '../../data/models.dart';
 import '../../widgets/age_verify_card.dart';
-import '../../widgets/big_choice_button.dart';
 import '../../widgets/input_mode_buttons.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import '../../widgets/mission_steps.dart';
 import '../../widgets/notebook_paper.dart';
+import '../../widgets/notebook_theme.dart';
 import 'credit_shop_screen.dart';
 import 'login_screen.dart';
+import 'member_home_drawer.dart';
 import 'mission_history_screen.dart';
 import 'mode_select_screen.dart';
+import 'settings_screen.dart';
 
 /// 로그인한 회원의 첫 화면.
-/// 오늘의 미션은 넘기는 노트에, 연습과 회원 메뉴는 별도의 메모지에 놓는다.
+/// 오늘의 미션과 업종 연습은 본문에, 회원 기능은 왼쪽 메뉴에 둔다.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.random, this.missionRepository});
 
@@ -77,7 +79,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final credit = await CreditRepository().fetch(id);
     if (!mounted) return;
     setState(() {
-      if (fresh != null) _member = fresh;
+      if (fresh != null && AuthRepository.current?.memberId == id) {
+        _member = AuthRepository.current;
+      }
       if (credit != null) _earnedToday = credit.earnedToday;
     });
   }
@@ -153,15 +157,25 @@ class _HomeScreenState extends State<HomeScreen> {
     endMission(); // 이 화면으로 돌아오면 미션 종료
     if (!mounted) return;
     _checkDone();
-    _refreshMember(); // 크레딧을 받았으면 오른쪽 위 숫자가 바뀐다
+    _refreshMember();
   }
 
   Future<void> _openShop() async {
     final member = _member;
     if (member == null) return;
+    void updateVerification(bool verified) {
+      final current = AuthRepository.current;
+      if (!mounted || current == null || current.memberId != member.memberId) {
+        return;
+      }
+      final updated = current.withAgeVerification(expired: !verified);
+      AuthRepository.current = updated;
+      setState(() => _member = updated);
+    }
+
     var canExchange = member.ageVerified && !member.ageVerifyExpired;
     if (!canExchange) {
-      final verified = await showDialog<bool>(
+      final verified = await showNotebookDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           scrollable: true,
@@ -185,9 +199,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       if (!mounted || verified == null) return;
       if (verified) {
-        final updated = (_member ?? member).withAgeVerified();
-        AuthRepository.current = updated;
-        setState(() => _member = updated);
+        updateVerification(true);
         canExchange = true;
       }
     }
@@ -196,10 +208,34 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (_) => CreditShopScreen(
           memberId: member.memberId,
           ageVerified: canExchange,
+          onAgeVerificationChanged: updateVerification,
         ),
       ),
     );
     if (mounted) _refreshMember();
+  }
+
+  void _openMenuItem(MemberMenuItem item) {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    // 로그인 없이 둘러보는 중이면 회원 기능을 누를 때 로그인을 권한다.
+    final guest = _member == null;
+    switch (item) {
+      case MemberMenuItem.shop:
+        guest ? _askLogin('크레딧샵', '🎁') : _openShop();
+      case MemberMenuItem.history:
+        if (guest) {
+          _askLogin('내 미션 기록', '📋');
+        } else {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const MissionHistoryScreen()),
+          );
+        }
+      case MemberMenuItem.settings:
+        Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+      case MemberMenuItem.logout:
+        guest ? _goLogin() : _logout();
+    }
   }
 
   void _logout() {
@@ -251,8 +287,15 @@ class _HomeScreenState extends State<HomeScreen> {
     final theme = Theme.of(context);
     return Theme(
       data: theme.copyWith(
+        drawerTheme: theme.drawerTheme.copyWith(
+          scrimColor: const Color(0x57242D43),
+        ),
         appBarTheme: theme.appBarTheme.copyWith(
-          centerTitle: false,
+          centerTitle: true,
+          titleSpacing: 0,
+          leadingWidth: 96,
+          toolbarHeight: 64,
+          actionsPadding: EdgeInsets.zero,
           elevation: 0,
           backgroundColor: NotebookPaper.paper,
           foregroundColor: NotebookPaper.ink,
@@ -270,9 +313,28 @@ class _HomeScreenState extends State<HomeScreen> {
         guide: guide,
         showGuide: false,
         showAd: true,
-        trailing: member == null
-            ? null
-            : _CreditChip(credit: member.credit, onTap: _openShop),
+        wrapTitle: true,
+        drawer: MemberHomeDrawer(member: member, onSelected: _openMenuItem),
+        leading: Builder(
+          builder: (context) => TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: NotebookPaper.ink,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+            ),
+            onPressed: () => Scaffold.of(context).openDrawer(),
+            child: const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.menu_rounded, size: 24),
+                SizedBox(width: 4),
+                Text(
+                  '메뉴',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+          ),
+        ),
         body: ColoredBox(
           color: NotebookPaper.desk,
           child: SingleChildScrollView(
@@ -296,35 +358,21 @@ class _HomeScreenState extends State<HomeScreen> {
                               color: NotebookPaper.mutedInk,
                             ),
                           ),
-                          const SizedBox(height: 9),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: Semantics(
-                              header: true,
-                              child: DecoratedBox(
-                                decoration: const BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    stops: [0.73, 0.73, 0.93, 0.93],
-                                    colors: [
-                                      Colors.transparent,
-                                      Color(0xFFE7D9A1),
-                                      Color(0xFFE7D9A1),
-                                      Colors.transparent,
-                                    ],
-                                  ),
-                                ),
-                                child: const Text(
-                                  '오늘의 미션',
-                                  style: TextStyle(
-                                    fontSize: 37,
-                                    fontWeight: FontWeight.w800,
-                                    height: 1.22,
-                                    letterSpacing: -1.5,
-                                    color: NotebookPaper.ink,
-                                  ),
-                                ),
+                          const SizedBox(height: 12),
+                          Semantics(
+                            header: true,
+                            child: const Text.rich(
+                              // 큰 글씨에서는 '미션'을 한 단어로 줄바꿈한다.
+                              TextSpan(
+                                text: '오늘의 미\u2060션',
+                                semanticsLabel: '오늘의 미션',
+                              ),
+                              style: TextStyle(
+                                fontSize: 37,
+                                fontWeight: FontWeight.w800,
+                                height: 1.22,
+                                letterSpacing: -1.5,
+                                color: NotebookPaper.ink,
                               ),
                             ),
                           ),
@@ -371,77 +419,43 @@ class _HomeScreenState extends State<HomeScreen> {
                           const SizedBox(height: 6),
                           LayoutBuilder(
                             builder: (context, constraints) {
-                              final minWidth =
-                                  36 +
-                                  MediaQuery.textScalerOf(context).scale(39);
+                              final minWidth = _PracticeLink.minimumWidth(
+                                context,
+                              );
                               final columns = (constraints.maxWidth / minWidth)
                                   .floor()
-                                  .clamp(1, 3);
-                              return Wrap(
-                                children: [
-                                  for (final type in BusinessType.values)
-                                    SizedBox(
-                                      width: constraints.maxWidth / columns,
-                                      child: _PracticeLink(
-                                        type: type,
-                                        onTap: () async {
-                                          await Navigator.of(context).push(
-                                            MaterialPageRoute(
-                                              builder: (_) =>
-                                                  ModeSelectScreen(type: type),
-                                            ),
-                                          );
-                                          if (mounted) _checkDone();
-                                        },
+                                  .clamp(
+                                    1,
+                                    constraints.maxWidth >= 480 ? 3 : 2,
+                                  );
+                              return CustomPaint(
+                                foregroundPainter: _PracticeRules(columns),
+                                child: Wrap(
+                                  children: [
+                                    for (final type in BusinessType.values)
+                                      SizedBox(
+                                        width: constraints.maxWidth / columns,
+                                        child: _PracticeLink(
+                                          type: type,
+                                          onTap: () async {
+                                            await Navigator.of(context).push(
+                                              MaterialPageRoute(
+                                                builder: (_) =>
+                                                    ModeSelectScreen(
+                                                      type: type,
+                                                    ),
+                                              ),
+                                            );
+                                            if (mounted) _checkDone();
+                                          },
+                                        ),
                                       ),
-                                    ),
-                                ],
+                                  ],
+                                ),
                               );
                             },
                           ),
                         ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    // 크레딧샵과 미션 기록은 원래 쓰던 큰 단추 그대로 둔다.
-                    // 로그인 없이 둘러보는 중이면 같은 단추를 보여 주고, 누르면 로그인을 권한다.
-                    BigChoiceButton(
-                      leading: '🎁',
-                      label: '크레딧샵',
-                      subtitle: member == null
-                          ? '로그인하면 크레딧을 모아 교환권으로 바꿔요'
-                          : '모은 크레딧을 교환권으로 바꿔요',
-                      onTap: member == null
-                          ? () => _askLogin('크레딧샵', '🎁')
-                          : _openShop,
-                    ),
-                    const SizedBox(height: 12),
-                    BigChoiceButton(
-                      leading: '📋',
-                      label: '내 미션 기록',
-                      subtitle: member == null
-                          ? '로그인하면 지금까지 한 미션을 봐요'
-                          : '지금까지 한 미션을 봐요',
-                      onTap: member == null
-                          ? () => _askLogin('내 미션 기록', '📋')
-                          : () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const MissionHistoryScreen(),
-                              ),
-                            ),
-                    ),
-                    const SizedBox(height: 4),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: member == null ? _goLogin : _logout,
-                        child: Text(
-                          member == null ? '로그인하기' : '로그아웃',
-                          style: TextStyle(
-                            color: NotebookPaper.mutedInk,
-                            fontSize: 17,
-                          ),
-                        ),
                       ),
                     ),
                   ],
@@ -601,75 +615,118 @@ class _TodayMission extends StatelessWidget {
   }
 }
 
-class _PracticeLink extends StatelessWidget {
+class _PracticeLink extends StatefulWidget {
   const _PracticeLink({required this.type, required this.onTap});
   final BusinessType type;
   final VoidCallback onTap;
 
+  static const labelStyle = TextStyle(
+    fontSize: 21,
+    fontWeight: FontWeight.w700,
+  );
+  static const horizontalPadding = 6.0;
+
+  static double minimumWidth(BuildContext context) {
+    final style =
+        Theme.of(context).textTheme.labelLarge?.merge(labelStyle) ?? labelStyle;
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    );
+    var widest = 48.0;
+    for (final type in BusinessType.values) {
+      painter.text = TextSpan(text: type.label, style: style);
+      painter.layout();
+      widest = max(widest, painter.width);
+    }
+    painter.dispose();
+    return widest.ceilToDouble() + horizontalPadding * 2;
+  }
+
+  @override
+  State<_PracticeLink> createState() => _PracticeLinkState();
+}
+
+class _PracticeLinkState extends State<_PracticeLink> {
+  bool _pressed = false;
+
   @override
   Widget build(BuildContext context) {
-    return TextButton(
-      style: TextButton.styleFrom(
-        foregroundColor: NotebookPaper.ink,
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
-      ),
-      onPressed: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 업종 그림은 앱의 다른 화면과 같은 원래 그림(☕ 🚆 🏥)을 쓴다.
-          Text(
-            type.emoji,
-            textScaler: TextScaler.noScaling,
-            style: const TextStyle(fontSize: 40),
-          ),
-          const SizedBox(height: 4),
-          // "패스트푸드"처럼 긴 이름도 한 줄에 들어가게 줄인다.
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              type.label,
-              maxLines: 1,
-              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      button: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: widget.onTap,
+          onHighlightChanged: (value) => setState(() => _pressed = value),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: _PracticeLink.horizontalPadding,
+              vertical: 10,
+            ),
+            child: AnimatedScale(
+              duration: reduceMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 150),
+              scale: _pressed && !reduceMotion ? .96 : 1,
+              child: Column(
+                children: [
+                  Image.asset(
+                    'assets/illustrations/categories/${widget.type.name}.webp',
+                    width: 74,
+                    height: 58,
+                    fit: BoxFit.contain,
+                    excludeFromSemantics: true,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.type.label,
+                    textAlign: TextAlign.center,
+                    style: _PracticeLink.labelStyle.copyWith(
+                      color: NotebookPaper.ink,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// 맨 위 줄 오른쪽에 작게 보이는 가진 크레딧(F-CR01). 누르면 크레딧샵으로 간다.
-/// 원래 쓰던 💰 모양 그대로다.
-class _CreditChip extends StatelessWidget {
-  const _CreditChip({required this.credit, required this.onTap});
-  final int credit;
-  final VoidCallback onTap;
+class _PracticeRules extends CustomPainter {
+  const _PracticeRules(this.columns);
+  final int columns;
 
   @override
-  Widget build(BuildContext context) {
-    final amount = credits(credit);
-    return Padding(
-      padding: const EdgeInsets.only(right: 4),
-      child: Tooltip(
-        message: '내 크레딧 $amount',
-        child: ActionChip(
-          onPressed: onTap,
-          avatar: const Text('💰', textScaler: TextScaler.noScaling),
-          label: Text(
-            // 좁은 자리라 숫자만 보여 준다.
-            amount.replaceAll(' 크레딧', ''),
-            textScaler: TextScaler.noScaling,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: Colors.black87,
-            ),
-          ),
-          backgroundColor: Colors.white,
-          padding: const EdgeInsets.symmetric(horizontal: 2),
-        ),
-      ),
-    );
+  void paint(Canvas canvas, Size size) {
+    final pen = Paint()
+      ..color = const Color(0xFFB4C8B5)
+      ..strokeWidth = 1
+      ..strokeCap = StrokeCap.round;
+    final rows = (BusinessType.values.length / columns).ceil();
+    for (var col = 1; col < columns; col++) {
+      final x = size.width * col / columns;
+      for (double y = 2; y < size.height - 2; y += 7) {
+        canvas.drawLine(Offset(x, y), Offset(x, min(y + 2, size.height)), pen);
+      }
+    }
+    for (var row = 1; row < rows; row++) {
+      final y = size.height * row / rows;
+      for (double x = 2; x < size.width - 2; x += 7) {
+        canvas.drawLine(Offset(x, y), Offset(min(x + 2, size.width), y), pen);
+      }
+    }
   }
+
+  // 장식 선이 아래 업종 버튼의 터치를 가로채지 않게 한다.
+  @override
+  bool hitTest(Offset position) => false;
+
+  @override
+  bool shouldRepaint(_PracticeRules oldDelegate) =>
+      columns != oldDelegate.columns;
 }

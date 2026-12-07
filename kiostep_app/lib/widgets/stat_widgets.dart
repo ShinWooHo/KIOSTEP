@@ -2,14 +2,18 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/tap_voice.dart';
+import '../data/models.dart';
 import '../data/mission_stats.dart';
+import 'kiosk_scaffold.dart';
+import 'notebook_theme.dart';
+import 'notebook_paper.dart';
 
 /// 통계 화면에서 함께 쓰는 색.
 const Color statGreen = Color(0xFF1E6B45);
-const Color statRed = Color(0xFF9C2B2B);
-const Color statOrange = Color(0xFFA65800);
-const Color statMuted = Color(0xFF4A5160);
-const Color statTrack = Color(0xFFE4E7EC);
+const Color statOrange = Color(0xFF965021);
+const Color statMuted = NotebookPaper.mutedInk;
+const Color statTrack = Color(0xFFE3E6E2);
 
 /// 걸린 시간 글자. 예) "1분 27초", "2분", "45초"
 String tookText(int sec) {
@@ -18,31 +22,288 @@ String tookText(int sec) {
   return rest == 0 ? '${sec ~/ 60}분' : '${sec ~/ 60}분 $rest초';
 }
 
-/// 흰 바탕 상자. 위에 제목과 오른쪽 작은 설명([note])을 붙일 수 있다.
-class StatCard extends StatelessWidget {
-  const StatCard({
+/// 원문을 그대로 낭독하면서 짧은 어절과 분·초 단위의 숫자를 한 덩어리로 배치한다.
+class RecordText extends StatelessWidget {
+  const RecordText(
+    this.text, {
+    super.key,
+    this.style,
+    this.textAlign,
+    this.semanticsLabel,
+  });
+  final String text;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+  final String? semanticsLabel;
+
+  static final _duration = RegExp(r'(\d+분) (\d+초)');
+  static final _word = RegExp(r'[^\s\u00a0]+');
+
+  @override
+  Widget build(BuildContext context) {
+    final grouped = text.replaceAllMapped(
+      _duration,
+      (m) => '${m[1]}\u00a0${m[2]}',
+    );
+    final display = grouped.replaceAllMapped(_word, (m) {
+      final word = m[0]!.characters;
+      return word.length <= 7 ? word.join('\u2060') : m[0]!;
+    });
+    return Text.rich(
+      TextSpan(text: display, semanticsLabel: semanticsLabel ?? text),
+      style: style,
+      textAlign: textAlign,
+    );
+  }
+}
+
+/// 서버가 보낸 시간순을 보존한다. 최근 열 건을 먼저 고른 다음 성공 여부를 본다.
+class RecentMissionTimes {
+  RecentMissionTimes(List<MissionAttempt> recent)
+    : attempts = recent.sublist(math.max(0, recent.length - 10));
+  final List<MissionAttempt> attempts;
+  late final List<MissionAttempt> successes = attempts
+      .where((a) => a.success)
+      .toList();
+  static const basis = '최근 도전 중 성공한 미션 기준';
+
+  List<(String, int)> get measurements => switch (successes.length) {
+    0 => [],
+    1 => [('성공 시간', successes.single.elapsedSec)],
+    _ => [
+      ('첫 성공', successes.first.elapsedSec),
+      ('최근 성공', successes.last.elapsedSec),
+    ],
+  };
+
+  String get assessment {
+    if (successes.isEmpty) return '미션을 완료하면 걸린 시간을 비교할 수 있어요.';
+    if (successes.length == 1) return '한 번 더 성공하면 시간 변화를 확인할 수 있어요.';
+    final delta = successes.last.elapsedSec - successes.first.elapsedSec;
+    if (delta == 0) return '같은 시간이 걸렸어요.';
+    return '이전보다 ${tookText(delta.abs())} ${delta < 0 ? "짧게" : "더"} 걸렸어요.';
+  }
+
+  String get spoken => [
+    basis,
+    for (final (label, sec) in measurements) '$label ${tookText(sec)}',
+    assessment,
+  ].join('. ');
+}
+
+class SuccessTimeSection extends StatelessWidget {
+  const SuccessTimeSection(this.times, {super.key, this.showBars = true});
+  final RecentMissionTimes times;
+  final bool showBars;
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = times.measurements;
+    final longest = entries.fold(0, (max, item) => math.max(max, item.$2));
+    return StatSection(
+      title: '걸린 시간',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const RecordText(
+            RecentMissionTimes.basis,
+            style: TextStyle(fontSize: 16, color: statMuted),
+          ),
+          if (entries.isNotEmpty) const SizedBox(height: 6),
+          if (showBars && entries.length == 2)
+            for (final (i, entry) in entries.indexed)
+              StatBar(
+                label: entry.$1,
+                value: tookText(entry.$2),
+                fraction: longest == 0 ? 0 : entry.$2 / longest,
+                color: i == 0 ? const Color(0xFF74839C) : statGreen,
+                strong: i == 1,
+                labelWidth: 88,
+              )
+          else
+            Wrap(
+              spacing: 18,
+              runSpacing: 4,
+              children: [
+                for (final (label, sec) in entries)
+                  RecordText(
+                    '$label ${tookText(sec)}',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+              ],
+            ),
+          const SizedBox(height: 8),
+          RecordText(
+            times.assessment,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: entries.length == 2
+                  ? FontWeight.w700
+                  : FontWeight.normal,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 두 입력 방식에 기록이 있을 때만 평균과 성공률을 해석한다.
+String inputComparison(InputStat voice, InputStat touch) {
+  if (voice.success == 0 && touch.success == 0) return '두 방식 모두 아직 성공 기록이 없어요';
+  if (voice.successRate != touch.successRate) {
+    return '${voice.successRate > touch.successRate ? "말로" : "버튼으로"} 할 때 성공률이 높아요';
+  }
+  if (voice.avgSec == touch.avgSec) return '두 방식의 성공률과 평균 시간이 같아요';
+  return '성공률은 같고 ${voice.avgSec < touch.avgSec ? "말로" : "버튼으로"} 할 때 평균 시간이 짧아요';
+}
+
+/// 미션 기록 세 화면에서만 사용하는 본문과 공통 헤더.
+class RecordPage extends StatelessWidget {
+  const RecordPage({
+    super.key,
+    required this.title,
+    required this.guide,
+    required this.body,
+  });
+  final String title;
+  final String guide;
+  final Widget body;
+
+  @override
+  Widget build(BuildContext context) => NotebookTheme(
+    child: KioskScaffold(
+      title:
+          title == '내 미션 기록' &&
+              MediaQuery.sizeOf(context).width <
+                  MediaQuery.textScalerOf(context).scale(245)
+          ? '내 미션\n기록'
+          : title,
+      guide: guide,
+      wrapTitle: true,
+      showGuide: false,
+      body: ColoredBox(
+        color: NotebookPaper.paper,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: SizedBox.expand(child: body),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class RecordFilter extends StatelessWidget {
+  const RecordFilter({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.includeAll = false,
+  });
+  final BusinessType? value;
+  final bool includeAll;
+  final ValueChanged<BusinessType?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final choices = <BusinessType?>[
+      if (includeAll) null,
+      ...BusinessType.values,
+    ];
+    String label(BusinessType? t) => t?.label ?? '전체 업종';
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: NotebookPaper.rule),
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<String>(
+            value: value?.name ?? 'all',
+            itemHeight: null,
+            menuWidth: math.min(210, MediaQuery.sizeOf(context).width - 40),
+            iconSize: 21,
+            selectedItemBuilder: (_) => [
+              for (final type in choices)
+                if (type == value)
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: RecordText(label(type)),
+                    ),
+                  )
+                else
+                  const SizedBox.shrink(),
+            ],
+            dropdownColor: NotebookPaper.paper,
+            borderRadius: BorderRadius.circular(9),
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: NotebookPaper.ink,
+            ),
+            items: [
+              for (final type in choices)
+                DropdownMenuItem(
+                  value: type?.name ?? 'all',
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: RecordText(label(type)),
+                    ),
+                  ),
+                ),
+            ],
+            onChanged: (name) {
+              if (name == null) return;
+              final type = name == 'all'
+                  ? null
+                  : BusinessType.values.byName(name);
+              sayChoice(context, label(type));
+              onChanged(type);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 제목이 있는 정보 단락. 강조 배경을 지정한 경우에만 안쪽 여백을 더한다.
+class StatSection extends StatelessWidget {
+  const StatSection({
     super.key,
     this.title,
     this.note,
     required this.child,
-    this.color = Colors.white,
+    this.color,
   });
 
   final String? title;
   final String? note;
   final Widget child;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final title = this.title;
     final note = this.note;
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(16),
-      ),
+      padding: color == null ? EdgeInsets.zero : const EdgeInsets.all(16),
+      decoration: color == null
+          ? null
+          : BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(10),
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -52,12 +313,18 @@ class StatCard extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.end,
               spacing: 8,
               children: [
-                Text(
+                RecordText(
                   title,
-                  style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 if (note != null)
-                  Text(note, style: const TextStyle(fontSize: 16, color: statMuted)),
+                  RecordText(
+                    note,
+                    style: const TextStyle(fontSize: 16, color: statMuted),
+                  ),
               ],
             ),
             const SizedBox(height: 10),
@@ -96,45 +363,184 @@ class StatBar extends StatelessWidget {
     final textStyle = TextStyle(
       fontSize: 18,
       fontWeight: FontWeight.bold,
-      color: strong ? color : const Color(0xFF1A1D23),
+      color: strong ? color : NotebookPaper.ink,
+    );
+    final bar = ClipRRect(
+      borderRadius: BorderRadius.circular(5),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: fraction.clamp(0.0, 1.0)),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 190),
+        curve: Curves.easeOut,
+        builder: (_, value, _) => ColoredBox(
+          color: statTrack,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FractionallySizedBox(
+              widthFactor: value,
+              child: SizedBox(height: 9, child: ColoredBox(color: color)),
+            ),
+          ),
+        ),
+      ),
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          SizedBox(
-            width: labelWidth,
-            child: Text(label, maxLines: 1, style: textStyle),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Container(
-              height: 22,
-              alignment: Alignment.centerLeft,
-              decoration: BoxDecoration(
-                color: statTrack,
-                borderRadius: BorderRadius.circular(8),
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final scale = MediaQuery.textScalerOf(context);
+          final left = scale.scale(labelWidth);
+          final right = scale.scale(valueWidth);
+          if (box.maxWidth < left + right + 120) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 8,
+                  children: [
+                    RecordText(label, style: textStyle),
+                    RecordText(value, style: textStyle),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                bar,
+              ],
+            );
+          }
+          return Row(
+            children: [
+              SizedBox(
+                width: left,
+                child: RecordText(label, style: textStyle),
               ),
-              child: FractionallySizedBox(
-                widthFactor: fraction.clamp(0.0, 1.0),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+              const SizedBox(width: 8),
+              Expanded(child: bar),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: right,
+                child: RecordText(
+                  value,
+                  textAlign: TextAlign.right,
+                  style: textStyle,
                 ),
               ),
-            ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// 세로축은 0초부터 시작하고, 가로축은 서버가 보낸 도전 순서를 따른다.
+class TimeLineChart extends StatelessWidget {
+  const TimeLineChart({super.key, required this.attempts});
+  final List<MissionAttempt> attempts;
+
+  @override
+  Widget build(BuildContext context) {
+    if (attempts.isEmpty) return const SizedBox.shrink();
+    final most = attempts.map((a) => a.elapsedSec).reduce(math.max);
+    final step = most <= 60
+        ? 15
+        : most <= 180
+        ? 30
+        : 60;
+    final top = math.max(step * 2, (most / (step * 2)).ceil() * step * 2);
+    final description = [
+      for (final (i, a) in attempts.indexed)
+        '${i + 1}번째, ${a.success ? "성공" : "실패"}, ${tookText(a.elapsedSec)}',
+    ].join('. ');
+    const axis = TextStyle(fontSize: 15, color: statMuted);
+    final scaler = MediaQuery.textScalerOf(context);
+    final halfLabel = scaler.scale(15) * .8;
+    return Semantics(
+      label: description,
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 10,
+            children: [
+              if (attempts.length == 1)
+                RecordText(
+                  '이번 도전 ${tookText(attempts.single.elapsedSec)}',
+                  style: axis,
+                )
+              else ...[
+                RecordText(
+                  '처음 ${tookText(attempts.first.elapsedSec)}',
+                  style: axis,
+                ),
+                RecordText(
+                  '최근 ${tookText(attempts.last.elapsedSec)}',
+                  style: axis,
+                ),
+              ],
+            ],
           ),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: valueWidth,
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              maxLines: 1,
-              style: textStyle,
-            ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                height: 150 + 2 * halfLabel,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final n in [top, top ~/ 2, 0])
+                      RecordText('$n초', style: axis),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.symmetric(vertical: halfLabel),
+                      child: SizedBox(
+                        width: double.infinity,
+                        height: 150,
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0, end: 1),
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 190),
+                          builder: (_, progress, _) => CustomPaint(
+                            painter: _TimePlot(attempts, top, progress),
+                          ),
+                        ),
+                      ),
+                    ),
+                    LayoutBuilder(
+                      builder: (_, box) {
+                        final allFit =
+                            box.maxWidth >= attempts.length * scaler.scale(19);
+                        return Row(
+                          mainAxisAlignment: attempts.length == 1
+                              ? MainAxisAlignment.center
+                              : MainAxisAlignment.spaceBetween,
+                          children: [
+                            for (final (i, _) in attempts.indexed)
+                              if (allFit || i == 0 || i == attempts.length - 1)
+                                RecordText(
+                                  allFit ? '${i + 1}' : '${i + 1}회',
+                                  style: axis,
+                                ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -142,169 +548,66 @@ class StatBar extends StatelessWidget {
   }
 }
 
-/// 걸린 시간 꺾은선 그래프. 성공은 초록 점, 실패는 빨간 테두리 빈 점.
-class TimeLineChart extends StatelessWidget {
-  const TimeLineChart({super.key, required this.attempts});
-
-  /// 오래된 것부터.
+class _TimePlot extends CustomPainter {
+  const _TimePlot(this.attempts, this.top, this.progress);
   final List<MissionAttempt> attempts;
-
-  @override
-  Widget build(BuildContext context) {
-    final fails = [
-      for (var i = 0; i < attempts.length; i++)
-        if (!attempts[i].success) '${i + 1}번째',
-    ];
-    final label = StringBuffer(
-      '최근 ${attempts.length}번 도전의 걸린 시간이 '
-          '${tookText(attempts.first.elapsedSec)}에서 '
-          '${tookText(attempts.last.elapsedSec)}로 바뀌었어요.',
-    );
-    if (fails.isNotEmpty) label.write(' ${fails.join(', ')}는 실패했어요.');
-    return Semantics(
-      label: label.toString(),
-      excludeSemantics: true,
-      child: SizedBox(
-        height: 210,
-        width: double.infinity,
-        child: CustomPaint(
-          painter: _TimeLinePainter(
-            attempts,
-            Theme.of(context).colorScheme.primary,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TimeLinePainter extends CustomPainter {
-  _TimeLinePainter(this.attempts, this.lineColor);
-
-  final List<MissionAttempt> attempts;
-  final Color lineColor;
-
-  static const _left = 52.0;
-  static const _right = 14.0;
-  static const _top = 26.0;
-  static const _bottom = 30.0;
-
-  /// 글자를 (x, y)에 그린다. [align]이 0이면 왼쪽, 0.5면 가운데, 1이면 오른쪽 맞춤.
-  void _text(
-      Canvas canvas,
-      String text,
-      double x,
-      double y, {
-        double align = 0.5,
-        double size = 14,
-        Color color = statMuted,
-        bool bold = false,
-      }) {
-    final p = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          fontSize: size,
-          color: color,
-          fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    p.paint(canvas, Offset(x - p.width * align, y - p.height / 2));
-  }
+  final int top;
+  final double progress;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (attempts.isEmpty) return;
-    final plotW = size.width - _left - _right;
-    final plotH = size.height - _top - _bottom;
-    final bottomY = _top + plotH;
-
-    // 세로 눈금: 0, 가운데, 맨 위. 맨 위는 15초·30초·1분 단위로 올린다.
-    final most = attempts.map((a) => a.elapsedSec).reduce(math.max);
-    final step = most <= 60 ? 15 : (most <= 180 ? 30 : 60);
-
-    // 가운데 눈금도 딱 떨어지게, 맨 위를 눈금 두 칸 단위로 올린다(예: 30초 · 1분).
-    final top = math.max(step * 2, (most / (step * 2)).ceil() * step * 2);
-
-    double xOf(int i) => attempts.length == 1
-        ? _left + plotW / 2
-        : _left + plotW * i / (attempts.length - 1);
-    double yOf(int sec) => bottomY - plotH * sec / top;
-
-    final grid = Paint()
+    const inset = 6.0;
+    final span = math.max(0.0, size.width - 2 * inset);
+    final rule = Paint()
       ..color = statTrack
       ..strokeWidth = 1;
-    for (final v in [top ~/ 2, top]) {
-      canvas.drawLine(Offset(_left, yOf(v)), Offset(size.width - _right, yOf(v)), grid);
-      _text(canvas, tookText(v), _left - 6, yOf(v), align: 1);
+    for (final y in [0.0, size.height / 2, size.height]) {
+      canvas.drawLine(Offset(inset, y), Offset(size.width - inset, y), rule);
     }
-    canvas.drawLine(
-      Offset(_left, bottomY),
-      Offset(size.width - _right, bottomY),
-      Paint()
-        ..color = const Color(0xFFB8C0CC)
-        ..strokeWidth = 1.5,
+    final points = [
+      for (final (i, a) in attempts.indexed)
+        Offset(
+          attempts.length == 1
+              ? size.width / 2
+              : inset + span * i / (attempts.length - 1),
+          size.height * (1 - a.elapsedSec / top),
+        ),
+    ];
+    canvas.save();
+    canvas.clipRect(
+      Rect.fromLTRB(0, -inset, size.width * progress, size.height + inset),
     );
-    _text(canvas, '0', _left - 6, bottomY, align: 1);
-
-    // 선
-    final path = Path();
-    for (var i = 0; i < attempts.length; i++) {
-      final o = Offset(xOf(i), yOf(attempts[i].elapsedSec));
-      if (i == 0) {
-        path.moveTo(o.dx, o.dy);
-      } else {
-        path.lineTo(o.dx, o.dy);
-      }
+    final path = Path()..moveTo(points.first.dx, points.first.dy);
+    for (final p in points.skip(1)) {
+      path.lineTo(p.dx, p.dy);
     }
     canvas.drawPath(
       path,
       Paint()
-        ..color = lineColor
+        ..color = NotebookPaper.pen
+        ..strokeWidth = 2.5
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..strokeJoin = StrokeJoin.round
-        ..strokeCap = StrokeCap.round,
+        ..strokeJoin = StrokeJoin.round,
     );
-
-    // 점과 아래 회차 번호
-    for (var i = 0; i < attempts.length; i++) {
-      final a = attempts[i];
-      final o = Offset(xOf(i), yOf(a.elapsedSec));
-      if (a.success) {
-        canvas.drawCircle(o, 7.5, Paint()..color = Colors.white);
-        canvas.drawCircle(o, 6.5, Paint()..color = statGreen);
-      } else {
-        canvas.drawCircle(o, 6, Paint()..color = Colors.white);
-        canvas.drawCircle(
-          o,
-          6,
-          Paint()
-            ..color = statRed
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 3,
-        );
-      }
-      _text(canvas, '${i + 1}', o.dx, bottomY + 16);
+    for (final (i, p) in points.indexed) {
+      canvas.drawCircle(
+        p,
+        5,
+        Paint()..color = attempts[i].success ? statGreen : NotebookPaper.paper,
+      );
+      canvas.drawCircle(
+        p,
+        5,
+        Paint()
+          ..color = attempts[i].success ? statGreen : statOrange
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
     }
-
-    // 처음과 마지막 시간 글자
-    final last = attempts.length - 1;
-    final lastColor = attempts[last].success ? statGreen : statRed;
-    if (last > 0) {
-      final firstColor = attempts[0].success ? statGreen : statRed;
-      _text(canvas, tookText(attempts[0].elapsedSec), xOf(0),
-          yOf(attempts[0].elapsedSec) - 16,
-          align: 0, size: 15, color: firstColor, bold: true);
-    }
-    _text(canvas, tookText(attempts[last].elapsedSec), xOf(last),
-        yOf(attempts[last].elapsedSec) - 16,
-        align: last == 0 ? 0.5 : 1, size: 15, color: lastColor, bold: true);
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_TimeLinePainter old) =>
-      old.attempts != attempts || old.lineColor != lineColor;
+  bool shouldRepaint(_TimePlot old) =>
+      old.attempts != attempts || old.top != top || old.progress != progress;
 }

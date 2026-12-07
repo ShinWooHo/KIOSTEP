@@ -2,27 +2,21 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/app_theme.dart';
-import '../../core/tap_voice.dart';
+import '../../widgets/notebook_paper.dart';
 import '../../data/auth_repository.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
 import '../../data/mission_stats.dart';
 import '../../data/models.dart';
-import '../../widgets/kiosk_scaffold.dart';
 import '../../widgets/stat_widgets.dart';
 
 /// F-MS04 자세한 통계(가족·선생님·발표용).
-/// 업종 하나를 골라 요약 / 단계별 / 실수 / 말 vs 버튼 탭으로 본다.
+/// 전체 또는 개별 업종의 요약 / 단계별 / 실수 / 입력 방식 탭으로 본다.
 class MissionDetailStatsScreen extends StatefulWidget {
-  const MissionDetailStatsScreen({
-    super.key,
-    this.type = BusinessType.cafe,
-    this.repository,
-  });
+  const MissionDetailStatsScreen({super.key, this.type, this.repository});
 
   /// 처음에 볼 업종.
-  final BusinessType type;
+  final BusinessType? type;
 
   /// 테스트에서 가짜 서버를 넣을 때 쓴다. 없으면 진짜 서버.
   final MissionRepository? repository;
@@ -33,14 +27,13 @@ class MissionDetailStatsScreen extends StatefulWidget {
 }
 
 class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
-  static const _voiceColor = AppTheme.primary;
+  static const _voiceColor = NotebookPaper.pen;
   static const _touchColor = statOrange;
-  static const _line = Color(0xFFC3CAD5);
 
   final Member? _member = AuthRepository.current;
-  late final MissionRepository _repo =
-      widget.repository ?? MissionRepository();
-  late BusinessType _type = widget.type;
+  late final MissionRepository _repo = widget.repository ?? MissionRepository();
+  late BusinessType? _type = widget.type;
+  String get _typeLabel => _type?.label ?? '전체 업종';
   Future<MissionStats?>? _future;
 
   @override
@@ -57,7 +50,7 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
     });
   }
 
-  void _pick(BusinessType type) {
+  void _pick(BusinessType? type) {
     if (type == _type) return;
     _type = type;
     _load();
@@ -68,46 +61,12 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
 
   // ───────────── 공통 ─────────────
 
-  Widget _chips() {
-    Widget chip(BusinessType type) {
-      final selected = _type == type;
-      return OutlinedButton(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, 44),
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          shape: const StadiumBorder(),
-          backgroundColor: selected ? AppTheme.primary : Colors.white,
-          foregroundColor: selected ? Colors.white : const Color(0xFF1A1D23),
-          side: BorderSide(
-            color: selected ? AppTheme.primary : _line,
-            width: 2,
-          ),
-          textStyle: TextStyle(
-            fontSize: 18,
-            fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-          ),
-        ),
-        onPressed: sayAnd(context, type.label, () => _pick(type)),
-        child: Text(type.label),
-      );
-    }
-
-    // 병원은 아직 채점하는 미션이 없다.
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-      child: Wrap(
-        spacing: 8,
-        children: [for (final type in BusinessType.values) chip(type)],
-      ),
-    );
-  }
-
   Widget _list(List<Widget> children) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
       children: [
         for (var i = 0; i < children.length; i++) ...[
-          if (i > 0) const SizedBox(height: 12),
+          if (i > 0) const Divider(height: 32, color: NotebookPaper.rule),
           children[i],
         ],
       ],
@@ -119,14 +78,17 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
       padding: const EdgeInsets.symmetric(vertical: 32),
       child: Column(
         children: [
-          Text(
+          RecordText(
             text,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleLarge,
           ),
           if (retry) ...[
             const SizedBox(height: 20),
-            ElevatedButton(onPressed: _load, child: const Text('다시 불러오기')),
+            ElevatedButton(
+              onPressed: _load,
+              child: const RecordText('다시 불러오기'),
+            ),
           ],
         ],
       ),
@@ -138,22 +100,22 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF4DC),
+        color: const Color(0xFFF7EBDF),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.warning_amber_rounded, size: 26, color: Color(0xFF5A4300)),
+          const Icon(Icons.info_outline, size: 26, color: Color(0xFF704125)),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
+            child: RecordText(
               text,
               style: const TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.bold,
                 height: 1.45,
-                color: Color(0xFF5A4300),
+                color: Color(0xFF704125),
               ),
             ),
           ),
@@ -164,33 +126,61 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
 
   // ───────────── 요약 ─────────────
 
-  Widget _tile(String label, String value, {Color? color}) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          children: [
-            Text(label, style: const TextStyle(fontSize: 16, color: statMuted)),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                value,
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: color,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _metrics(MissionStats s) => LayoutBuilder(
+    builder: (context, box) {
+      final rows = box.maxWidth < MediaQuery.textScalerOf(context).scale(275);
+      final metrics = [
+        ('도전', '${s.total}번'),
+        ('성공률', '${s.successRate}%'),
+        ('평균 시간', tookText(s.avgSec)),
+      ];
+      Widget metric(String label, String value) {
+        final caption = RecordText(
+          label,
+          style: const TextStyle(fontSize: 16, color: statMuted),
+        );
+        final number = RecordText(
+          value,
+          style: TextStyle(
+            fontSize: 24,
+            height: 1.3,
+            fontWeight: FontWeight.w800,
+            color: label == '성공률' ? statGreen : NotebookPaper.ink,
+          ),
+        );
+        if (rows) {
+          return Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 12,
+            children: [caption, number],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [caption, const SizedBox(height: 4), number],
+        );
+      }
+
+      return rows
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (label, value) in metrics)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: metric(label, value),
+                  ),
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final (label, value) in metrics)
+                  Expanded(child: metric(label, value)),
+              ],
+            );
+    },
+  );
 
   Widget _legendDot({required bool success}) {
     return Container(
@@ -199,35 +189,20 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: success ? statGreen : Colors.white,
-        border: success ? null : Border.all(color: statRed, width: 3),
+        border: success ? null : Border.all(color: statOrange, width: 3),
       ),
     );
   }
 
   Widget _summaryTab(MissionStats s) {
-    final first = s.firstSec;
-    final latest = s.latestSec;
-    String? change;
-    if (first != null && latest != null) {
-      final diff = first - latest;
-      change = diff > 0
-          ? '처음보다 ${tookText(diff)} 빨라졌어요'
-          : (diff < 0 ? '처음보다 ${tookText(-diff)} 더 걸렸어요' : '처음과 같아요');
-    }
+    final times = RecentMissionTimes(s.recent);
     final weeks = s.weekly;
     return _list([
-      Row(
-        children: [
-          _tile('도전', '${s.total}번'),
-          const SizedBox(width: 10),
-          _tile('성공률', '${s.successRate}%', color: statGreen),
-          const SizedBox(width: 10),
-          _tile('평균 시간', tookText(s.avgSec)),
-        ],
-      ),
-      StatCard(
-        title: '걸린 시간 변화',
-        note: '최근 ${s.recent.length}번',
+      _metrics(s),
+      SuccessTimeSection(times, showBars: false),
+      StatSection(
+        title: '전체 도전 시간',
+        note: '최근 ${times.attempts.length}번 · 성공·실패 포함',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -235,49 +210,51 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
               children: [
                 _legendDot(success: true),
                 const SizedBox(width: 4),
-                const Text('성공', style: TextStyle(fontSize: 16, color: statMuted)),
+                const RecordText(
+                  '성공',
+                  style: TextStyle(fontSize: 16, color: statMuted),
+                ),
                 const SizedBox(width: 14),
                 _legendDot(success: false),
                 const SizedBox(width: 4),
-                const Text('실패', style: TextStyle(fontSize: 16, color: statMuted)),
+                const RecordText(
+                  '실패',
+                  style: TextStyle(fontSize: 16, color: statMuted),
+                ),
               ],
             ),
-            if (change != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                change,
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  color: statGreen,
-                ),
-              ),
-            ],
             const SizedBox(height: 6),
-            if (s.recent.length >= 2)
-              TimeLineChart(attempts: s.recent)
+            if (times.attempts.isNotEmpty)
+              TimeLineChart(attempts: times.attempts)
             else
-              const Text(
-                '두 번 넘게 도전하면 그래프가 나와요.',
+              const RecordText(
+                '표시할 도전 시간이 아직 없어요.',
                 style: TextStyle(fontSize: 18),
               ),
           ],
         ),
       ),
       if (weeks.isNotEmpty)
-        StatCard(
+        StatSection(
           title: '주별 성공률',
           note: '월요일부터 한 주',
           child: Column(
             children: [
               for (var i = 0; i < weeks.length; i++)
                 StatBar(
-                  label: '${weeks[i].weekStart.month}/${weeks[i].weekStart.day}',
+                  label:
+                      '${weeks[i].weekStart.month}/${weeks[i].weekStart.day}',
                   labelWidth: 60,
                   valueWidth: 110,
-                  fraction: weeks[i].successRate / 100,
-                  value: '${weeks[i].successRate}% (${weeks[i].success}/${weeks[i].total})',
-                  color: i == weeks.length - 1 ? statGreen : const Color(0xFF7DB394),
+                  fraction: weeks[i].total == 0
+                      ? 0
+                      : weeks[i].success / weeks[i].total,
+                  value: weeks[i].total == 0
+                      ? '기록 없음'
+                      : '${weeks[i].successRate}% (${weeks[i].success}/${weeks[i].total})',
+                  color: i == weeks.length - 1
+                      ? statGreen
+                      : const Color(0xFF7DB394),
                   strong: i == weeks.length - 1,
                 ),
             ],
@@ -288,7 +265,10 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
 
   // ───────────── 단계별 ─────────────
 
+  static const _stepFilterHint = '업종마다 단계가 달라요. 업종을 선택하면 단계별 통계를 볼 수 있어요.';
+
   Widget _stepsTab(MissionStats s) {
+    if (_type == null) return _list([_message(_stepFilterHint)]);
     final steps = s.steps;
     if (steps.isEmpty) {
       return _list([_message('단계별 기록이 아직 없어요.\n미션을 해 보면 여기에 쌓여요.')]);
@@ -304,13 +284,15 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
       notice = '${slowest.name}에서 가장 오래 걸리고, 실수는 ${hardest.name}에서 가장 많아요.';
     }
     final maxSec = slowest.avgSec <= 0 ? 1.0 : slowest.avgSec;
-    final rates = [for (final st in steps) st.tries == 0 ? 0.0 : st.mistakes / st.tries];
+    final rates = [
+      for (final st in steps) st.tries == 0 ? 0.0 : st.mistakes / st.tries,
+    ];
     final maxRate = rates.reduce(math.max);
     return _list([
       _notice(notice),
-      StatCard(
+      StatSection(
         title: '단계별 평균 시간',
-        note: '${_type.label} ${s.total}번 기준',
+        note: '$_typeLabel ${s.total}번 기준',
         child: Column(
           children: [
             for (final st in steps)
@@ -318,31 +300,38 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
                 label: st.name,
                 fraction: st.avgSec / maxSec,
                 value: '${st.avgSec.toStringAsFixed(1)}초',
-                color: st == slowest ? AppTheme.primary : const Color(0xFF8FA9D3),
+                color: st == slowest
+                    ? NotebookPaper.pen
+                    : const Color(0xFF8FA9D3),
                 strong: st == slowest,
                 valueWidth: 70,
               ),
           ],
         ),
       ),
-      StatCard(
+      StatSection(
         title: '단계별 실수',
         note: '도전 1번당 평균',
         child: maxRate == 0
-            ? const Text('실수가 없어요. 잘하고 있어요!', style: TextStyle(fontSize: 18))
+            ? const RecordText(
+                '실수가 없어요. 잘하고 있어요!',
+                style: TextStyle(fontSize: 18),
+              )
             : Column(
-          children: [
-            for (var i = 0; i < steps.length; i++)
-              StatBar(
-                label: steps[i].name,
-                fraction: rates[i] / maxRate,
-                value: _per(steps[i].mistakes, steps[i].tries),
-                color: rates[i] == maxRate ? statRed : const Color(0xFFD99A9A),
-                strong: rates[i] == maxRate,
-                valueWidth: 70,
+                children: [
+                  for (var i = 0; i < steps.length; i++)
+                    StatBar(
+                      label: steps[i].name,
+                      fraction: rates[i] / maxRate,
+                      value: _per(steps[i].mistakes, steps[i].tries),
+                      color: rates[i] == maxRate
+                          ? statOrange
+                          : const Color(0xFFE5BDA3),
+                      strong: rates[i] == maxRate,
+                      valueWidth: 70,
+                    ),
+                ],
               ),
-          ],
-        ),
       ),
     ]);
   }
@@ -354,19 +343,32 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
       child: Container(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
+          color: Colors.transparent,
           border: Border(top: BorderSide(color: color, width: 4)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
+            RecordText(
               title,
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: color),
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
             ),
-            Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-            Text(note, style: const TextStyle(fontSize: 15, color: statMuted, height: 1.4)),
+            RecordText(
+              value,
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+            ),
+            RecordText(
+              note,
+              style: const TextStyle(
+                fontSize: 16,
+                color: statMuted,
+                height: 1.4,
+              ),
+            ),
           ],
         ),
       ),
@@ -378,61 +380,76 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
     final voice = s.inputOf(InputMode.voice);
     final touch = s.inputOf(InputMode.touch);
     return _list([
-      StatCard(
+      StatSection(
         title: '자주 틀린 점',
-        note: '${_type.label} ${s.total}번 기준',
+        note: '$_typeLabel ${s.total}번 기준',
         child: reasons.isEmpty
-            ? const Text('틀린 적이 없어요. 잘하고 있어요!', style: TextStyle(fontSize: 18))
+            ? const RecordText(
+                '기록된 실패 사유가 없어요.',
+                style: TextStyle(fontSize: 18),
+              )
             : Column(
-          children: [
-            for (var i = 0; i < reasons.length; i++)
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(
-                  border: i == reasons.length - 1
-                      ? null
-                      : const Border(bottom: BorderSide(color: statTrack)),
-                ),
-                child: Row(
-                  children: [
+                children: [
+                  for (var i = 0; i < reasons.length; i++)
                     Container(
-                      width: 32,
-                      height: 32,
-                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
                       decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: i == 0 ? statRed : const Color(0xFFD99A9A),
+                        border: i == reasons.length - 1
+                            ? null
+                            : const Border(
+                                bottom: BorderSide(color: statTrack),
+                              ),
                       ),
-                      child: Text(
-                        '${i + 1}',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: i == 0 ? Colors.white : const Color(0xFF1A1D23),
-                        ),
+                      child: Row(
+                        children: [
+                          Container(
+                            constraints: const BoxConstraints(
+                              minWidth: 32,
+                              minHeight: 32,
+                            ),
+                            padding: const EdgeInsets.all(3),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: i == 0
+                                  ? statOrange
+                                  : const Color(0xFFE5BDA3),
+                            ),
+                            child: RecordText(
+                              '${i + 1}',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: i == 0
+                                    ? Colors.white
+                                    : NotebookPaper.ink,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: RecordText(
+                              reasons[i].reason,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          RecordText(
+                            '${reasons[i].count}번',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: i == 0 ? statOrange : null,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        reasons[i].reason,
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '${reasons[i].count}번',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: i == 0 ? statRed : null,
-                      ),
-                    ),
-                  ],
-                ),
+                ],
               ),
-          ],
-        ),
       ),
       IntrinsicHeight(
         child: Row(
@@ -441,15 +458,17 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
             _modeTile(
               '말로 할 때',
               _voiceColor,
-              '${voice?.voiceRetry ?? 0}번',
-              '다시 말해야 했어요.\n(${voice?.total ?? 0}번 도전)',
+              (voice?.total ?? 0) == 0 ? '기록 없음' : '${voice!.voiceRetry}번',
+              voice == null ? '말로 한 기록이 없어요' : '다시 말한 횟수 · ${voice.total}번 도전',
             ),
             const SizedBox(width: 10),
             _modeTile(
               '버튼으로 할 때',
               _touchColor,
-              '${touch?.mistakes ?? 0}번',
-              '뒤로 가거나 잘못 골랐어요.\n(${touch?.total ?? 0}번 도전)',
+              (touch?.total ?? 0) == 0 ? '기록 없음' : '${touch!.mistakes}번',
+              touch == null
+                  ? '버튼으로 한 기록이 없어요'
+                  : '뒤로 가기·선택 실수 · ${touch.total}번 도전',
             ),
           ],
         ),
@@ -457,17 +476,18 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
     ]);
   }
 
-  // ───────────── 말 vs 버튼 ─────────────
+  // ───────────── 입력 방식 ─────────────
 
   Widget _compare(
-      String title,
-      String hint,
-      double voiceValue,
-      double touchValue,
-      String voiceText,
-      String touchText,
-      ) {
-    final most = math.max(voiceValue, touchValue);
+    String title,
+    String hint,
+    double voiceValue,
+    double touchValue,
+    String voiceText,
+    String touchText, {
+    double? upperBound,
+  }) {
+    final most = upperBound ?? math.max(voiceValue, touchValue);
     double f(double v) => most <= 0 ? 0 : v / most;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -478,8 +498,17 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
             alignment: WrapAlignment.spaceBetween,
             spacing: 8,
             children: [
-              Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-              Text(hint, style: const TextStyle(fontSize: 15, color: statMuted)),
+              RecordText(
+                title,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              RecordText(
+                hint,
+                style: const TextStyle(fontSize: 16, color: statMuted),
+              ),
             ],
           ),
           StatBar(
@@ -511,17 +540,16 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
     final vTotal = voice?.total ?? 0;
     final tTotal = touch?.total ?? 0;
     if (vTotal == 0 && tTotal == 0) {
-      return _list([
-        _message('말로 하기·버튼으로 하기를\n골라서 한 기록이 아직 없어요.'),
-      ]);
+      return _list([_message('말로 하기·버튼으로 하기를\n골라서 한 기록이 아직 없어요.')]);
     }
-    final better = s.betterMode;
-    final headline = better == null
-        ? (vTotal == 0 || tTotal == 0 ? '두 방법을 모두 해 보면 비교할 수 있어요' : '두 방법 모두 비슷해요')
-        : '${better == InputMode.voice ? '말로' : '버튼으로'} 할 때 더 잘했어요';
 
-    String rateText(InputStat? m) =>
-        (m?.total ?? 0) == 0 ? '기록 없음' : '${m!.successRate}% (${m.success}/${m.total})';
+    final headline = vTotal == 0 || tTotal == 0
+        ? '두 방법을 모두 해 보면 비교할 수 있어요'
+        : inputComparison(voice!, touch!);
+
+    String rateText(InputStat? m) => (m?.total ?? 0) == 0
+        ? '기록 없음'
+        : '${m!.successRate}% (${m.success}/${m.total})';
     String timeText(InputStat? m) =>
         (m?.total ?? 0) == 0 ? '기록 없음' : tookText(m!.avgSec);
     String mistakeText(InputStat? m) =>
@@ -544,13 +572,15 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
     ];
     double gap((String, double?, double?) r) =>
         r.$2 == null || r.$3 == null ? -1 : (r.$2! - r.$3!).abs();
-    final biggest = rows.isEmpty ? null : rows.reduce((a, b) => gap(b) > gap(a) ? b : a);
+    final biggest = rows.isEmpty
+        ? null
+        : rows.reduce((a, b) => gap(b) > gap(a) ? b : a);
     String sec(double? v) => v == null ? '-' : '${v.round()}초';
 
     const head = TextStyle(fontSize: 16, color: statMuted);
     Widget cell(String text, {TextStyle? style, bool left = false}) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-      child: Text(
+      child: RecordText(
         text,
         textAlign: left ? TextAlign.left : TextAlign.right,
         style: style ?? const TextStyle(fontSize: 18),
@@ -558,37 +588,41 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
     );
 
     return _list([
-      StatCard(
-        color: const Color(0xFFE6EDF8),
+      StatSection(
+        color: const Color(0xFFE6EFE6),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
+            RecordText(
               headline,
               style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
-                color: AppTheme.primary,
+                color: NotebookPaper.pen,
               ),
             ),
-            Text('말로 $vTotal번, 버튼으로 $tTotal번 해 봤어요', style: const TextStyle(fontSize: 16)),
+            RecordText(
+              '말로 $vTotal번, 버튼으로 $tTotal번 해 봤어요',
+              style: const TextStyle(fontSize: 16),
+            ),
           ],
         ),
       ),
-      StatCard(
+      StatSection(
         child: Column(
           children: [
             _compare(
               '성공률',
               '높을수록 좋아요',
-              (voice?.successRate ?? 0).toDouble(),
-              (touch?.successRate ?? 0).toDouble(),
+              vTotal == 0 ? 0 : voice!.success / vTotal,
+              tTotal == 0 ? 0 : touch!.success / tTotal,
               rateText(voice),
               rateText(touch),
+              upperBound: 1,
             ),
             _compare(
               '평균 걸린 시간',
-              '짧을수록 좋아요',
+              '전체 도전 기준',
               vTotal == 0 ? 0 : voice!.avgSec.toDouble(),
               tTotal == 0 ? 0 : touch!.avgSec.toDouble(),
               timeText(voice),
@@ -605,10 +639,17 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
           ],
         ),
       ),
-      if (rows.isNotEmpty)
-        StatCard(
+      if (_type == null)
+        const StatSection(
           title: '단계별 평균 시간',
-          note: biggest != null && gap(biggest) > 0 ? '${biggest.$1}에서 차이가 커요' : null,
+          child: RecordText(_stepFilterHint),
+        )
+      else if (rows.isNotEmpty)
+        StatSection(
+          title: '단계별 평균 시간',
+          note: biggest != null && gap(biggest) > 0
+              ? '${biggest.$1}에서 차이가 커요'
+              : null,
           child: Table(
             columnWidths: const {0: FlexColumnWidth(1.3)},
             border: const TableBorder(
@@ -617,29 +658,53 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
             children: [
               TableRow(
                 decoration: const BoxDecoration(
-                  border: Border(bottom: BorderSide(color: Color(0xFFD5DAE1), width: 2)),
+                  border: Border(
+                    bottom: BorderSide(color: Color(0xFFD5DAE1), width: 2),
+                  ),
                 ),
                 children: [
                   cell('단계', style: head, left: true),
-                  cell('말', style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.bold, color: _voiceColor)),
-                  cell('버튼', style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.bold, color: _touchColor)),
+                  cell(
+                    '말',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: _voiceColor,
+                    ),
+                  ),
+                  cell(
+                    '버튼',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: _touchColor,
+                    ),
+                  ),
                   cell('차이', style: head),
                 ],
               ),
               for (final r in rows)
                 TableRow(
                   decoration: BoxDecoration(
-                    color: r == biggest && gap(r) > 0 ? const Color(0xFFE6EDF8) : null,
+                    color: r == biggest && gap(r) > 0
+                        ? const Color(0xFFE6EFE6)
+                        : null,
                   ),
                   children: [
-                    cell(r.$1, left: true, style: const TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.bold)),
+                    cell(
+                      r.$1,
+                      left: true,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     cell(sec(r.$2)),
                     cell(sec(r.$3)),
-                    cell(gap(r) < 0 ? '-' : '${gap(r).round()}초',
-                        style: const TextStyle(fontSize: 18, color: statMuted)),
+                    cell(
+                      gap(r) < 0 ? '-' : '${gap(r).round()}초',
+                      style: const TextStyle(fontSize: 18, color: statMuted),
+                    ),
                   ],
                 ),
             ],
@@ -648,71 +713,109 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
     ]);
   }
 
-  // ───────────── 화면 ─────────────
+  Widget _tabs() => Material(
+    color: NotebookPaper.paper,
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final compact =
+            box.maxWidth < MediaQuery.textScalerOf(context).scale(340);
+        return TabBar(
+          labelColor: NotebookPaper.pen,
+          unselectedLabelColor: statMuted,
+          indicatorColor: NotebookPaper.pen,
+          indicatorWeight: 3,
+          labelPadding: const EdgeInsets.symmetric(horizontal: 3),
+          labelStyle: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            height: 1.25,
+          ),
+          tabs: [
+            for (final name in const ['요약', '단계별', '실수', '입력 방식'])
+              Tab(
+                height: compact
+                    ? math.max(56, MediaQuery.textScalerOf(context).scale(46))
+                    : 52,
+                child: RecordText(
+                  compact && name == '입력 방식' ? '입력\n방식' : name,
+                  semanticsLabel: name,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+          ],
+        );
+      },
+    ),
+  );
+
+  Widget _results() => FutureBuilder<MissionStats?>(
+    future: _future,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      final stats = snapshot.data;
+      if (stats == null) {
+        return _list([
+          _message('통계를 불러오지 못했어요.\n잠시 후 다시 눌러 주세요.', retry: true),
+        ]);
+      }
+      if (stats.total == 0) {
+        return _list([_message('$_typeLabel 미션 기록이 아직 없어요.')]);
+      }
+      return TabBarView(
+        children: [
+          _summaryTab(stats),
+          _stepsTab(stats),
+          _mistakesTab(stats),
+          _voiceTab(stats),
+        ],
+      );
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
-    final member = _member;
-    const tabs = ['요약', '단계별', '실수', '말 vs 버튼'];
-    return KioskScaffold(
+    const guide = '가족이나 선생님과 함께 보세요.';
+    return RecordPage(
       title: '자세한 통계',
-      guide: '가족이나 선생님과 함께 보세요.',
-      body: member == null
-          ? _message('로그인하고 미션을 하면\n여기에 통계가 쌓여요.')
+      guide: guide,
+      body: _member == null
+          ? _list([
+              const RecordText(guide),
+              _message('로그인하고 미션을 하면\n여기에 통계가 쌓여요.'),
+            ])
           : DefaultTabController(
-        length: tabs.length,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Material(
-              color: Colors.white,
-              child: TabBar(
-                labelColor: AppTheme.primary,
-                unselectedLabelColor: statMuted,
-                indicatorColor: AppTheme.primary,
-                indicatorWeight: 4,
-                labelPadding: const EdgeInsets.symmetric(horizontal: 2),
-                labelStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                unselectedLabelStyle: const TextStyle(fontSize: 18),
-                tabs: [
-                  for (final t in tabs)
-                    Tab(height: 56, child: FittedBox(child: Text(t))),
+              length: 4,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 2),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Wrap(
+                        spacing: 14,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          RecordFilter(
+                            value: _type,
+                            includeAll: true,
+                            onChanged: _pick,
+                          ),
+                          const RecordText(
+                            guide,
+                            style: TextStyle(fontSize: 16, color: statMuted),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  _tabs(),
+                  Expanded(child: _results()),
                 ],
               ),
             ),
-            _chips(),
-            Expanded(
-              child: FutureBuilder<MissionStats?>(
-                future: _future,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState != ConnectionState.done) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  final s = snapshot.data;
-                  if (s == null) {
-                    return _list([
-                      _message('통계를 불러오지 못했어요.\n잠시 후 다시 눌러 주세요.', retry: true),
-                    ]);
-                  }
-                  if (s.total == 0) {
-                    return _list([
-                      _message('${_type.label} 미션 기록이 아직 없어요.'),
-                    ]);
-                  }
-                  return TabBarView(
-                    children: [
-                      _summaryTab(s),
-                      _stepsTab(s),
-                      _mistakesTab(s),
-                      _voiceTab(s),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
