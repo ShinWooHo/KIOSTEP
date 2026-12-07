@@ -28,12 +28,15 @@ class KioskScaffold extends StatefulWidget {
     this.showMic = false,
     this.showAd = false,
     this.showGuide = true,
+    this.wrapTitle = false,
     this.brand,
     this.brandIcon = Icons.local_cafe,
     this.brandLogo,
     this.stepLabels,
     this.onVoice,
     this.trailing,
+    this.leading,
+    this.drawer,
     this.stepName,
     this.keepGuideEndingTogether = false,
     this.notebook = false,
@@ -41,6 +44,9 @@ class KioskScaffold extends StatefulWidget {
   });
 
   final String title;
+
+  /// 일반 앱의 긴 제목을 글씨 확대 시 두 줄로 표시한다.
+  final bool wrapTitle;
 
   /// 화면 위에 크게 보여 주고 음성으로 읽어 줄 안내 문구.
   final String guide;
@@ -87,6 +93,10 @@ class KioskScaffold extends StatefulWidget {
 
   /// 맨 위 줄 오른쪽, 버튼들 앞에 두는 작은 위젯(예: 가진 크레딧).
   final Widget? trailing;
+
+  /// 회원 홈에서만 지정하는 왼쪽 메뉴 버튼과 서랍.
+  final Widget? leading;
+  final Widget? drawer;
 
   /// 미션 기록에 남길 단계 이름. 없으면 [stepLabels]의 [step]번째 이름을 쓰고,
   /// 그것도 없으면 이 화면은 기록하지 않는다.
@@ -222,7 +232,9 @@ class _KioskScaffoldState extends State<KioskScaffold> {
       onPointerDown: (_) => missionTracker.touch(this),
       child: Scaffold(
         backgroundColor: widget.notebook ? NotebookSheet.background : null,
+        drawer: widget.drawer,
         appBar: AppBar(
+          leading: widget.leading,
           title: kiosk
               ? Row(
                   mainAxisSize: MainAxisSize.min,
@@ -234,6 +246,8 @@ class _KioskScaffoldState extends State<KioskScaffold> {
                     ),
                   ],
                 )
+              : widget.wrapTitle
+              ? Text(widget.title, softWrap: true, maxLines: 2)
               : Text(widget.title),
           actions: [
             ?widget.trailing,
@@ -375,46 +389,52 @@ class _StepTrack extends StatelessWidget {
         children: [
           for (var i = 0; i < labels.length; i++) ...[
             if (i > 0)
-              Expanded(
-                child: Container(
-                  height: 2,
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  color: i < current ? primary : idle,
-                ),
-              ),
-            Container(
-              width: 24,
-              height: 24,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
+              Container(
+                width: 6,
+                height: 2,
                 color: i < current ? primary : idle,
               ),
-              child: i + 1 < current
-                  ? const Icon(Icons.check, size: 16, color: Colors.white)
-                  : Text(
-                      '${i + 1}',
-                      textScaler: TextScaler.noScaling,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
+            Expanded(
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 4,
+                runSpacing: 2,
+                children: [
+                  Container(
+                    width: 24,
+                    height: 24,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: i < current ? primary : idle,
+                    ),
+                    child: i + 1 < current
+                        ? const Icon(Icons.check, size: 16, color: Colors.white)
+                        : Text(
+                            '${i + 1}',
+                            textScaler: TextScaler.noScaling,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                  ),
+                  if (!compact || i + 1 == current)
+                    Text(
+                      labels[i],
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: i + 1 == current
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                        color: i + 1 == current ? primary : Colors.black54,
                       ),
                     ),
-            ),
-            if (!compact || i + 1 == current) ...[
-              const SizedBox(width: 4),
-              Text(
-                labels[i],
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: i + 1 == current
-                      ? FontWeight.bold
-                      : FontWeight.normal,
-                  color: i + 1 == current ? primary : Colors.black54,
-                ),
+                ],
               ),
-            ],
+            ),
           ],
         ],
       ),

@@ -39,16 +39,17 @@ void main() {
   });
 
   testWidgets('사진이 없으면 이모지를 보여 준다', (tester) async {
-    final whopper = FastfoodBrand.burgerking.burger('whopper')!;
+    // 사진 파일이 없는 메뉴(사진은 저장소에 있으니 없는 id로 만든다).
+    const noPhoto = FoodItem('no-photo', '사진 없는 메뉴', 1000, '🍔');
     await tester.pumpWidget(
-      MaterialApp(
+      const MaterialApp(
         home: Center(
-          child: FoodPhoto(brand: FastfoodBrand.burgerking, item: whopper),
+          child: FoodPhoto(brand: FastfoodBrand.burgerking, item: noPhoto),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text(whopper.emoji), findsOneWidget);
+    expect(find.text(noPhoto.emoji), findsOneWidget);
     expect(tester.getSize(find.byType(FoodPhoto)), const Size(76, 76));
     expect(tester.takeException(), isNull);
   });

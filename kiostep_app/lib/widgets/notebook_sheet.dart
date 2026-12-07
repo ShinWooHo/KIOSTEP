@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'notebook_paper.dart';
+
 /// 업종 선택과 로그인에서 공통 헤더와 하단 조작부 사이에 놓이는 종이 한 장.
 class NotebookSheet extends StatelessWidget {
   const NotebookSheet({
@@ -12,14 +14,14 @@ class NotebookSheet extends StatelessWidget {
   final String heading;
   final Widget child;
 
-  /// 꾸밈(왼쪽의 뚫린 구멍, 제목 아래 연보라 밑줄) 없이 흰 종이만 그린다.
+  /// 구멍과 밑줄 장식을 생략하고 입력용 종이를 그린다.
   /// 글을 적는 로그인·회원가입 화면에 쓴다.
   final bool plain;
 
-  static const background = Color(0xfff3f1fa);
-  static const navy = Color(0xff202d49);
-  static const blue = Color(0xff2357de);
-  static const edge = Color(0xffdad6e9);
+  static const background = NotebookPaper.desk;
+  static const navy = NotebookPaper.ink;
+  static const blue = NotebookPaper.pen;
+  static const edge = NotebookPaper.rule;
   static const radius = BorderRadius.all(Radius.circular(12));
 
   @override
@@ -36,7 +38,7 @@ class NotebookSheet extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 640),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: NotebookPaper.paper,
               borderRadius: radius,
               border: Border.all(color: edge),
               boxShadow: const [
@@ -128,7 +130,7 @@ class _PencilLine extends CustomPainter {
       ..quadraticBezierTo(44, 4, 25, 4)
       ..quadraticBezierTo(1, 7, 1, 3)
       ..close();
-    canvas.drawPath(mark, Paint()..color = const Color(0xffb1a4dc));
+    canvas.drawPath(mark, Paint()..color = const Color(0xffe7d9a1));
   }
 
   @override

@@ -6,7 +6,8 @@ import 'package:flutter/foundation.dart' show Uint8List, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_settings.dart';
-import '../../core/app_theme.dart';
+import '../../widgets/notebook_paper.dart';
+import '../../widgets/notebook_theme.dart';
 import '../../core/voice_service.dart';
 import '../../data/face_repository.dart';
 
@@ -21,7 +22,7 @@ Future<bool> showFaceCheckDialog(
   FaceRepository? repository,
   Future<Uint8List> Function()? takePhoto,
 }) async {
-  final verified = await showDialog<bool>(
+  final verified = await showNotebookDialog<bool>(
     context: context,
     barrierDismissible: false,
     builder: (_) => FaceCheckDialog(
@@ -292,7 +293,7 @@ class _Message extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (icon != null)
-          Icon(icon, size: 72, color: AppTheme.primary)
+          Icon(icon, size: 72, color: NotebookPaper.pen)
         else
           const Padding(
             padding: EdgeInsets.all(12),
