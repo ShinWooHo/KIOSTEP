@@ -19,7 +19,7 @@ import '../../widgets/notebook_theme.dart';
 import 'credit_shop_screen.dart';
 import 'login_screen.dart';
 import 'member_home_drawer.dart';
-import 'mission_history_screen.dart';
+import 'mission_record_list_screen.dart';
 import 'mode_select_screen.dart';
 import 'settings_screen.dart';
 
@@ -227,7 +227,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _askLogin('내 미션 기록', '📋');
         } else {
           Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const MissionHistoryScreen()),
+            MaterialPageRoute(builder: (_) => const MissionRecordListScreen()),
           );
         }
       case MemberMenuItem.settings:

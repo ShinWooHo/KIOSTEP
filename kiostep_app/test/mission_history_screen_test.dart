@@ -17,7 +17,6 @@ import 'package:kiostep_app/data/mission_stats.dart';
 import 'package:kiostep_app/widgets/stat_widgets.dart';
 import 'package:kiostep_app/screens/common/mission_detail_stats_screen.dart';
 import 'package:kiostep_app/screens/common/mission_history_screen.dart';
-import 'package:kiostep_app/screens/common/mission_record_list_screen.dart';
 import 'package:material_ui/material_ui.dart' show MaterialApp;
 
 /// 서버 대신 정해 둔 통계를 주고, 어떤 주소로 물었는지 남긴다.
@@ -29,10 +28,10 @@ class _FakeAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async {
+      RequestOptions options,
+      Stream<Uint8List>? requestStream,
+      Future<void>? cancelFuture,
+      ) async {
     asked = options;
     return ResponseBody.fromString(
       jsonEncode(body),
@@ -153,10 +152,6 @@ void main() {
     });
 
     expect(find.text('메뉴 단계가 조금 어려워요'), findsOneWidget);
-
-    // 아래 버튼으로 지난 기록 목록을 본다.
-    await tap(tester, '지난 기록 모두 보기');
-    expect(find.byType(MissionRecordListScreen), findsOneWidget);
   });
 
   testWidgets('최근 실제 기록만 순서대로 찍고 누적 횟수는 모두 표시한다', (tester) async {
@@ -266,8 +261,8 @@ void main() {
   });
 
   testWidgets('전체와 여섯 업종은 상세 요청에 그대로 전달되고 뒤로 가면 기록 필터와 위치가 복원된다', (
-    tester,
-  ) async {
+      tester,
+      ) async {
     voice = FakeVoiceService();
     AuthRepository.current = const Member(
       memberId: 1,
