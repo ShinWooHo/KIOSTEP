@@ -25,7 +25,7 @@ import org.springframework.stereotype.Service;
  * - 패스트푸드: 가게|매장·포장|버거|세트 여부|사이드|음료  (세트가 이 업종의 특징이다)
  * - 영화관: 영화 제목|상영 시각|일반|청소년|경로             (상영작은 KOBIS 공공데이터)
  * - 공항: 편명|좌석 위치|부칠 짐 수                           (출발편은 인천공항 공공데이터)
- * 앱의 메뉴(lib/data/fastfood_data.dart)와 번호·이름이 같아야 한다.
+ * 앱의 메뉴(lib/data/extra_missions.dart)와 번호·이름이 같아야 한다.
  */
 @Service
 @RequiredArgsConstructor
@@ -43,15 +43,45 @@ public class ExtraMissionGenerator {
             new Brand("burgerking", "버거킹", List.of(
                     new Item("whopper", "와퍼"),
                     new Item("cheese-whopper", "치즈와퍼"),
-                    new Item("bulgogi-whopper", "불고기와퍼"))),
+                    new Item("bulgogi-whopper", "불고기와퍼"),
+                    new Item("whopper-jr", "와퍼주니어"),
+                    new Item("cheese-whopper-jr", "치즈와퍼주니어"),
+                    new Item("quattro-cheese-whopper", "콰트로치즈와퍼"),
+                    new Item("shrimp-whopper", "통새우와퍼"),
+                    new Item("monster-whopper", "몬스터와퍼"),
+                    new Item("garlic-bulgogi-whopper", "갈릭불고기와퍼"),
+                    new Item("long-chicken", "롱치킨버거"),
+                    new Item("shrimp-burger", "슈림프버거"),
+                    new Item("bulgogi", "불고기버거"),
+                    new Item("cheeseburger", "치즈버거"))),
             new Brand("mcdonalds", "맥도날드", List.of(
                     new Item("bigmac", "빅맥"),
                     new Item("shanghai", "맥스파이시 상하이 버거"),
-                    new Item("bulgogi", "불고기 버거"))),
+                    new Item("bulgogi", "불고기 버거"),
+                    new Item("qpc", "쿼터파운더 치즈"),
+                    new Item("double-qpc", "더블 쿼터파운더 치즈"),
+                    new Item("burger-1955", "1955 버거"),
+                    new Item("mccrispy", "맥크리스피 클래식 버거"),
+                    new Item("mcchicken", "맥치킨"),
+                    new Item("shrimp-beef", "슈비 버거"),
+                    new Item("shrimp", "슈슈 버거"),
+                    new Item("bacon-tomato", "베이컨 토마토 디럭스"),
+                    new Item("cheeseburger", "치즈버거"),
+                    new Item("double-bulgogi", "더블 불고기 버거"))),
             new Brand("lotteria", "롯데리아", List.of(
                     new Item("bulgogi", "불고기버거"),
                     new Item("shrimp", "새우버거"),
-                    new Item("hanwoo", "한우불고기버거"))));
+                    new Item("hanwoo", "한우불고기버거"),
+                    new Item("teri", "데리버거"),
+                    new Item("chicken", "치킨버거"),
+                    new Item("classic-cheese", "클래식치즈버거"),
+                    new Item("mozzarella", "모짜렐라 인 더 버거"),
+                    new Item("hot-crispy", "핫크리스피치킨버거"),
+                    new Item("square-shrimp", "리아 사각새우 더블"),
+                    new Item("trex", "티렉스버거"),
+                    new Item("double-x2", "더블X2 버거"),
+                    new Item("miracle", "리아 미라클버거"),
+                    new Item("bibim-rice", "전주비빔라이스버거"))));
 
     /** 세트의 사이드와 음료. 맨 앞이 세트에 처음부터 들어 있는 것이다. */
     private static final List<Item> SIDES = List.of(
