@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/format.dart';
 import '../../core/tap_voice.dart';
 import '../../core/voice_match.dart';
+import '../../data/mission_tracker.dart';
 import '../../data/models.dart';
 import '../../data/train_repository.dart';
 import 'train_people_screen.dart';
@@ -72,6 +73,9 @@ class _TrainKindScreenState extends State<TrainKindScreen> {
 
   void _pick(TrainKind kind) {
     sayChoice(context, kind.label);
+    // 고른 종류를 다른 종류로 바꾸면 실수로 센다.
+    final before = _draft.kind;
+    if (before != null && before != kind) missionTracker.mistake();
     setState(() => _draft.kind = kind);
   }
 

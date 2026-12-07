@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/tap_voice.dart';
 import '../../core/voice_match.dart';
+import '../../data/mission_tracker.dart';
 import '../../data/models.dart';
 import '../../data/train_repository.dart';
 import 'train_date_screen.dart';
@@ -123,6 +124,9 @@ class _ArrivalScreenState extends State<ArrivalScreen> {
   /// 역을 고른다. 말로 골랐으면([reveal]) 그 역이 보이는 쪽으로 넘긴다.
   void _pickStation(Station s, {bool reveal = false}) {
     sayChoice(context, s.name);
+    // 고른 역을 다른 역으로 바꾸면 실수로 센다.
+    final before = _draft.arrival;
+    if (before != null && before.id != s.id) missionTracker.mistake();
     setState(() {
       _draft.arrival = s;
       if (reveal) {

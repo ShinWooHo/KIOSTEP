@@ -6,6 +6,7 @@ import '../../core/voice_match.dart';
 import '../../data/auth_repository.dart';
 import '../../data/hospital_models.dart';
 import '../../data/mission_models.dart';
+import '../../data/mission_tracker.dart';
 import '../../widgets/number_pad.dart';
 import '../../widgets/korean_guide_text.dart';
 import 'hospital_department_screen.dart';
@@ -44,6 +45,8 @@ class _HospitalIdentifyScreenState extends State<HospitalIdentifyScreen> {
 
   void _backspace() => setState(() {
     final v = widget.visit;
+    // 누른 번호를 지우면 잘못 누른 것이라 실수로 센다.
+    if (v.phoneTail.isNotEmpty || v.birth.isNotEmpty) missionTracker.mistake();
     if (v.phoneTail.isNotEmpty) {
       v.phoneTail = v.phoneTail.substring(0, v.phoneTail.length - 1);
     } else if (v.birth.isNotEmpty) {
@@ -52,6 +55,8 @@ class _HospitalIdentifyScreenState extends State<HospitalIdentifyScreen> {
   });
 
   void _clear() => setState(() {
+    final v = widget.visit;
+    if (v.phoneTail.isNotEmpty || v.birth.isNotEmpty) missionTracker.mistake();
     widget.visit
       ..birth = ''
       ..phoneTail = '';

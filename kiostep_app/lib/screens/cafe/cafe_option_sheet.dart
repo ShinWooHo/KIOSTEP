@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/format.dart';
 import '../../data/cafe_models.dart';
+import '../../data/mission_tracker.dart';
 import 'cafe_menu_art.dart';
 import 'cafe_widgets.dart';
 
@@ -37,13 +38,22 @@ class _OptionDialogState extends State<_OptionDialog> {
 
   late final CartItem _draft = CartItem(item: widget.item);
 
+  /// 크기를 직접 골랐는지. 처음 정해진 크기(보통)를 바꾸는 것은 실수가 아니다.
+  bool _sizePicked = false;
+
   void _setTemperature(Temperature t) {
     sayTap(context, t.label);
+    // 직접 고른 온도를 다른 것으로 바꾸면 실수로 센다.
+    final before = _draft.temperature;
+    if (before != null && before != t) missionTracker.mistake('메뉴');
     setState(() => _draft.temperature = t);
   }
 
   void _setSize(CupSize s) {
     sayTap(context, s.label);
+    // 직접 고른 크기를 다른 것으로 바꾸면 실수로 센다.
+    if (_sizePicked && _draft.size != s) missionTracker.mistake('메뉴');
+    _sizePicked = true;
     setState(() => _draft.size = s);
   }
 
