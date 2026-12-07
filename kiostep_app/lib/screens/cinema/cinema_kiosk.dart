@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -16,10 +18,11 @@ part 'cinema_widgets.dart';
 /// 다른 업종과 다른 점은 요금 종류(일반·청소년·경로 우대)를 사람마다 나눠 고르는 것과,
 /// 좌석 배치도에서 사람 수만큼 자리를 직접 골라야 하는 것이다.
 class CinemaKiosk extends StatefulWidget {
-  const CinemaKiosk({super.key, this.repository});
+  const CinemaKiosk({super.key, this.repository, this.now});
 
   /// 테스트에서 가짜 서버를 넣을 때 쓴다.
   final MissionRepository? repository;
+  final DateTime Function()? now;
 
   @override
   State<CinemaKiosk> createState() => _CinemaKioskState();
@@ -33,17 +36,25 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
   static const _perRow = 8;
 
   final CinemaBooking _b = CinemaBooking();
-  final _day = DateTime.now();
   List<Movie>? _movies;
-  List<String> _times = builtinShowTimes;
+  Timer? _nextStart;
+  String? _timeNotice;
+  String _missionNotice = '이 미션의 영화나 회차는 현재 선택할 수 없어요.';
   bool _paying = false;
   int _paymentAttempt = 0;
   String? _ticketNumber;
   MissionGrade? _grade;
 
-  String get _date =>
-      '${_day.month}월 ${_day.day}일 (${'월화수목금토일'[_day.weekday - 1]})';
-  String get _hall => '${_movies!.indexOf(_b.movie!) + 1}관';
+  DateTime get _now => (widget.now?.call() ?? DateTime.now()).toUtc();
+  String get _date {
+    final date = _b.movie?.showDate ?? _movies!.first.showDate!;
+    final day = DateTime.parse('${date}T00:00:00Z');
+    return '${day.month}월 ${day.day}일 (${'월화수목금토일'[day.weekday - 1]})';
+  }
+
+  String get _hall => '${_b.movie!.hall ?? _b.movie!.rank}관';
+  String get _runtime =>
+      '${_b.movie!.runtimeEstimated ? '약 ' : ''}${_b.movie!.runtimeMinutes}분';
 
   @override
   void goTo(int next) {
@@ -58,25 +69,99 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
     _load();
   }
 
+  @override
+  void dispose() {
+    _nextStart?.cancel();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     var (movies, times) = await (widget.repository ?? MissionRepository())
         .fetchMovies();
-    // 미션의 영화나 상영 시각이 오늘 목록에 없으면(앱에 넣어 둔 미션을 할 때) 더해 준다.
+    if (!mounted) return;
+    // 이전 버전 서버가 보내는 포스터 미확인 작품도 목록에서 제외한다.
+    movies = movies
+        .where((m) => (!m.fromPublicData || m.posterUrl != null) &&
+            (m.showDate == null || m.screenings.isNotEmpty))
+        .toList();
+    if (movies.isEmpty) {
+      movies = builtinMovies;
+      times = builtinShowTimes;
+    }
+    final mission = currentMission.value;
+    final goal = mission?.cinemaGoal;
+    // 내장 미션은 정해진 시각이 있는 별도 연습 시간표를 쓴다.
+    final localMission = goal != null &&
+        goal.showDate == null && !mission!.id.startsWith('ai-') &&
+        builtinMovies.any((m) => m.title == goal.movie);
+    if (localMission) {
+      movies = builtinMovies;
+      times = builtinShowTimes;
+    }
+    final korea = _now.add(const Duration(hours: 9));
+    final current = korea.toIso8601String().substring(11, 16);
+    final useTomorrow = localMission
+        ? goal.time.compareTo(current) <= 0
+        : !times.any((t) => t.compareTo(current) > 0);
+    final day = useTomorrow ? korea.add(const Duration(days: 1)) : korea;
+    _movies = [
+      for (final movie in movies)
+        if (movie.showDate != null) movie
+        else if (goal?.showDate == null) movie.withPracticeTimes(day, times),
+    ];
+    _refreshAvailability();
+  }
+
+  void _reload() {
+    _nextStart?.cancel();
+    _b
+      ..movie = null
+      ..time = null
+      ..seats.clear();
+    _movies = null;
+    goTo(0);
+    _load();
+  }
+
+  /// 상영 시작 시각마다 한 번만 목록을 갱신한다. 음성 선택과 결제 시에도 다시 확인한다.
+  void _refreshAvailability() {
+    if (!mounted || finished) return;
+    final now = _now;
     final goal = currentMission.value?.cinemaGoal;
     if (goal != null) {
-      if (!movies.any((m) => m.title == goal.movie)) {
-        movies = [...movies, Movie(movies.length + 1, goal.movie)];
+      final target = _movies!.where((movie) =>
+          movie.title == goal.movie &&
+          (goal.showDate == null || movie.showDate == goal.showDate) &&
+          (goal.hall == null || movie.hall == goal.hall)).firstOrNull;
+      final show = target?.screenings.where((s) =>
+          s.time == goal.time && target.canBook(s, now)).firstOrNull;
+      if (show == null || (goal.totalPrice != null &&
+          show.total(goal.adults, goal.teens, goal.seniors) != goal.totalPrice)) {
+        if (show != null) _missionNotice = '요금이 바뀌어 새 미션이 필요해요.';
+        _movies = [];
+        goTo(0);
+        return;
       }
-      if (!times.contains(goal.time)) times = [...times, goal.time]..sort();
     }
-    if (!mounted) return;
-    setState(() {
-      _movies = movies;
-      _times = times;
-    });
+    if (step >= 2 && !_b.movie!.canBook(_b.screening!, now)) {
+      _b.seats.clear();
+      _timeNotice = '선택하신 상영이 시작됐어요. 다른 시각을 골라 주세요.';
+      goTo(1);
+    } else {
+      setState(() {});
+    }
+    final starts = [
+      for (final m in _movies!)
+        for (final show in m.screenings)
+          if (m.canBook(show, now)) m.startsAt(show),
+    ]..sort();
+    if (starts.isNotEmpty) {
+      _nextStart = Timer(starts.first.difference(now), _refreshAvailability);
+    }
   }
 
   void _pickMovie(Movie m) {
+    _timeNotice = null;
     say('${m.title}를 선택했어요.');
     if (_b.movie != m) {
       _b
@@ -87,7 +172,14 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
     goTo(1);
   }
 
-  void _pickTime(String t) {
+  void _pickTime(CinemaScreening show) {
+    if (!_b.movie!.canBook(show, _now)) {
+      setState(() => _timeNotice = '예매가 마감된 회차예요. 다른 시각을 골라 주세요.');
+      say(_timeNotice!);
+      return;
+    }
+    _timeNotice = null;
+    final t = show.time;
     say('${showTimeText(t)} 상영을 선택했어요.');
     if (_b.time != t) {
       _b
@@ -99,7 +191,7 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
 
   /// 이미 팔린 자리. 영화와 시각에 따라 달라지되 같은 상영이면 늘 같다(연습용).
   bool _sold(String seat, {String? time}) {
-    final key = '${_b.movie!.title}${time ?? _b.time}$seat';
+    final key = '${_b.movie!.showDate}|$_hall|${_b.movie!.title}|${time ?? _b.time}|$seat';
     return key.codeUnits.fold<int>(7, (h, c) => (h * 31 + c) & 0xFFFF) % 5 == 0;
   }
 
@@ -159,6 +251,12 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
 
   Future<void> _pay() async {
     if (_paying) return;
+    if (!_b.movie!.canBook(_b.screening!, _now)) {
+      _nextStart?.cancel();
+      _refreshAvailability();
+      say('선택하신 상영이 시작됐어요.');
+      return;
+    }
     final attempt = ++_paymentAttempt;
     say('카드 결제를 선택했어요. 카드를 꽂아 주세요.');
     setState(() => _paying = true);
@@ -181,17 +279,18 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
   // ───────────── 말로 하기 ─────────────
 
   /// "세 시 이십 분", "15시 20분", "3시 20분" → 상영 시각. 없으면 null.
-  String? _timeFromVoice(String heard) {
+  CinemaScreening? _timeFromVoice(String heard) {
     final text = heard.replaceAll(RegExp(r'\s+'), '');
     final m = RegExp(r'(\d{1,2})시(\d{1,2})?').firstMatch(text);
     if (m == null) return null;
     final h = int.parse(m.group(1)!);
     final min = int.tryParse(m.group(2) ?? '');
-    for (final t in _times) {
+    for (final show in _b.movie!.screenings) {
+      final t = show.time;
       final th = int.parse(t.substring(0, 2));
       final tm = int.parse(t.substring(3));
       final sameHour = th == h || (th > 12 && th - 12 == h);
-      if (sameHour && (min == null || min == tm)) return t;
+      if (sameHour && (min == null || min == tm)) return show;
     }
     return null;
   }
@@ -308,6 +407,11 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
   }
 
   (String, Widget, Widget?) _stepView() => switch (step) {
+    0 when _movies?.isEmpty == true => (
+      '새 미션을 선택해 주세요.',
+      Center(child: Text(_missionNotice)),
+      ElevatedButton(onPressed: leave, child: const Text('미션 선택으로 돌아가기')),
+    ),
     0 => ('보실 영화의 포스터를 눌러 주세요.', _movieBody(), null),
     1 => ('원하는 상영 시각을 골라 주세요.', _timeBody(), null),
     2 => (
@@ -385,7 +489,12 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
                       ),
                     ),
                     const SizedBox(height: 5),
-                    const _CinemaHeading('오늘 상영작', dark: true),
+                    const _CinemaHeading('상영작 선택', dark: true),
+                    const SizedBox(height: 5),
+                    const Text(
+                      '시간표와 요금은 예매 연습용이에요.',
+                      style: TextStyle(color: Colors.white, fontSize: 16),
+                    ),
                   ],
                 ),
               ),
@@ -402,38 +511,58 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
           ],
         ),
         const SizedBox(height: 16),
-        Text(
-          movies.any((m) => m.fromPublicData)
-              ? '상영작 출처 · 영화진흥위원회 일별 박스오피스'
-              : '연습용 상영작',
-          style: const TextStyle(color: _dim, fontSize: 15),
-        ),
+        if (movies.any((m) => m.fromPublicData)) ...[
+          const Text(
+            '영화 정보 출처 · 영화진흥위원회 일별 박스오피스\n포스터 출처 · TMDB',
+            style: TextStyle(color: _dim, fontSize: 15),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'This product uses the TMDB API but is not endorsed or certified by TMDB.',
+            style: TextStyle(color: _dim, fontSize: 14),
+          ),
+        ] else
+          const Text('연습용 상영작', style: TextStyle(color: _dim, fontSize: 15)),
       ],
     );
   }
 
   Widget _screening() => _ScreeningHeader(
     movie: _b.movie!,
-    detail: [_date, ?_b.time, _hall, '2D'].join(' · '),
+    detail: '$_date  ${_b.time} ~ ${_b.screening!.endLabel}\n'
+        '$_hall · 2D · ${_b.screening!.priceType} 요금',
   );
 
   Widget _timeBody() => _CinemaPage(
     children: [
-      _ScreeningHeader(movie: _b.movie!, detail: '$_date · $_hall · 2D'),
+      _ScreeningHeader(movie: _b.movie!, detail: '$_date · $_hall · 2D · $_runtime'),
       const SizedBox(height: 20),
       const _CinemaHeading('상영시간표'),
+      const SizedBox(height: 6),
+      const Text('표시된 시간과 요금은 연습용이에요. 실제 결제되지 않아요.'),
+      if (!_b.movie!.screenings.any((show) => _b.movie!.canBook(show, _now))) ...[
+        const Padding(
+          padding: EdgeInsets.only(top: 12),
+          child: Text('이 영화의 모든 회차가 마감됐어요. 다른 영화나 새 시간표를 확인해 주세요.'),
+        ),
+        OutlinedButton(onPressed: _reload, child: const Text('새 시간표 불러오기')),
+      ] else if (_timeNotice != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Text(_timeNotice!, style: const TextStyle(color: _wine)),
+        ),
       const SizedBox(height: 12),
       _CinemaGrid(
-        minWidth: 128,
+        minWidth: 144,
         maxColumns: 4,
         children: [
-          for (final t in _times)
+          for (final show in _b.movie!.screenings)
             _ShowtimeTile(
-              time: t,
+              show: show,
               freeSeats: _allSeats
-                  .where((seat) => !_sold(seat, time: t))
+                  .where((seat) => !_sold(seat, time: show.time))
                   .length,
-              onTap: () => _pickTime(t),
+              onTap: _b.movie!.canBook(show, _now) ? () => _pickTime(show) : null,
             ),
         ],
       ),
@@ -441,6 +570,7 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
   );
 
   Widget _peopleBody() {
+    final show = _b.screening!;
     void change(void Function() update) => setState(() {
       update();
       _b.seats.clear();
@@ -457,21 +587,21 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
             children: [
               CountRow(
                 label: '일반',
-                note: won(cinemaAdultPrice),
+                note: won(show.adultPrice),
                 value: _b.adults,
                 onChanged: (v) => change(() => _b.adults = v),
               ),
               const Divider(height: 26),
               CountRow(
                 label: '청소년',
-                note: '만 18세 이하 · ${won(cinemaTeenPrice)}',
+                note: '만 18세 이하 · ${won(show.teenPrice)}',
                 value: _b.teens,
                 onChanged: (v) => change(() => _b.teens = v),
               ),
               const Divider(height: 26),
               CountRow(
                 label: '경로',
-                note: '만 65세 이상 · ${won(cinemaSeniorPrice)}',
+                note: '만 65세 이상 · ${won(show.seniorPrice)}',
                 value: _b.seniors,
                 onChanged: (v) => change(() => _b.seniors = v),
               ),
@@ -504,7 +634,7 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
       _CinemaHeading('$_hall 좌석 선택', dark: true),
       const SizedBox(height: 4),
       Text(
-        '${_b.movie!.title} · ${_b.time} · ${_b.people}명',
+        '${_b.movie!.title} · ${_b.time} · ${_b.people}명 · ${won(_b.totalPrice)}',
         style: const TextStyle(color: _dim, fontSize: 17),
       ),
       const SizedBox(height: 16),
