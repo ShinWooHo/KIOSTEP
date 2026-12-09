@@ -9,6 +9,7 @@ import '../../core/app_settings.dart';
 import '../../widgets/notebook_paper.dart';
 import '../../widgets/notebook_theme.dart';
 import '../../core/voice_service.dart';
+import '../../data/auth_repository.dart';
 import '../../data/face_repository.dart';
 
 /// F-A01 얼굴로 나이를 확인하는 작은 창을 띄운다. 막 가입한 회원([memberId])에게 쓴다.
@@ -19,6 +20,7 @@ import '../../data/face_repository.dart';
 Future<bool> showFaceCheckDialog(
   BuildContext context, {
   required int memberId,
+  int? birthYear,
   FaceRepository? repository,
   Future<Uint8List> Function()? takePhoto,
 }) async {
@@ -27,6 +29,7 @@ Future<bool> showFaceCheckDialog(
     barrierDismissible: false,
     builder: (_) => FaceCheckDialog(
       memberId: memberId,
+      birthYear: birthYear,
       repository: repository,
       takePhoto: takePhoto,
     ),
@@ -46,12 +49,17 @@ class FaceCheckDialog extends StatefulWidget {
   const FaceCheckDialog({
     super.key,
     required this.memberId,
+    this.birthYear,
     this.repository,
     this.takePhoto,
   });
 
   /// 나이를 확인할 회원.
   final int memberId;
+
+  /// 회원이 적은 출생연도. 없으면 로그인한 회원의 것을 쓴다.
+  /// 50세 아래라서 확인이 안 됐을 때 그 까닭을 알려 주는 데 쓴다.
+  final int? birthYear;
 
   /// 테스트에서 가짜 서버를 넣는 자리.
   final FaceRepository? repository;
@@ -171,7 +179,14 @@ class _FaceCheckDialogState extends State<FaceCheckDialog> {
     if (!mounted) return;
     if (result == null) return _fail('서버에 연결하지 못했어요.');
     if (!result.faceFound) return _fail('얼굴이 잘 보이지 않았어요.');
-    if (!result.ageVerified) return _fail('적어 주신 출생연도와 얼굴이 맞지 않아 보여요.');
+    if (!result.ageVerified) {
+      // 크레딧은 출생연도로 센 나이가 50세 이상인 회원만 쌓는다(서버와 같은 기준).
+      final birthYear = widget.birthYear ?? AuthRepository.current?.birthYear;
+      if (birthYear != null && DateTime.now().year - birthYear < 50) {
+        return _fail('크레딧은 50세 이상 회원만 모을 수 있어요.');
+      }
+      return _fail('적어 주신 출생연도와 얼굴이 맞지 않아 보여요.');
+    }
     // 이미 켜 둔 사람에게는 다시 묻지 않는다.
     if (result.recommendVoice &&
         !AppSettingsScope.of(context).voiceGuideEnabled) {

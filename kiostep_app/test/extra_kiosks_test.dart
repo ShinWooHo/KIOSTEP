@@ -15,7 +15,7 @@ import 'package:kiostep_app/screens/cinema/cinema_kiosk.dart';
 import 'package:kiostep_app/screens/common/settings_screen.dart';
 import 'package:kiostep_app/screens/fastfood/fastfood_kiosk.dart';
 import 'package:material_ui/material_ui.dart'
-    show MaterialApp, MediaQuery, Slider, Text, TextScaler, Widget;
+    show MaterialApp, MediaQuery, Slider, Text, TextScaler, ValueKey, Widget;
 
 /// 마이크를 누르면 정해 둔 말을 들은 것으로 한다.
 class _SpeakingVoice extends FakeVoiceService {
@@ -429,6 +429,47 @@ void main() {
         find.textContaining('수하물 태그 1장', skipOffstage: false),
         findsOneWidget,
       );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('예약번호를 틀리면 못 찾고, 맞게 누르면 항공편 고르기로 간다', (tester) async {
+      await open(tester, const AirportKiosk(), mission: _mock('air2'));
+      await tap(tester, find.text('대한항공'));
+      await tap(tester, find.text('예약번호로 찾기'));
+      // 연습용 예약 확인증에 번호가 적혀 있다.
+      expect(find.textContaining('K7Q2MX'), findsOneWidget);
+      Future<void> typeIn(String s) async {
+        for (final ch in s.split('')) {
+          await tap(tester, find.byKey(ValueKey('key-$ch')));
+        }
+      }
+
+      // 6자리를 다 누르기 전에는 찾기를 누를 수 없다.
+      await typeIn('K7Q2M');
+      await tap(tester, find.text('예약 찾기'));
+      expect(find.text('예약을 찾을 수 없어요. 번호를 다시 확인해 주세요.'), findsNothing);
+      await typeIn('A');
+      await tap(tester, find.text('예약 찾기'));
+      expect(find.text('예약을 찾을 수 없어요. 번호를 다시 확인해 주세요.'), findsOneWidget);
+      // 지우기 키도 된다.
+      await typeIn('K7Q2MA');
+      await tap(tester, find.byKey(const ValueKey('key-<')));
+      await typeIn('X');
+      await tap(tester, find.text('예약 찾기'));
+      expect(find.text('KE651'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('전자항공권 번호는 말로 해도 찾고, 여권으로 돌아갈 수도 있다', (tester) async {
+      await open(tester, const AirportKiosk(), mission: _mock('air2'));
+      await tap(tester, find.text('대한항공'));
+      await say(tester, '전자항공권 번호로 할게요');
+      expect(find.textContaining('180-2345678901'), findsOneWidget);
+      await tap(tester, find.text('여권으로 할게요'));
+      expect(find.text('여권 올려놓기'), findsOneWidget);
+      await tap(tester, find.text('전자항공권 번호'));
+      await say(tester, '180 2345678901');
+      expect(find.text('KE651'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

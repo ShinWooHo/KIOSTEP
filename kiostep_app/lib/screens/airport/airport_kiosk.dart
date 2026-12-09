@@ -30,6 +30,19 @@ class AirportKiosk extends StatefulWidget {
 const _surname = 'HONG';
 const _givenName = 'GILDONG';
 
+/// 여권 대신 예약을 찾는 방법. 실제 키오스크처럼 예약 확인증(e-티켓)의 번호를 누른다.
+enum _Lookup { booking, eticket }
+
+/// 연습용 예약 확인증에 적힌 번호(같은 승객 HONG GILDONG의 예약).
+/// 예약번호는 영문·숫자 6자리, 전자항공권 번호는 숫자 13자리다.
+const _bookingRef = 'K7Q2MX';
+const _eticketNo = '1802345678901';
+
+/// 전자항공권 번호는 앞 3자리(항공사 번호) 뒤에 줄표를 넣어 보여 준다.
+String _eticketText(String digits) => digits.length <= 3
+    ? digits
+    : '${digits.substring(0, 3)}-${digits.substring(3)}';
+
 /// 편명 앞 두 글자(항공사 코드)로 항공사 이름을 찾는다. 공공데이터에 이름이 없을 때 쓴다.
 const _airlineNames = {
   'KE': '대한항공',
@@ -104,6 +117,15 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
   String? _code;
   bool _scanning = false;
   bool _scanned = false;
+
+  /// 여권 대신 번호로 예약을 찾는 중이면 그 방법. null이면 여권 스캔 화면이다.
+  _Lookup? _lookup;
+
+  /// 지금까지 누른 번호.
+  String _typed = '';
+
+  /// 누른 번호로 예약을 못 찾았는지.
+  bool _notFound = false;
 
   /// 항공편을 고른 뒤 위험물 안내를 보여 주는 중인지.
   bool _showDanger = false;
@@ -370,9 +392,87 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
     setState(() {
       _code = code;
       _scanned = false;
+      _lookup = null;
       _c.flight = null;
     });
     goTo(1);
+  }
+
+  int get _lookupLength => _lookup == _Lookup.booking ? 6 : 13;
+
+  /// 예약번호나 전자항공권 번호를 누르는 화면을 연다.
+  void _openLookup(_Lookup by) {
+    say(
+      by == _Lookup.booking
+          ? _t(
+              '예약 확인증에 있는 예약번호 6자리를 눌러 주세요.',
+              'Please enter the 6-character booking reference.',
+              '予約番号6桁を入力してください。',
+              '请输入6位预订编号。',
+            )
+          : _t(
+              '예약 확인증에 있는 전자항공권 번호 13자리를 눌러 주세요.',
+              'Please enter the 13-digit e-ticket number.',
+              'eチケット番号13桁を入力してください。',
+              '请输入13位电子客票号。',
+            ),
+    );
+    setState(() {
+      _lookup = by;
+      _typed = '';
+      _notFound = false;
+    });
+  }
+
+  /// 번호로 찾기를 그만두고 여권 스캔 화면으로 돌아간다.
+  void _closeLookup() {
+    say(
+      _t(
+        '여권을 스캐너에 올려 주세요.',
+        'Please place your passport on the scanner.',
+        '旅券をスキャナーに置いてください。',
+        '请将护照放在扫描仪上。',
+      ),
+    );
+    setState(() {
+      _lookup = null;
+      _typed = '';
+      _notFound = false;
+    });
+  }
+
+  void _type(String ch) {
+    if (_typed.length >= _lookupLength) return;
+    setState(() {
+      _typed += ch;
+      _notFound = false;
+    });
+  }
+
+  void _erase() {
+    if (_typed.isEmpty) return;
+    setState(() => _typed = _typed.substring(0, _typed.length - 1));
+  }
+
+  /// 누른 번호로 예약을 찾는다. 맞으면 여권을 확인했을 때처럼 항공편 고르기로 간다.
+  void _findBooking() {
+    final answer = _lookup == _Lookup.booking ? _bookingRef : _eticketNo;
+    if (_typed == answer) {
+      _confirmPassport();
+      return;
+    }
+    say(
+      _t(
+        '예약을 찾을 수 없어요. 번호를 다시 확인해 주세요.',
+        'Booking not found. Please check the number.',
+        'ご予約が見つかりません。番号をご確認ください。',
+        '未找到预订。请确认号码。',
+      ),
+    );
+    setState(() {
+      _notFound = true;
+      _typed = '';
+    });
   }
 
   /// 여권을 올려놓으면 잠깐 읽는 시늉을 하고 여권 정보를 보여 준다.
@@ -619,7 +719,49 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
         }
         return false;
       case 1:
+        if (!_scanned && _lookup != null) {
+          // 번호를 말하면 그대로 누른 것으로 한다("K7Q2MX", "180 2345678901").
+          final spoken = _norm(heard).toUpperCase().replaceAll(
+            _lookup == _Lookup.booking ? RegExp('[^A-Z0-9]') : RegExp('[^0-9]'),
+            '',
+          );
+          if (spoken.length == _lookupLength) {
+            setState(() => _typed = spoken);
+            _findBooking();
+            return true;
+          }
+          if (_heard(heard, ['여권'], ['passport'], ['旅券', 'パスポート'], ['护照'])) {
+            _closeLookup();
+            return true;
+          }
+          if (_yes(heard, ['찾아', '조회']) && _typed.length == _lookupLength) {
+            _findBooking();
+            return true;
+          }
+          return false;
+        }
         if (!_scanned) {
+          // 전자항공권을 먼저 본다("e-ticket number"에는 booking이 없다).
+          if (_heard(
+            heard,
+            ['전자항공권', '이티켓', '티켓번호', '항공권번호'],
+            ['eticket', 'ticketnumber'],
+            ['eチケット', '航空券番号'],
+            ['电子客票', '客票号'],
+          )) {
+            _openLookup(_Lookup.eticket);
+            return true;
+          }
+          if (_heard(
+            heard,
+            ['예약번호', '예약'],
+            ['booking', 'reservation', 'reference'],
+            ['予約'],
+            ['预订', '预定'],
+          )) {
+            _openLookup(_Lookup.booking);
+            return true;
+          }
           if (_heard(
             heard,
             ['여권', '스캔', '올려', '읽어'],
@@ -752,6 +894,27 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
               ElevatedButton(
                 onPressed: _confirmPassport,
                 child: Text(_t('정보가 맞아요', 'Confirm', '確認しました', '信息正确')),
+              ),
+            )
+          : _lookup != null
+          ? (
+              _lookup == _Lookup.booking
+                  ? _t(
+                      '예약번호 6자리를 누르고 예약 찾기를 눌러 주세요.',
+                      'Enter your 6-character booking reference and tap Find.',
+                      '予約番号6桁を入力して「予約を検索」を押してください。',
+                      '请输入6位预订编号，然后点击查找。',
+                    )
+                  : _t(
+                      '전자항공권 번호 13자리를 누르고 예약 찾기를 눌러 주세요.',
+                      'Enter your 13-digit e-ticket number and tap Find.',
+                      'eチケット番号13桁を入力して「予約を検索」を押してください。',
+                      '请输入13位电子客票号，然后点击查找。',
+                    ),
+              _lookupBody(),
+              ElevatedButton(
+                onPressed: _typed.length == _lookupLength ? _findBooking : null,
+                child: Text(_t('예약 찾기', 'Find booking', '予約を検索', '查找预订')),
               ),
             )
           : (
@@ -1096,21 +1259,20 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
         const SizedBox(height: 12),
         Row(
           children: [
-            for (final (i, other) in [
-              _t('예약번호로 찾기', 'Booking reference', '予約番号', '预订编号'),
-              _t('전자항공권 번호', 'E-ticket number', 'eチケット番号', '电子客票号'),
+            for (final (i, (by, other)) in [
+              (
+                _Lookup.booking,
+                _t('예약번호로 찾기', 'Booking reference', '予約番号', '预订编号'),
+              ),
+              (
+                _Lookup.eticket,
+                _t('전자항공권 번호', 'E-ticket number', 'eチケット番号', '电子客票号'),
+              ),
             ].indexed) ...[
               if (i > 0) const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton(
-                  onPressed: () => say(
-                    _t(
-                      '연습에서는 여권으로 확인해요.',
-                      'Please use your passport for this practice.',
-                      '練習では旅券で確認します。',
-                      '练习中请使用护照。',
-                    ),
-                  ),
+                  onPressed: _scanning ? null : () => _openLookup(by),
                   child: Text(other, style: const TextStyle(fontSize: 16)),
                 ),
               ),
@@ -1119,6 +1281,205 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
         ),
       ],
     );
+  }
+
+  /// 예약번호·전자항공권 번호를 누르는 화면.
+  /// 위에는 연습용 예약 확인증을, 가운데에는 누른 번호를, 아래에는 키패드를 둔다.
+  Widget _lookupBody() {
+    final booking = _lookup == _Lookup.booking;
+    final shown = booking
+        ? _typed.padRight(6, '_').split('').join(' ')
+        : _eticketText(_typed.padRight(13, '_'));
+    TextStyle mark(bool on) => TextStyle(
+      fontSize: 18,
+      fontWeight: on ? FontWeight.bold : FontWeight.normal,
+      color: on ? _color : Colors.black54,
+      backgroundColor: on ? const Color(0xFFFFF1B8) : null,
+    );
+    // 키패드까지 한 번에 그려 둔다(ListView는 화면 밖 키를 안 그린다).
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '${_code == null ? '' : _airlineText(_code!)} ${_t('체크인', 'Check-in', 'チェックイン', '值机')}',
+            style: const TextStyle(fontSize: 18, color: Colors.black54),
+          ),
+          const SizedBox(height: 8),
+          // 손님이 들고 온 예약 확인증(e-티켓). 연습에서는 여기 적힌 번호를 보고 누른다.
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: Colors.black26),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _t(
+                    '내 예약 확인증 (연습)',
+                    'My e-ticket receipt (practice)',
+                    'ご予約確認書（練習）',
+                    '我的行程单（练习）',
+                  ),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black54,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${_t('승객', 'Passenger', '搭乗者', '旅客')}  $_surname/$_givenName',
+                  style: const TextStyle(fontSize: 18),
+                ),
+                Text(
+                  '${_t('예약번호', 'Booking ref.', '予約番号', '预订编号')}  $_bookingRef',
+                  style: mark(booking),
+                ),
+                Text(
+                  '${_t('전자항공권', 'E-ticket', 'eチケット', '电子客票')}  ${_eticketText(_eticketNo)}',
+                  style: mark(!booking),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            booking
+                ? _t(
+                    '예약번호 (6자리)',
+                    'Booking reference (6)',
+                    '予約番号（6桁）',
+                    '预订编号（6位）',
+                  )
+                : _t(
+                    '전자항공권 번호 (13자리)',
+                    'E-ticket number (13 digits)',
+                    'eチケット番号（13桁）',
+                    '电子客票号（13位）',
+                  ),
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            key: const ValueKey('lookup-display'),
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+            decoration: BoxDecoration(
+              color: _soft,
+              border: Border.all(
+                color: _notFound ? Colors.red : _color,
+                width: 2,
+              ),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            alignment: Alignment.center,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                shown,
+                textScaler: TextScaler.noScaling,
+                style: const TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 2,
+                  fontFamily: 'monospace',
+                ),
+              ),
+            ),
+          ),
+          if (_notFound) ...[
+            const SizedBox(height: 6),
+            Text(
+              _t(
+                '예약을 찾을 수 없어요. 번호를 다시 확인해 주세요.',
+                'Booking not found. Please check the number.',
+                'ご予約が見つかりません。番号をご確認ください。',
+                '未找到预订。请确认号码。',
+              ),
+              style: const TextStyle(fontSize: 16, color: Colors.red),
+            ),
+          ],
+          const SizedBox(height: 12),
+          ..._keypad(booking),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _closeLookup,
+              icon: const Icon(Icons.arrow_back),
+              label: Text(
+                _t('여권으로 할게요', 'Use passport instead', '旅券で手続きする', '改用护照'),
+                style: const TextStyle(fontSize: 16),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 예약번호는 숫자와 영문 키보드, 전자항공권 번호는 숫자 키패드.
+  List<Widget> _keypad(bool letters) {
+    final rows = letters
+        ? const ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM<']
+        : const ['123', '456', '789', '<0'];
+    return [
+      for (final row in rows)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Row(
+            children: [
+              for (final ch in row.split(''))
+                Expanded(
+                  flex: ch == '<' ? (letters ? 3 : 1) : 1,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: SizedBox(
+                      height: letters ? 46 : 56,
+                      child: OutlinedButton(
+                        key: ValueKey('key-$ch'),
+                        style: OutlinedButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: Size.zero,
+                          backgroundColor: Colors.white,
+                        ),
+                        onPressed: ch == '<' ? _erase : () => _type(ch),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: ch == '<'
+                              ? Icon(
+                                  Icons.backspace_outlined,
+                                  semanticLabel: _t(
+                                    '지우기',
+                                    'Delete',
+                                    '削除',
+                                    '删除',
+                                  ),
+                                )
+                              : Text(
+                                  ch,
+                                  textScaler: TextScaler.noScaling,
+                                  style: TextStyle(
+                                    fontSize: letters ? 18 : 24,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              // 숫자 키패드 마지막 줄은 지우기·0 두 칸이라 한 칸을 비운다.
+              if (!letters && row.length == 2)
+                const Expanded(child: SizedBox()),
+            ],
+          ),
+        ),
+    ];
   }
 
   Widget _passportInfoBody() {

@@ -24,7 +24,7 @@ void main() {
     Color primary(String title) =>
         Theme.of(tester.element(find.text(title))).colorScheme.primary;
     expect(primary('☕ 카페 고르기'), AppTheme.primary);
-    await tester.tap(find.byTooltip('글씨 크기 설정'));
+    await tester.tap(find.byTooltip('환경설정'));
     await tester.pumpAndSettle();
     expect(primary('환경설정'), NotebookPaper.pen);
     await tester.pageBack();
@@ -88,7 +88,7 @@ void main() {
       expect(choice.hitTestable(), findsOneWidget);
     }
     expect(find.text('광고'), findsOneWidget);
-    expect(find.byTooltip('안내 다시 듣기'), findsOneWidget);
+    expect(find.byTooltip('음성 안내 켜기'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
