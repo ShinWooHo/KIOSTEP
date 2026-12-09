@@ -83,10 +83,9 @@ class MissionRepository {
         for (final m in res.data!['movies'] as List)
           Movie.fromJson(m as Map<String, dynamic>),
       ];
-      final times = [for (final t in res.data!['times'] as List) t as String];
-      if (movies.isEmpty || times.isEmpty)
-        return (builtinMovies, builtinShowTimes);
-      return (movies, times);
+      final times = (res.data!['times'] as List?)?.cast<String>() ?? const <String>[];
+      if (movies.isEmpty) return (builtinMovies, builtinShowTimes);
+      return (movies, times.isEmpty ? builtinShowTimes : times);
     } catch (_) {
       return (builtinMovies, builtinShowTimes);
     }
@@ -390,6 +389,9 @@ Mission generatedExtraMissionFromJson(
         : CinemaGoal(
             movie: spec['movie'] as String,
             time: spec['time'] as String,
+            showDate: spec['showDate'] as String?,
+            hall: spec['hall'] as int?,
+            totalPrice: spec['totalPrice'] as int?,
             adults: spec['adults'] as int? ?? 0,
             teens: spec['teens'] as int? ?? 0,
             seniors: spec['seniors'] as int? ?? 0,

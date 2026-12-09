@@ -298,6 +298,12 @@ class Movie {
     this.title, {
     this.audience = 0,
     this.fromPublicData = false,
+    this.posterUrl,
+    this.runtimeMinutes = 120,
+    this.runtimeEstimated = true,
+    this.hall,
+    this.showDate,
+    this.screenings = const [],
   });
 
   final int rank;
@@ -306,16 +312,68 @@ class Movie {
   /// 누적 관객 수. 모르면 0.
   final int audience;
   final bool fromPublicData;
+  final String? posterUrl;
+  final int runtimeMinutes;
+  final bool runtimeEstimated;
+  final int? hall;
+  final String? showDate;
+  final List<CinemaScreening> screenings;
+
+  static String? _posterUrl(Object? value) {
+    if (value is! String) return null;
+    final uri = Uri.tryParse(value);
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.authority != 'image.tmdb.org' ||
+        !uri.path.startsWith('/t/p/') ||
+        uri.hasQuery ||
+        uri.hasFragment) {
+      return null;
+    }
+    return value;
+  }
 
   factory Movie.fromJson(Map<String, dynamic> json) => Movie(
     json['rank'] as int? ?? 0,
     json['title'] as String,
     audience: (json['audience'] as num?)?.toInt() ?? 0,
     fromPublicData: json['source'] == 'kobis',
+    posterUrl: _posterUrl(json['posterUrl']),
+    runtimeMinutes: json['runtimeMinutes'] as int? ?? 120,
+    runtimeEstimated: json['runtimeEstimated'] as bool? ?? true,
+    hall: json['hall'] as int?,
+    showDate: json['showDate'] as String?,
+    screenings: [
+      for (final item in json['screenings'] as List? ?? const [])
+        CinemaScreening.fromJson(item as Map<String, dynamic>),
+    ],
   );
+
+  /// 구버전 응답이나 오프라인 연습에서만 공통 시간표를 이용한다.
+  Movie withPracticeTimes(DateTime day, List<String> times) => Movie(
+    rank,
+    title,
+    audience: audience,
+    fromPublicData: fromPublicData,
+    posterUrl: posterUrl,
+    runtimeMinutes: runtimeMinutes,
+    runtimeEstimated: runtimeEstimated,
+    hall: hall ?? rank,
+    showDate: day.toIso8601String().substring(0, 10),
+    screenings: [
+      for (final time in times)
+        CinemaScreening.practice(day, time, runtimeMinutes),
+    ],
+  );
+
+  DateTime startsAt(CinemaScreening show) =>
+      DateTime.parse('${showDate}T${show.time}:00+09:00');
+
+  bool canBook(CinemaScreening show, DateTime now) =>
+      show.available && startsAt(show).isAfter(now);
 }
 
-/// 서버에 못 붙었을 때 쓰는 상영작과 상영 시각(서버에 넣어 둔 목록과 같다).
+/// 서버에 못 붙었을 때 쓰는 상영작과 내장 미션용 고정 시각.
 const List<Movie> builtinMovies = [
   Movie(1, '국제시장'),
   Movie(2, '명량'),
@@ -336,10 +394,75 @@ const List<String> builtinShowTimes = [
   '20:20',
 ];
 
-/// 입장권 값(연습용). 경로는 만 65세 이상 우대 요금이다.
-const int cinemaAdultPrice = 14000;
-const int cinemaTeenPrice = 11000;
-const int cinemaSeniorPrice = 7000;
+/// 서버가 정한 회차별 연습 요금. 금액 단위는 원이다.
+class CinemaScreening {
+  const CinemaScreening({
+    required this.time,
+    required this.endTime,
+    required this.available,
+    required this.priceType,
+    required this.adultPrice,
+    required this.teenPrice,
+    required this.seniorPrice,
+  });
+
+  final String time;
+  final String endTime;
+  final bool available;
+  final String priceType;
+  final int adultPrice;
+  final int teenPrice;
+  final int seniorPrice;
+
+  int total(int adults, int teens, int seniors) =>
+      adults * adultPrice + teens * teenPrice + seniors * seniorPrice;
+
+  factory CinemaScreening.fromJson(Map<String, dynamic> json) =>
+      CinemaScreening(
+        time: json['time'] as String,
+        endTime: json['endTime'] as String,
+        available: json['available'] as bool,
+        priceType: json['priceType'] as String,
+        adultPrice: json['adultPrice'] as int,
+        teenPrice: json['teenPrice'] as int,
+        seniorPrice: json['seniorPrice'] as int,
+      );
+
+  /// 서버 응답이 없을 때만 같은 기준으로 계산한다. [day]는 한국 달력 날짜다.
+  factory CinemaScreening.practice(DateTime day, String time, int runtime) {
+    final monthDay = day.month * 100 + day.day;
+    final weekend = day.weekday >= DateTime.friday ||
+        _fixedHolidays.contains(monthDay) ||
+        _variableHolidays.contains(day.year * 10000 + monthDay);
+    final early = time.compareTo('11:00') <= 0;
+    final minutes = int.parse(time.substring(0, 2)) * 60 +
+        int.parse(time.substring(3)) + runtime;
+    final endHour = (minutes ~/ 60 % 24).toString().padLeft(2, '0');
+    final endMinute = (minutes % 60).toString().padLeft(2, '0');
+    return CinemaScreening(
+      time: time,
+      endTime: '$endHour:$endMinute',
+      available: true,
+      priceType: early ? '조조' : '일반',
+      adultPrice: (early ? 10000 : 13000) + (weekend ? 1000 : 0),
+      teenPrice: early ? 8000 : (weekend ? 11000 : 10000),
+      seniorPrice: 7000,
+    );
+  }
+
+  String get endLabel => endTime.compareTo(time) < 0 ? '다음 날 $endTime' : endTime;
+
+  // 오프라인 연습에서 금~일 외에 주말 요금을 적용하는 공휴일.
+  static const _fixedHolidays = {
+    101, 301, 501, 505, 606, 717, 815, 1003, 1009, 1225,
+  };
+  static const _variableHolidays = {
+    20260216, 20260217, 20260218, 20260302, 20260524, 20260525, 20260603,
+    20260817, 20260924, 20260925, 20260926, 20261005,
+    20270206, 20270207, 20270208, 20270209, 20270503, 20270513, 20270719,
+    20270816, 20270914, 20270915, 20270916, 20271004, 20271011, 20271227,
+  };
+}
 
 /// "15:20" → "오후 3시 20분"
 String showTimeText(String hhmm) {
@@ -359,10 +482,9 @@ class CinemaBooking {
   final List<String> seats = [];
 
   int get people => adults + teens + seniors;
-  int get totalPrice =>
-      adults * cinemaAdultPrice +
-      teens * cinemaTeenPrice +
-      seniors * cinemaSeniorPrice;
+  CinemaScreening? get screening =>
+      movie?.screenings.where((show) => show.time == time).firstOrNull;
+  int get totalPrice => screening?.total(adults, teens, seniors) ?? 0;
 
   /// 예) "일반 1명 · 경로 2명"
   String get peopleText => [
@@ -381,6 +503,9 @@ class CinemaGoal {
   const CinemaGoal({
     required this.movie,
     required this.time,
+    this.showDate,
+    this.hall,
+    this.totalPrice,
     this.adults = 0,
     this.teens = 0,
     this.seniors = 0,
@@ -388,6 +513,9 @@ class CinemaGoal {
 
   final String movie;
   final String time;
+  final String? showDate;
+  final int? hall;
+  final int? totalPrice;
   final int adults;
   final int teens;
   final int seniors;
