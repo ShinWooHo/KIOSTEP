@@ -221,20 +221,22 @@ void main() {
     expect(find.textContaining('매장에서 먹어요"를 고르세요'), findsOneWidget);
   });
 
-  testWidgets('로그인 없이 둘러보면 메뉴의 미션 기록·로그인하기에서 로그인을 권한다', (tester) async {
+  testWidgets('로그인 없이 둘러보면 크레딧샵·미션 기록에서 로그인을 권한다', (tester) async {
     await openApp(tester, phone);
     await tap(tester, '시작하기');
     await tap(tester, '로그인 없이 둘러보기');
+    // 회원 기능은 왼쪽 메뉴에 있고, 둘러보는 중이면 맨 아래 줄이 '로그인하기'다.
     await tap(tester, '메뉴');
-    // 비회원 메뉴에는 크레딧샵이 없고, 로그아웃 대신 로그인하기가 있다.
-    expect(find.text('크레딧샵'), findsNothing);
+    expect(find.text('로그인하기'), findsOneWidget);
     expect(find.text('로그아웃'), findsNothing);
+    await tap(tester, '크레딧샵');
+    expect(find.text('크레딧샵은 로그인하면 볼 수 있어요'), findsOneWidget);
+    await tap(tester, '나중에 할게요');
+    expect(find.text('크레딧샵은 로그인하면 볼 수 있어요'), findsNothing);
+    await tap(tester, '메뉴');
     await tap(tester, '내 미션 기록');
     expect(find.text('내 미션 기록은 로그인하면 볼 수 있어요'), findsOneWidget);
-    await tap(tester, '나중에 할게요');
-    expect(find.text('오늘의 미션'), findsOneWidget);
-    await tap(tester, '메뉴');
-    await tap(tester, '로그인하기');
+    await tap(tester, '로그인하러 가기');
     expect(find.text('로그인 없이 둘러보기'), findsOneWidget); // 로그인 화면
     expect(tester.takeException(), isNull);
   });
@@ -282,11 +284,7 @@ void main() {
     await tester.tap(find.byTooltip('메뉴 닫기'));
     await tester.pumpAndSettle();
     expect(find.text('로그아웃'), findsNothing);
-    await tester.scrollUntilVisible(
-      find.text('새 미션 받기'),
-      -300,
-      scrollable: list,
-    );
+    await tester.scrollUntilVisible(find.text('새 미션 받기'), -300, scrollable: list);
 
     // 서버 없이도 도전하면 해당 업종의 연습 화면에 배너가 붙는다.
     await tap(tester, '새 미션 받기');

@@ -14,7 +14,7 @@ import 'mission_result_box.dart';
 /// 한 화면 안에서 단계가 차례로 바뀌는 키오스크(패스트푸드·영화관·공항)의 공통 틀.
 ///
 /// 단계마다 [KioskScaffold]를 새로 만들어(단계 번호를 key로 준다) 안내를 다시 읽고,
-/// 미션 기록에도 단계가 하나씩 남는다. 뒤로 가기는 앞 단계로 돌아가고,
+/// 미션 기록에도 단계가 하나씩 남는다. 뒤로 가기는 앞 단계로 돌아가고(실수로 센다),
 /// 끝난 뒤([finished])에는 연습 밖으로 나간다. 마이크로 "뒤로", "처음으로"도 알아듣는다.
 mixin StepKiosk<T extends StatefulWidget> on State<T> {
   /// 지금 단계(0부터).
@@ -23,7 +23,24 @@ mixin StepKiosk<T extends StatefulWidget> on State<T> {
   /// 결제·출력이 끝났는지. 끝난 뒤에는 앞 단계로 돌아갈 수 없다.
   bool finished = false;
 
+  /// 맨 위 단계 줄의 이름들. [frame]이 그릴 때 채운다.
+  List<String> _stepLabels = const [];
+
   void goTo(int next) => setState(() => step = next);
+
+  /// 앞 단계로 돌아간다. 카페·기차처럼 뒤로 간 것을 지금 단계의 실수로 센다.
+  void goBack() {
+    countMistake();
+    goTo(step - 1);
+  }
+
+  /// 미션 기록에 실수를 하나 남긴다. [stepName]이 없으면 지금 단계.
+  /// 미션 성공·실패는 바꾸지 않는다(끝에 고른 것으로 채점한다).
+  void countMistake([String? stepName]) {
+    final name =
+        stepName ?? (step < _stepLabels.length ? _stepLabels[step] : null);
+    if (name != null) missionTracker.mistake(name);
+  }
 
   /// 고르거나 누른 것을 소리 내어 알려 준다(음성 안내를 켰을 때만).
   void say(String sentence) {
@@ -49,6 +66,7 @@ mixin StepKiosk<T extends StatefulWidget> on State<T> {
     Widget? bottom,
     Future<bool> Function(String heard)? onVoice,
   }) {
+    _stepLabels = labels;
     final base = Theme.of(context);
     final theme = base.copyWith(
       colorScheme: base.colorScheme.copyWith(primary: color),
@@ -61,10 +79,10 @@ mixin StepKiosk<T extends StatefulWidget> on State<T> {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: base.elevatedButtonTheme.style?.copyWith(
           backgroundColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.disabled) ? null : color,
+                (s) => s.contains(WidgetState.disabled) ? null : color,
           ),
           foregroundColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.disabled) ? null : onColor,
+                (s) => s.contains(WidgetState.disabled) ? null : onColor,
           ),
         ),
       ),
@@ -84,7 +102,7 @@ mixin StepKiosk<T extends StatefulWidget> on State<T> {
           if (finished) {
             exitPracticeFlow(Navigator.of(context));
           } else {
-            goTo(step - 1);
+            goBack();
           }
         },
         child: KioskScaffold(
@@ -106,7 +124,7 @@ mixin StepKiosk<T extends StatefulWidget> on State<T> {
             }
             if (!finished && step > 0 && VoiceMatch.hasAny(heard, ['뒤로', '이전'])) {
               say('이전 화면으로 돌아가요.');
-              goTo(step - 1);
+              goBack();
               return true;
             }
             return false;

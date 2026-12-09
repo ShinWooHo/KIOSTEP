@@ -8,6 +8,7 @@ import '../../core/voice_service.dart';
 import '../../data/cafe_kiosk_layout.dart';
 import '../../data/cafe_models.dart';
 import '../../data/cafe_repository.dart';
+import '../../data/mission_tracker.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import 'cafe_cart_screen.dart';
 import 'cafe_dining_screen.dart';
@@ -62,7 +63,12 @@ class _CafeMenuScreenState extends State<CafeMenuScreen> {
       item,
       theme: _layout.themed(Theme.of(context)),
     );
-    if (added != null) setState(() => widget.order.cart.add(added));
+    if (added == null) {
+      // 메뉴를 눌렀다가 옵션 창을 닫으면 잘못 누른 메뉴를 취소한 것으로 센다.
+      missionTracker.mistake('메뉴');
+      return;
+    }
+    setState(() => widget.order.cart.add(added));
   }
 
   /// 말로 메뉴를 골랐는데 따뜻하게/차갑게를 아직 듣지 못한 메뉴와 수량.
@@ -197,7 +203,11 @@ class _CafeMenuScreenState extends State<CafeMenuScreen> {
         ],
       ),
     );
-    if (yes == true && mounted) setState(widget.order.cart.clear);
+    if (yes == true && mounted) {
+      // 담은 것을 지우면 실수로 센다.
+      if (widget.order.cart.isNotEmpty) missionTracker.mistake('메뉴');
+      setState(widget.order.cart.clear);
+    }
   }
 
   @override
@@ -629,6 +639,8 @@ class _CartTray extends StatelessWidget {
                   item: c,
                   onMinus: c.quantity > 1
                       ? () {
+                          // 담은 수량을 줄이면 너무 많이 담은 것이라 실수로 센다.
+                          missionTracker.mistake('메뉴');
                           c.quantity--;
                           onChanged();
                         }
@@ -641,6 +653,7 @@ class _CartTray extends StatelessWidget {
                       : null,
                   onRemove: () {
                     sayTap(context, '${c.item.name} 빼기');
+                    missionTracker.mistake('메뉴');
                     order.cart.remove(c);
                     onChanged();
                   },

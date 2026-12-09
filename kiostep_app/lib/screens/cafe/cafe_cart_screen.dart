@@ -6,6 +6,7 @@ import '../../core/voice_match.dart';
 import '../../core/voice_service.dart';
 import '../../data/cafe_kiosk_layout.dart';
 import '../../data/cafe_models.dart';
+import '../../data/mission_tracker.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import 'cafe_dining_screen.dart';
 import 'cafe_menu_art.dart';
@@ -119,13 +120,19 @@ class _CafeCartScreenState extends State<CafeCartScreen> {
                       _CartLine(
                         item: c,
                         onMinus: c.quantity > 1
-                            ? () => setState(() => c.quantity--)
+                            ? () {
+                                // 담은 수량을 줄이면 실수로 센다.
+                                missionTracker.mistake('메뉴');
+                                setState(() => c.quantity--);
+                              }
                             : null,
                         onPlus: c.quantity < 9
                             ? () => setState(() => c.quantity++)
                             : null,
                         onRemove: () {
                           sayTap(context, '${c.item.name} 빼기');
+                          // 담은 메뉴를 빼면 메뉴를 잘못 고른 것으로 센다.
+                          missionTracker.mistake('메뉴');
                           setState(() => order.cart.remove(c));
                         },
                       ),

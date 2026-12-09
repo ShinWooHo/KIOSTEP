@@ -4,6 +4,7 @@ import '../../core/format.dart';
 import '../../core/voice_match.dart';
 import '../../data/extra_missions.dart';
 import '../../data/mission_models.dart';
+import '../../data/mission_tracker.dart';
 import '../../widgets/step_kiosk.dart';
 import 'fastfood_photo.dart';
 
@@ -83,7 +84,12 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
       context: context,
       builder: (_) => _SetOrSingleDialog(burger: burger, color: _brand.color),
     );
-    if (set == null || !mounted) return;
+    if (!mounted) return;
+    if (set == null) {
+      // 버거를 눌렀다가 취소하면 잘못 누른 메뉴를 취소한 것으로 센다.
+      countMistake('메뉴');
+      return;
+    }
     if (!set) {
       _add(FastfoodLine(burger: burger));
       return;
@@ -93,7 +99,11 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
       context: context,
       builder: (_) => _SetOptionsDialog(burger: burger, color: _brand.color),
     );
-    if (picked == null || !mounted) return;
+    if (!mounted) return;
+    if (picked == null) {
+      countMistake('메뉴');
+      return;
+    }
     // 실제 키오스크처럼 한 번 더 권한다. 누르면 값이 오른다.
     say('라지 세트로 바꾸시겠어요?');
     final large = await showDialog<bool>(
@@ -240,6 +250,8 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
       return true;
     }
     if (VoiceMatch.hasAny(heard, ['모두지', '전부지', '다지워', '비워'])) {
+      // 담은 것을 지우면 메뉴를 잘못 고른 것으로 센다.
+      if (_order!.cart.isNotEmpty) countMistake('메뉴');
       setState(_order!.cart.clear);
       say('담은 메뉴를 모두 지웠어요.');
       return true;
@@ -557,6 +569,8 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
                   iconSize: 32,
                   onPressed: () {
                     say('${l.title}를 뺐어요.');
+                    // 담은 것을 빼면 메뉴를 잘못 고른 것으로 센다.
+                    countMistake('메뉴');
                     setState(() => order.cart.remove(l));
                   },
                   icon: const Icon(Icons.delete_outline),
@@ -802,6 +816,27 @@ class _SetOptionsDialogState extends State<_SetOptionsDialog> {
   FoodItem _side = fastfoodSides.first;
   FoodItem _drink = fastfoodDrinks.first;
 
+  /// 사이드·음료를 직접 골랐는지. 처음 정해진 것(감자튀김·콜라)을 바꾸는 것은 실수가 아니다.
+  bool _sidePicked = false;
+  bool _drinkPicked = false;
+
+  void _pickSide(FoodItem item) {
+    // 직접 고른 것을 다른 것으로 바꾸면 실수로 센다.
+    if (_sidePicked && item.id != _side.id) missionTracker.mistake('메뉴');
+    setState(() {
+      _sidePicked = true;
+      _side = item;
+    });
+  }
+
+  void _pickDrink(FoodItem item) {
+    if (_drinkPicked && item.id != _drink.id) missionTracker.mistake('메뉴');
+    setState(() {
+      _drinkPicked = true;
+      _drink = item;
+    });
+  }
+
   Widget _group(String title, List<FoodItem> items, FoodItem picked, ValueChanged<FoodItem> onPick) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -846,9 +881,9 @@ class _SetOptionsDialogState extends State<_SetOptionsDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _group('사이드', fastfoodSides, _side, (i) => setState(() => _side = i)),
+          _group('사이드', fastfoodSides, _side, _pickSide),
           const SizedBox(height: 14),
-          _group('음료', fastfoodDrinks, _drink, (i) => setState(() => _drink = i)),
+          _group('음료', fastfoodDrinks, _drink, _pickDrink),
         ],
       ),
       actions: [

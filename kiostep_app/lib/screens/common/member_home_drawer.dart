@@ -51,24 +51,21 @@ class _MemberHomeDrawerState extends State<MemberHomeDrawer> {
     super.dispose();
   }
 
-  bool get guest => widget.member == null;
-
   Widget _row(MemberMenuItem item) {
+    // 로그인 없이 둘러보는 중이면 맨 아래 줄은 '로그인하기'가 된다.
+    final login = item == MemberMenuItem.logout && widget.member == null;
     return ListTile(
       minTileHeight: 68,
       horizontalTitleGap: 12,
       minLeadingWidth: 26,
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
       leading: Icon(
-        guest && item == MemberMenuItem.logout
-            ? Icons.login_rounded
-            : item.icon,
+        login ? Icons.login_rounded : item.icon,
         color: NotebookPaper.ink,
         size: 26,
       ),
       title: Text(
-        // 로그인 없이 둘러보는 중이면 로그아웃 자리에 로그인하기를 보여 준다.
-        guest && item == MemberMenuItem.logout ? '로그인하기' : item.label,
+        login ? '로그인하기' : item.label,
         style: const TextStyle(
           fontSize: 20,
           fontWeight: FontWeight.w600,
@@ -178,7 +175,7 @@ class _MemberHomeDrawerState extends State<MemberHomeDrawer> {
               SliverList.list(
                 children: [
                   line,
-                  if (member != null) _row(MemberMenuItem.shop),
+                  _row(MemberMenuItem.shop),
                   _row(MemberMenuItem.history),
                   _row(MemberMenuItem.settings),
                 ],

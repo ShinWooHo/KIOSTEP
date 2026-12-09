@@ -19,7 +19,7 @@ import '../../widgets/notebook_theme.dart';
 import 'credit_shop_screen.dart';
 import 'login_screen.dart';
 import 'member_home_drawer.dart';
-import 'mission_history_screen.dart';
+import 'mission_record_list_screen.dart';
 import 'mode_select_screen.dart';
 import 'settings_screen.dart';
 
@@ -217,33 +217,24 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _openMenuItem(MemberMenuItem item) {
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-    // 로그인 없이 둘러보는 중이면 회원 기능 대신 로그인을 권한다.
-    if (_member == null) {
-      switch (item) {
-        case MemberMenuItem.shop:
-          _askLogin('크레딧샵', '🎁');
-        case MemberMenuItem.history:
-          _askLogin('내 미션 기록', '📋');
-        case MemberMenuItem.settings:
-          Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
-        case MemberMenuItem.logout:
-          _goLogin();
-      }
-      return;
-    }
+    // 로그인 없이 둘러보는 중이면 회원 기능을 누를 때 로그인을 권한다.
+    final guest = _member == null;
     switch (item) {
       case MemberMenuItem.shop:
-        _openShop();
+        guest ? _askLogin('크레딧샵', '🎁') : _openShop();
       case MemberMenuItem.history:
-        Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const MissionHistoryScreen()));
+        if (guest) {
+          _askLogin('내 미션 기록', '📋');
+        } else {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const MissionRecordListScreen()),
+          );
+        }
       case MemberMenuItem.settings:
         Navigator.of(context)
             .push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
       case MemberMenuItem.logout:
-        _logout();
+        guest ? _goLogin() : _logout();
     }
   }
 

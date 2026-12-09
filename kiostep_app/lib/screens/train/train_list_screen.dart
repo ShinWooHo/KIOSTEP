@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/tap_voice.dart';
 import '../../core/voice_match.dart';
+import '../../data/mission_tracker.dart';
 import '../../data/models.dart';
 import '../../data/train_repository.dart';
 import 'train_kiosk.dart';
@@ -88,6 +89,11 @@ class _TrainListScreenState extends State<TrainListScreen> {
   void _pick(Train t, SeatClass seat, {bool reveal = false}) {
     final type = t.type.replaceAll(RegExp(r'\(.*?\)'), '');
     sayChoice(context, '${_spokenTime(t.departTime)} 출발 $type ${seat.label}');
+    // 고른 열차나 자리를 다른 것으로 바꾸면 실수로 센다.
+    final before = _draft.train;
+    if (before != null && (before.id != t.id || _draft.seatClass != seat)) {
+      missionTracker.mistake();
+    }
     setState(() {
       _draft.train = t;
       _draft.seatClass = seat;

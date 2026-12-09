@@ -134,6 +134,14 @@ class MissionRepository {
           'answer': ?answer,
           'inputMode': currentInputMode?.code,
           'steps': [for (final s in steps) s.toJson()],
+          // 기록 화면에 보여 줄 미션 내용. 서버가 받는 길이(제목 100자, 목표 300자)에 맞춰 자른다.
+          'missionTitle': mission.title.length > 100
+              ? mission.title.substring(0, 100)
+              : mission.title,
+          'missionGoal': mission.goal.length > 300
+              ? mission.goal.substring(0, 300)
+              : mission.goal,
+          'placeName': mission.placeName,
         },
       );
       return switch (res.data?['credit']) {
@@ -479,13 +487,35 @@ class MissionRecord {
     required this.elapsedSec,
     required this.createdAt,
     this.failReason,
+    this.type,
+    this.title,
+    this.goal,
+    this.placeName,
+    this.inputMode,
+    this.steps = const [],
   });
 
   final String missionId;
   final bool success;
   final int elapsedSec;
+
+  /// 미션을 끝낸 날짜와 시간.
   final DateTime createdAt;
   final String? failReason;
+
+  /// 업종(기차, 패스트푸드 등). 모르는 값이면 null.
+  final BusinessType? type;
+
+  /// 미션 제목과 목표 문장, 가게 이름. 예전 기록에는 없다(null).
+  final String? title;
+  final String? goal;
+  final String? placeName;
+
+  /// 말로 했는지 버튼으로 했는지. 모르면 null.
+  final InputMode? inputMode;
+
+  /// 단계별 기록(1단계부터). 예전 기록에는 없다.
+  final List<MissionRecordStep> steps;
 
   factory MissionRecord.fromJson(Map<String, dynamic> json) => MissionRecord(
     missionId: json['missionId'] as String,
@@ -493,5 +523,56 @@ class MissionRecord {
     elapsedSec: json['elapsedSec'] as int,
     createdAt: DateTime.parse(json['createdAt'] as String),
     failReason: json['failReason'] as String?,
+    type: BusinessType.values
+        .where((t) => t.name == json['businessType'])
+        .firstOrNull,
+    title: json['missionTitle'] as String?,
+    goal: json['missionGoal'] as String?,
+    placeName: json['placeName'] as String?,
+    inputMode: InputMode.values
+        .where((m) => m.code == json['inputMode'])
+        .firstOrNull,
+    steps: [
+      for (final s in json['steps'] as List? ?? const [])
+        MissionRecordStep.fromJson(s as Map<String, dynamic>),
+    ],
   );
+}
+
+/// 미션 기록 한 건 안의 한 단계.
+class MissionRecordStep {
+  const MissionRecordStep({
+    required this.name,
+    required this.durationMs,
+    this.mistakes = 0,
+    this.touches = 0,
+    this.voiceTry = 0,
+    this.voiceOk = 0,
+  });
+
+  /// 단계 이름(예: 메뉴, 결제, 도착역).
+  final String name;
+
+  /// 이 단계에 머문 시간(밀리초).
+  final int durationMs;
+
+  /// 실수(뒤로 가기, 채점에서 틀린 항목).
+  final int mistakes;
+
+  /// 화면을 누른 횟수.
+  final int touches;
+
+  /// 말로 해 본 횟수와 그중 알아들은 횟수.
+  final int voiceTry;
+  final int voiceOk;
+
+  factory MissionRecordStep.fromJson(Map<String, dynamic> json) =>
+      MissionRecordStep(
+        name: json['name'] as String,
+        durationMs: json['durationMs'] as int? ?? 0,
+        mistakes: json['mistakeCount'] as int? ?? 0,
+        touches: json['touchCount'] as int? ?? 0,
+        voiceTry: json['voiceTry'] as int? ?? 0,
+        voiceOk: json['voiceOk'] as int? ?? 0,
+      );
 }

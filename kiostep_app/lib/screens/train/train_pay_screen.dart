@@ -517,6 +517,8 @@ class _TrainCashScreenState extends State<TrainCashScreen> {
 
   void _giveBack() {
     final back = _inserted;
+    // 넣은 돈을 돌려받으면 잘못 넣은 것이라 실수로 센다.
+    if (back > 0) missionTracker.mistake();
     sayChoice(context, '넣은 돈 돌려받기',
         sentence: back == 0 ? '아직 넣은 돈이 없어요.' : '넣은 돈 ${won(back)}을 돌려드렸어요.');
     setState(() => _inserted = 0);

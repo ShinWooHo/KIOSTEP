@@ -8,7 +8,7 @@ class MissionStepRecord {
   /// 이 단계 화면이 앞에 보였던 시간을 모두 더한 것(밀리초).
   int durationMs = 0;
 
-  /// 실수(뒤로 가기, 채점에서 틀린 항목).
+  /// 실수(뒤로 가기, 담은 것 빼기, 채점에서 틀린 항목).
   int mistakes = 0;
 
   /// 화면을 누른 횟수.
@@ -79,6 +79,19 @@ class MissionTracker {
     _pause();
     _stack.removeLast().record.mistakes++;
     _since = _stack.isEmpty ? null : _now();
+  }
+
+  /// 실수했다. 직접 고르거나 담은 것을 취소하거나 다른 것으로 바꿨을 때 부른다.
+  /// (앱이 미리 정해 둔 값을 바꾸는 것, +/−로 숫자를 맞추는 것, 말을 못 알아들은 것은 실수가 아니다.)
+  /// [name]이 있으면 그 단계에, 없으면 지금 보이는 단계에 센다.
+  /// 미션 성공·실패는 바꾸지 않고, 단계별 기록에 실수로만 남는다.
+  void mistake([String? name]) {
+    if (!_on) return;
+    if (name != null) {
+      _record(name).mistakes++;
+    } else if (_stack.isNotEmpty) {
+      _stack.last.record.mistakes++;
+    }
   }
 
   /// 화면을 눌렀다.
