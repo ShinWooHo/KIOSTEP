@@ -134,6 +134,22 @@ class CreditServiceTest {
     }
 
     @Test
+    void F_CR02_실제_나이가_50세_아래면_나이_확인이_돼_있어도_크레딧을_못_받는다() {
+        // 예전 기준으로 나이 확인을 받아 둔 40대 회원.
+        int birthYear = java.time.Year.now().getValue() - 45;
+        Long id = memberService.signup(new SignupRequest("credit-young45", "pw1234", "사십대", birthYear)).memberId();
+        Member m = memberRepository.findById(id).orElseThrow();
+        m.confirmAge();
+        memberRepository.save(m);
+
+        MissionResultResponse res = solve(id, missionGenerator.generateCafe("mega", id, true));
+
+        assertThat(res.success()).isTrue();
+        assertThat(res.credit()).isEqualTo("NOT_VERIFIED");
+        assertThat(balance(id)).isZero();
+    }
+
+    @Test
     void F_A02_나이를_확인한_지_일주일이_지나면_다시_확인해야_크레딧을_받는다() {
         Long fresh = member("credit03a", 6);
         Long expired = member("credit03b", 8);

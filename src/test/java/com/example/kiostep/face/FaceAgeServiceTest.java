@@ -35,7 +35,7 @@ class FaceAgeServiceTest {
                 return Optional.ofNullable(answer).map(a -> JsonMapper.builder().build().readTree(a));
             }
         };
-        return new FaceAgeService(ai, 50, 15);
+        return new FaceAgeService(ai, 50, 20, 50, 40);
     }
 
     @Test
@@ -61,20 +61,27 @@ class FaceAgeServiceTest {
     }
 
     @Test
-    void F_A01_어림한_나이가_출생연도와_열다섯_살_안이면_확인된다() {
+    void F_A01_실제_50세_이상이면_AI가_40세_이상으로_볼_때_확인된다() {
         assertThat(verify(70, 70)).isEqualTo(new AgeVerifyResponse(true, 70, true, true));
-        assertThat(verify(55, 70).ageVerified()).isTrue();
-        assertThat(verify(85, 70).ageVerified()).isTrue();
-        // 확인은 됐지만 쉰 살보다 젊어 보이면 음성 안내는 권하지 않는다.
-        assertThat(verify(40, 45)).isEqualTo(new AgeVerifyResponse(true, 40, true, false));
+        assertThat(verify(40, 50)).isEqualTo(new AgeVerifyResponse(true, 40, true, false));
+        // 40세 이상으로 보면 실제 나이와 20살 넘게 차이 나도 인정한다.
+        assertThat(verify(40, 75).ageVerified()).isTrue();
+        assertThat(verify(95, 50).ageVerified()).isTrue();
     }
 
     @Test
-    void F_A01_출생연도와_크게_다르면_확인되지_않고_음성_안내도_권하지_않는다() {
-        assertThat(verify(54, 70)).isEqualTo(new AgeVerifyResponse(true, 54, false, false));
-        assertThat(verify(70, 30)).isEqualTo(new AgeVerifyResponse(true, 70, false, false));
+    void F_A01_AI가_40세보다_어리게_봐도_실제_나이와_20살_안이면_확인된다() {
+        assertThat(verify(35, 50).ageVerified()).isTrue();
+        assertThat(verify(30, 50).ageVerified()).isTrue();
+        assertThat(verify(39, 60).ageVerified()).isFalse();
+        assertThat(verify(29, 50)).isEqualTo(new AgeVerifyResponse(true, 29, false, false));
     }
 
+    @Test
+    void F_A01_실제_나이가_50세_아래면_얼굴과_상관없이_확인되지_않는다() {
+        assertThat(verify(49, 49)).isEqualTo(new AgeVerifyResponse(true, 49, false, false));
+        assertThat(verify(70, 30)).isEqualTo(new AgeVerifyResponse(true, 70, false, false));
+    }
     @Test
     void F_A01_얼굴을_못_찾았거나_출생연도가_없으면_확인되지_않는다() {
         assertThat(service("{\"face\": false, \"age\": 0}").verify(PHOTO, 1955))
