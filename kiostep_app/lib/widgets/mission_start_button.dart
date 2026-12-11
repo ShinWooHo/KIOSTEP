@@ -16,12 +16,13 @@ class MissionStartButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = ToneColors.mission;
-    return OutlinedButton(
+    // 검정 테두리와 딱 떨어지는 그림자(앱 전체의 카드 모양과 같다).
+    final button = OutlinedButton(
       style: OutlinedButton.styleFrom(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         backgroundColor: tone.fill,
         foregroundColor: ToneColors.ink,
-        side: BorderSide(color: tone.border),
+        side: const BorderSide(color: ToneColors.ink, width: 2),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(ToneColors.radius),
         ),
@@ -39,7 +40,7 @@ class MissionStartButton extends StatelessWidget {
                   '시작하기',
                   style: TextStyle(
                     fontSize: 22,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w900,
                     color: ToneColors.ink,
                   ),
                 ),
@@ -57,6 +58,13 @@ class MissionStartButton extends StatelessWidget {
           Icon(Icons.arrow_forward_rounded, size: 24, color: tone.accent),
         ],
       ),
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(ToneColors.radius),
+        boxShadow: ToneColors.hardShadow,
+      ),
+      child: button,
     );
   }
 }
