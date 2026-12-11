@@ -116,7 +116,7 @@ void main() {
       AuthRepository.current = null;
       endMission();
     });
-    if (mission != null) startMission(mission, inputMode: InputMode.touch);
+    if (mission != null) startMission(mission);
     await tester.pumpWidget(
       AppSettingsScope(
         settings: settings,

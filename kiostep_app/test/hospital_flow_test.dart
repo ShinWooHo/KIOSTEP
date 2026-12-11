@@ -136,7 +136,7 @@ void main() {
         .push(practiceModeRoute(BusinessType.hospital, PracticeMode.mission));
     await tester.pumpAndSettle();
     await choose(tester, '새 미션 만들기');
-    await choose(tester, '버튼으로 하기');
+    await choose(tester, '시작하기');
     final goal = currentMission.value!.hospitalGoal!;
     await choose(tester, '서류 발급');
     await identify(tester, '0102039876');

@@ -134,9 +134,9 @@ void main() {
       await tap(tester, '기차');
       await tap(tester, '미션하기');
       await tap(tester, '서울에서 대전까지');
-      await tap(tester, '버튼으로 하기');
+      await tap(tester, '시작하기');
       // 여기서부터 글이 긴 미션으로 바꿔 미션 배너가 가장 클 때를 본다.
-      startMission(longTrainMission, inputMode: InputMode.touch);
+      startMission(longTrainMission);
       await tester.pumpAndSettle();
       where = '기차 첫 화면';
 
@@ -193,7 +193,7 @@ void main() {
       await tap(tester, '카페');
       await tap(tester, '미션하기');
       await tap(tester, '아메리카노 한 잔');
-      await tap(tester, '버튼으로 하기');
+      await tap(tester, '시작하기');
       where = '카페 첫 화면';
 
       // 화면을 내리지 않아도 두 단추의 글씨까지 보인다.
