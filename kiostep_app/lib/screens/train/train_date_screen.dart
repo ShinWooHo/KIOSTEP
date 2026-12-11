@@ -143,6 +143,7 @@ class _TrainDateScreenState extends State<TrainDateScreen> {
       guide: '언제 가시나요? 날짜를 누르고 확인을 눌러 주세요.',
       step: 2,
       summary: trainSummary(_draft, 2),
+      layout: _draft.layout,
       onVoice: _onVoice,
       onConfirm: _goNext,
       bottom: TrainConfirmButton(

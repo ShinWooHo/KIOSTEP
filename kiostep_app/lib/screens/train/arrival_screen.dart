@@ -4,6 +4,7 @@ import '../../core/tap_voice.dart';
 import '../../core/voice_match.dart';
 import '../../data/mission_tracker.dart';
 import '../../data/models.dart';
+import '../../data/train_kiosk_layout.dart';
 import '../../data/train_repository.dart';
 import 'train_date_screen.dart';
 import 'train_kiosk.dart';
@@ -36,8 +37,13 @@ String _initialOf(String name) {
 const double _cell = 58;
 const double _gap = 10;
 
+/// 찾기 단추를 왼쪽에 둘 때 그 칸의 너비.
+const double _sideWidth = 116;
+
 /// 기차 키오스크 1단계: 도착역 고르기.
 /// 주요 역 / 가나다로 찾기 두 가지 방법으로 찾고, 쪽을 넘겨 본다.
+/// 찾기 단추는 화면 구성에 따라 위(가로) 또는 왼쪽(세로)에 놓이고,
+/// 역 단추는 격자(가운데 글씨) 또는 목록(왼쪽 글씨)으로 나온다.
 class ArrivalScreen extends StatefulWidget {
   const ArrivalScreen({super.key, required this.draft});
 
@@ -59,6 +65,9 @@ class _ArrivalScreenState extends State<ArrivalScreen> {
   int _pageCount = 1;
 
   TrainBookingDraft get _draft => widget.draft;
+
+  bool get _side => _draft.layout.stationNav == StationNav.side;
+  bool get _listStyle => _draft.layout.stationStyle == StationDisplay.list;
 
   @override
   void initState() {
@@ -187,6 +196,7 @@ class _ArrivalScreenState extends State<ArrivalScreen> {
       guide: '어디까지 가시나요? 도착역을 눌러 주세요.',
       step: 1,
       summary: trainSummary(_draft, 1),
+      layout: _draft.layout,
       onVoice: _onVoice,
       onConfirm: arrival == null ? null : _goNext,
       bottom: TrainConfirmButton(
@@ -198,7 +208,9 @@ class _ArrivalScreenState extends State<ArrivalScreen> {
           ? const Center(child: CircularProgressIndicator())
           : Padding(
         padding: const EdgeInsets.fromLTRB(15, 12, 15, 12),
-        child: Column(
+        child: _side
+            ? LayoutBuilder(builder: _stationArea)
+            : Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _tabs(),
@@ -276,18 +288,71 @@ class _ArrivalScreenState extends State<ArrivalScreen> {
     );
   }
 
-  /// 역 단추 칸 + 쪽 넘기기. 남은 높이에 들어가는 만큼만(최대 4줄) 그린다.
+  /// 왼쪽 찾기 칸: [주요 역] [가나다 찾기] 아래에 ㄱ~ㅎ 단추(2개씩 7줄).
+  /// 그 글자로 시작하는 역이 없으면 회색. 화면이 낮으면 내려서 본다.
+  Widget _sidePanel() {
+    final used = _usedKeys;
+    final keys = _keyNames.keys.toList();
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TrainChoiceButton(
+            label: '주요 역',
+            selected: !_ganada,
+            height: 50,
+            fontSize: 19,
+            onPressed: _showMajor,
+          ),
+          const SizedBox(height: 6),
+          TrainChoiceButton(
+            label: '가나다 찾기',
+            selected: _ganada,
+            height: 50,
+            fontSize: 19,
+            onPressed: _showGanada,
+          ),
+          const SizedBox(height: _gap),
+          for (var r = 0; r < keys.length ~/ 2; r++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  for (final k in keys.sublist(r * 2, r * 2 + 2)) ...[
+                    if (k != keys[r * 2]) const SizedBox(width: 6),
+                    Expanded(
+                      child: TrainChoiceButton(
+                        label: k,
+                        selected: _ganada && k == _key,
+                        height: 44,
+                        onPressed: used.contains(k) ? () => _pickKey(k) : null,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// 역 단추 칸 + 쪽 넘기기. 남은 높이에 들어가는 만큼만 그린다
+  /// (격자는 최대 4줄, 목록은 최대 6줄). 찾기 단추가 왼쪽이면 그 옆에 놓는다.
   Widget _stationArea(BuildContext context, BoxConstraints box) {
     const pagerSpace = 62.0; // 쪽 넘기기 단추 52 + 간격 10
-    final rows =
-    ((box.maxHeight - pagerSpace + _gap) / (_cell + _gap)).floor().clamp(1, 4);
+    final cols = (_listStyle ? 1 : 2) + (_side ? 0 : 1);
+    final rows = ((box.maxHeight - pagerSpace + _gap) / (_cell + _gap))
+        .floor()
+        .clamp(1, _listStyle ? 6 : 4);
     final list = _list;
-    _perPage = rows * 3;
+    _perPage = rows * cols;
     _pageCount = list.isEmpty ? 1 : (list.length + _perPage - 1) ~/ _perPage;
     // 줄 수가 줄어 쪽 수가 줄었으면 마지막 쪽으로 당긴다.
     if (_page >= _pageCount) _page = _pageCount - 1;
     final shown = list.skip(_page * _perPage).take(_perPage).toList();
-    return Column(
+    final grid = Column(
       children: [
         for (var r = 0; r < rows; r++)
           Padding(
@@ -296,12 +361,12 @@ class _ArrivalScreenState extends State<ArrivalScreen> {
               height: _cell,
               child: Row(
                 children: [
-                  for (var c = 0; c < 3; c++)
+                  for (var c = 0; c < cols; c++)
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 5),
-                        child: r * 3 + c < shown.length
-                            ? _stationButton(shown[r * 3 + c])
+                        child: r * cols + c < shown.length
+                            ? _stationButton(shown[r * cols + c])
                             : null,
                       ),
                     ),
@@ -309,7 +374,21 @@ class _ArrivalScreenState extends State<ArrivalScreen> {
               ),
             ),
           ),
-        const Spacer(),
+      ],
+    );
+    return Column(
+      children: [
+        Expanded(
+          child: _side
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(width: _sideWidth, child: _sidePanel()),
+                    Expanded(child: grid),
+                  ],
+                )
+              : grid,
+        ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 5),
           child: TrainPager(
@@ -327,6 +406,7 @@ class _ArrivalScreenState extends State<ArrivalScreen> {
     return TrainChoiceButton(
       label: s.name,
       selected: s.id == _draft.arrival?.id,
+      icon: _listStyle ? Icons.place : null,
       onPressed: () => _pickStation(s),
     );
   }

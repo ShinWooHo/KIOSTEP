@@ -6,6 +6,7 @@ import '../../core/tap_voice.dart';
 import '../../core/voice_match.dart';
 import '../../core/voice_service.dart';
 import '../../data/models.dart';
+import '../../data/train_kiosk_layout.dart';
 import '../../widgets/kiosk_scaffold.dart';
 
 /// 기차 키오스크 위 단계 줄에 쓰는 이름.
@@ -91,6 +92,7 @@ void leaveTrainKiosk(BuildContext context) {
 
 /// 기차 키오스크 화면 공통 틀.
 /// 위: 단계 줄, 고른 내용 줄 / 가운데: [body] / 아래: [bottom].
+/// [layout]이 고른 내용 줄을 아래로 두면 [body]와 [bottom] 사이에 놓는다.
 /// 마이크로 "처음으로", "이전", "확인"도 알아듣는다.
 class TrainKioskScaffold extends StatelessWidget {
   const TrainKioskScaffold({
@@ -104,6 +106,7 @@ class TrainKioskScaffold extends StatelessWidget {
     this.onVoice,
     this.onConfirm,
     this.canGoBack = true,
+    this.layout = TrainKioskLayout.standard,
   });
 
   /// 화면이 열리면 읽어 주는 안내.
@@ -128,6 +131,9 @@ class TrainKioskScaffold extends StatelessWidget {
 
   /// 결제가 끝난 화면처럼 뒤로 가면 안 되는 곳은 false.
   final bool canGoBack;
+
+  /// 이번 연습의 발매기 화면 구성.
+  final TrainKioskLayout layout;
 
   Future<bool> _handleVoice(BuildContext context, String heard) async {
     if (onVoice != null && await onVoice!(heard)) return true;
@@ -171,8 +177,11 @@ class TrainKioskScaffold extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (step != null) TrainStepBar(current: step!),
-            if (summary != null) TrainSummaryBar(text: summary!, done: summaryDone),
+            if (summary != null && !layout.summaryBottom)
+              TrainSummaryBar(text: summary!, done: summaryDone),
             Expanded(child: body),
+            if (summary != null && layout.summaryBottom)
+              TrainSummaryBar(text: summary!, done: summaryDone, atBottom: true),
           ],
         ),
         bottom: bottom,
@@ -254,16 +263,29 @@ class TrainStepBar extends StatelessWidget {
 
 /// 고른 내용 줄 + "처음으로" 버튼.
 class TrainSummaryBar extends StatelessWidget {
-  const TrainSummaryBar({super.key, required this.text, this.done = false});
+  const TrainSummaryBar({
+    super.key,
+    required this.text,
+    this.done = false,
+    this.atBottom = false,
+  });
 
   final String text;
   final bool done;
+
+  /// 화면 아래(확인 버튼 위)에 놓였는지. 위쪽 경계선을 긋는다.
+  final bool atBottom;
 
   @override
   Widget build(BuildContext context) {
     final color = done ? _doneColor : Theme.of(context).colorScheme.primary;
     return Container(
-      color: color.withValues(alpha: 0.10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        border: atBottom
+            ? Border(top: BorderSide(color: color.withValues(alpha: 0.5), width: 2))
+            : null,
+      ),
       padding: const EdgeInsets.fromLTRB(16, 2, 4, 2),
       child: Row(
         children: [
@@ -390,6 +412,7 @@ void sayPageTurn(BuildContext context, int from, int to) {
 
 /// 고르는 버튼(역, 날짜, 인원 등). 고른 것은 파랑 바탕, 아니면 흰 바탕에 파랑 테두리.
 /// 고를 수 없는 것([onPressed]가 null)은 회색.
+/// [icon]을 주면 목록 모양(왼쪽 아이콘, 왼쪽 맞춘 글씨, 오른쪽 화살표)이 된다.
 class TrainChoiceButton extends StatelessWidget {
   const TrainChoiceButton({
     super.key,
@@ -398,6 +421,7 @@ class TrainChoiceButton extends StatelessWidget {
     required this.onPressed,
     this.height = 58,
     this.fontSize = 20,
+    this.icon,
   });
 
   final String label;
@@ -405,6 +429,7 @@ class TrainChoiceButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final double height;
   final double fontSize;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -414,7 +439,7 @@ class TrainChoiceButton extends StatelessWidget {
       child: OutlinedButton(
         style: OutlinedButton.styleFrom(
           minimumSize: Size(0, height),
-          padding: const EdgeInsets.symmetric(horizontal: 4),
+          padding: EdgeInsets.symmetric(horizontal: icon == null ? 4 : 10),
           backgroundColor: selected ? primary : Colors.white,
           foregroundColor: selected ? Colors.white : primary,
           disabledBackgroundColor: const Color(0xFFECEEF2),
@@ -427,10 +452,25 @@ class TrainChoiceButton extends StatelessWidget {
           textStyle: TextStyle(fontSize: fontSize, fontWeight: FontWeight.bold),
         ),
         onPressed: onPressed,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(label, maxLines: 1),
-        ),
+        child: icon == null
+            ? FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label, maxLines: 1),
+              )
+            : Row(
+                children: [
+                  Icon(icon, size: 24),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(label, maxLines: 1),
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right, size: 24),
+                ],
+              ),
       ),
     );
   }

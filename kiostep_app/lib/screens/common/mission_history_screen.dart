@@ -11,6 +11,7 @@ import '../../data/models.dart';
 import '../../widgets/notebook_paper.dart';
 import '../../widgets/stat_widgets.dart';
 import 'mission_detail_stats_screen.dart';
+import 'mission_report_screen.dart';
 
 /// F-MS04 내 미션 기록(어르신용 한 화면).
 /// 성공 도장, 처음보다 빨라진 시간, 조금 어려운 단계, 나에게 맞는 방법을 보여 준다.
@@ -280,6 +281,13 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
     ),
   );
 
+  /// 통계를 사진 보고서로 만들어 카카오톡 등으로 보내는 화면.
+  void _showReport() => Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => MissionReportScreen(repository: widget.repository),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final member = _member;
@@ -362,6 +370,14 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
                       icon: const Icon(Icons.bar_chart),
                       label: const RecordText('자세한 통계 보기'),
                     ),
+                    if (s.total > 0) ...[
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: _showReport,
+                        icon: const Icon(Icons.send),
+                        label: const RecordText('카카오톡으로 보내기'),
+                      ),
+                    ],
                   ],
               ],
             );

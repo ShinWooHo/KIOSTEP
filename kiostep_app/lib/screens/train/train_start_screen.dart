@@ -2,13 +2,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/tap_voice.dart';
 import '../../core/voice_match.dart';
+import '../../data/mission_models.dart';
 import '../../data/models.dart';
+import '../../data/train_kiosk_layout.dart';
 import '../../data/train_repository.dart';
 import 'arrival_screen.dart';
 import 'train_kiosk.dart';
 
 /// 기차 키오스크 첫 화면: 지금 계신 곳(출발역)을 보여 주고 할 일을 고른다.
-/// 실제 역 발매기처럼 출발역은 묻지 않는다(연습은 서울역에서 출발).
+/// 실제 역 발매기처럼 출발역은 묻지 않는다. 미션이면 미션의 출발역,
+/// 그냥 연습이면 들어올 때마다 바뀌는 역([TrainPracticeStation])에서 출발한다.
 class TrainStartScreen extends StatefulWidget {
   const TrainStartScreen({super.key});
 
@@ -17,8 +20,9 @@ class TrainStartScreen extends StatefulWidget {
 }
 
 class _TrainStartScreenState extends State<TrainStartScreen> {
-  /// 연습에서 '지금 계신 곳'으로 쓰는 역 이름.
-  static const String _hereName = '서울';
+  /// 이번에 '지금 계신 곳'으로 쓰는 역 이름.
+  late final String _hereName =
+      currentMission.value?.trainGoal?.departure ?? TrainPracticeStation.next();
   static const String _onlyBuy = '연습에서는 승차권 사기만 할 수 있어요.';
 
   Station? _here;
@@ -45,7 +49,9 @@ class _TrainStartScreenState extends State<TrainStartScreen> {
     final here = _here;
     if (here == null) return;
     sayChoice(context, '승차권 사기');
-    final draft = TrainBookingDraft()..departure = here;
+    final draft = TrainBookingDraft()
+      ..departure = here
+      ..layout = TrainKioskLayout.next();
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => ArrivalScreen(draft: draft),
     ));

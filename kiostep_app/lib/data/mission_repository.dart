@@ -219,6 +219,7 @@ class MissionRepository {
     if (arrival == null || date == null || train == null) return null;
     String two(int n) => n.toString().padLeft(2, '0');
     return {
+      'departure': d.departure?.name,
       'arrival': arrival.name,
       'date': '${date.year}-${two(date.month)}-${two(date.day)}',
       'adults': d.adults,
@@ -226,6 +227,7 @@ class MissionRepository {
       'seniors': d.seniors,
       'kind': d.kind?.name,
       'departHour': int.tryParse(train.departTime.split(':').first) ?? 23,
+      'departTime': train.departTime,
     };
   }
 
@@ -477,6 +479,9 @@ Mission generatedTrainMissionFromJson(Map<String, dynamic> json) {
         _ => null,
       },
       departBeforeHour: train['departBeforeHour'] as int?,
+      // 출발역을 보내지 않는 예전 서버의 미션은 서울에서 떠난다.
+      departure: train['departure'] as String? ?? '서울',
+      departTime: train['departTime'] as String?,
     ),
   );
 }

@@ -168,10 +168,14 @@ class RecordPage extends StatelessWidget {
     required this.title,
     required this.guide,
     required this.body,
+    this.bottom,
   });
   final String title;
   final String guide;
   final Widget body;
+
+  /// 화면 맨 아래에 붙는 큰 버튼(없어도 된다).
+  final Widget? bottom;
 
   @override
   Widget build(BuildContext context) => NotebookTheme(
@@ -185,6 +189,7 @@ class RecordPage extends StatelessWidget {
       guide: guide,
       wrapTitle: true,
       showGuide: false,
+      bottom: bottom,
       body: ColoredBox(
         color: NotebookPaper.paper,
         child: Center(

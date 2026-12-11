@@ -9,6 +9,7 @@ import 'package:kiostep_app/core/tap_voice.dart';
 import 'package:kiostep_app/core/voice_service.dart';
 import 'package:kiostep_app/data/auth_repository.dart';
 import 'package:kiostep_app/data/mission_models.dart';
+import 'package:kiostep_app/data/train_kiosk_layout.dart';
 import 'package:kiostep_app/main.dart';
 import 'package:kiostep_app/screens/common/home_screen.dart';
 import 'package:kiostep_app/screens/train/train_kiosk.dart' show dateText;
@@ -45,6 +46,9 @@ void main() {
   testWidgets('기차: 승차권 사기 → 도착역 → 날짜 → 종류 → 인원 → 열차 → 카드 → 승차권', (
     tester,
   ) async {
+    // 연습의 출발역은 들어올 때마다 바뀌므로 여기서는 서울로 고정한다.
+    TrainPracticeStation.pinned = '서울';
+    addTearDown(() => TrainPracticeStation.pinned = null);
     await openApp(tester, phone);
     await toMode(tester, '기차');
     expect(find.text('서울역'), findsOneWidget); // 지금 계신 곳(출발역)
