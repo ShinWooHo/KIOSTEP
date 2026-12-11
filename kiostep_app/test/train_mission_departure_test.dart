@@ -67,7 +67,7 @@ void main() {
     expect(hard.dayOffset, 2);
     expect((hard.adults, hard.children, hard.seniors), (1, 1, 0));
     expect(hard.kind, TrainKind.fast);
-    expect(hard.departBeforeHour, 11);
+    expect(hard.departBeforeHour, 12);
   });
 
   test('기차가 아닌 미션은 바뀌지 않는다', () {
@@ -85,8 +85,14 @@ void main() {
     MockMissions.pinnedTrainDeparture = '부산';
     await openMissionList(tester);
     expect(find.text('부산에서 대전까지'), findsOneWidget);
-    expect(find.text('내일 부산에서 대전 가는 기차표를 어른 1명으로 사세요.'), findsOneWidget);
-    expect(find.text('내일 부산에서 동대구 가는 기차표를 경로 2명으로 사세요.'), findsOneWidget);
+    expect(
+      find.text('내일 부산에서 대전 가는 낮 12시 전에 떠나는 기차표를 어른 1명으로 사세요.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('내일 부산에서 동대구 가는 낮 12시 전에 떠나는 기차표를 경로 2명으로 사세요.'),
+      findsOneWidget,
+    );
     expect(find.textContaining('서울에서'), findsNothing);
   });
 

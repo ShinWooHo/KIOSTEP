@@ -100,13 +100,47 @@ void main() {
         date: DateTime(2026, 12, 1),
         children: 1,
         kind: TrainKind.normal,
-        departTime: '11:00',
+        departTime: '12:00',
       ),
       100,
       today: today,
     )!;
     expect(grade.wrongSteps, ['종류', '열차']);
-    expect(grade.reasons.last, contains('11시 전'));
+    expect(grade.reasons.last, '낮 12시 전에 떠나는 열차를 골라야 해요. (고른 열차: 12:00)');
+  });
+
+  test('정해 둔 기차 미션은 모두 낮 12시 전에 떠나는 열차여야 한다', () {
+    final missions = MockMissions.all.where((m) => m.trainGoal != null).toList();
+    expect([for (final m in missions) m.id], ['train1', 'train2', 'train3']);
+    for (final m in missions) {
+      final goal = m.trainGoal!;
+      expect(goal.departBeforeHour, MockMissions.trainDepartBeforeHour);
+      expect(goal.departBeforeHour, 12);
+      expect(goal.departTime, isNull, reason: '몇 시 몇 분 열차라고 정하지 않는다');
+      expect(m.goal, contains('낮 12시 전에 떠나는'));
+      expect(m.hints, contains(MockMissions.trainBeforeNoonHint));
+
+      TrainBookingDraft right(String departTime) => draft(
+        arrival: goal.arrival,
+        date: DateTime(today.year, today.month, today.day + goal.dayOffset),
+        adults: goal.adults,
+        children: goal.children,
+        seniors: goal.seniors,
+        kind: goal.kind ?? TrainKind.normal,
+        departTime: departTime,
+      );
+      // 낮 12시 전이면 어느 열차든 된다(첫차도, 11시 59분 열차도).
+      for (final ok in ['05:10', '09:00', '11:59']) {
+        expect(gradeTrainMission(m, right(ok), 30, today: today)!.success, isTrue, reason: '${m.id} $ok');
+      }
+      // 낮 12시 정각과 그 뒤는 안 되고, 틀린 단계는 열차다.
+      for (final late in ['12:00', '14:30']) {
+        final grade = gradeTrainMission(m, right(late), 30, today: today)!;
+        expect(grade.success, isFalse, reason: '${m.id} $late');
+        expect(grade.wrongSteps, ['열차']);
+        expect(grade.reasons.single, contains('낮 12시 전에 떠나는 열차'));
+      }
+    }
   });
 
   test('제한 시간을 넘기면 표가 맞아도 실패하고, 틀린 단계는 없다', () {

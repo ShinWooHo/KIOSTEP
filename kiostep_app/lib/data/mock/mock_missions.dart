@@ -10,6 +10,14 @@ import '../models.dart';
 class MockMissions {
   MockMissions._();
 
+  /// 정해 둔 기차 미션은 모두 이 시(時)보다 먼저 떠나는 열차를 사야 한다.
+  /// 12면 11시 59분 열차까지 된다. 서버가 만드는 기차 미션도 같은 값을 쓴다.
+  static const int trainDepartBeforeHour = 12;
+
+  static const String trainBeforeNoonHint =
+      '열차 목록에서 출발 시각을 보고 낮 12시 전에 떠나는 열차를 고르세요. '
+      '낮 12시 정각이나 그 뒤에 떠나는 열차는 안 돼요.';
+
   static const all = [
     // 카페
     Mission(
@@ -71,39 +79,55 @@ class MockMissions {
       ),
     ),
     // 기차 (여기 적힌 서울은 기본 출발역이다. 목록을 만들 때 [of]가 출발역을 바꾼다)
+    // 떠나는 시각은 세 미션 모두 "낮 12시 전"이다(서버가 만드는 기차 미션과 같다).
     Mission(
       id: 'train1',
       type: BusinessType.train,
       level: MissionLevel.easy,
       title: '서울에서 대전까지',
-      goal: '내일 서울에서 대전 가는 기차표를 어른 1명으로 사세요.',
-      hints: ['처음 화면에서 "승차권 사기"를 누르세요.', '날짜 화면에서 "내일"을 누르세요.'],
-      trainGoal: TrainMissionGoal(arrival: '대전', dayOffset: 1, adults: 1),
+      goal: '내일 서울에서 대전 가는 낮 12시 전에 떠나는 기차표를 어른 1명으로 사세요.',
+      hints: [
+        '처음 화면에서 "승차권 사기"를 누르세요.',
+        '날짜 화면에서 "내일"을 누르세요.',
+        trainBeforeNoonHint,
+      ],
+      trainGoal: TrainMissionGoal(
+        arrival: '대전',
+        dayOffset: 1,
+        adults: 1,
+        departBeforeHour: trainDepartBeforeHour,
+      ),
     ),
     Mission(
       id: 'train2',
       type: BusinessType.train,
       level: MissionLevel.normal,
       title: '부부 여행',
-      goal: '내일 서울에서 동대구 가는 기차표를 경로 2명으로 사세요.',
+      goal: '내일 서울에서 동대구 가는 낮 12시 전에 떠나는 기차표를 경로 2명으로 사세요.',
       timeLimitSec: 240,
-      hints: ['인원 화면에서 어른은 0명, 경로는 2명으로 바꾸세요.'],
-      trainGoal: TrainMissionGoal(arrival: '동대구', dayOffset: 1, seniors: 2),
+      hints: ['인원 화면에서 어른은 0명, 경로는 2명으로 바꾸세요.', trainBeforeNoonHint],
+      trainGoal: TrainMissionGoal(
+        arrival: '동대구',
+        dayOffset: 1,
+        seniors: 2,
+        departBeforeHour: trainDepartBeforeHour,
+      ),
     ),
     Mission(
       id: 'train3',
       type: BusinessType.train,
       level: MissionLevel.hard,
       title: '오전 KTX 타기',
-      goal: '모레 서울에서 부산 가는 오전 11시 전 빠른 열차를 어른 1명·어린이 1명으로 사세요.',
+      goal: '모레 서울에서 부산 가는 낮 12시 전에 떠나는 빠른 열차 표를 어른 1명·어린이 1명으로 사세요.',
       timeLimitSec: 300,
+      hints: [trainBeforeNoonHint],
       trainGoal: TrainMissionGoal(
         arrival: '부산',
         dayOffset: 2,
         adults: 1,
         children: 1,
         kind: TrainKind.fast,
-        departBeforeHour: 11,
+        departBeforeHour: trainDepartBeforeHour,
       ),
     ),
     // 병원
@@ -245,7 +269,7 @@ class MockMissions {
   ];
 
   /// 정해 둔 기차 미션마다 출발역으로 쓸 수 있는 역. 서버 시간표에서 그 도착역으로 가는
-  /// 열차가 날마다 넉넉한 구간만 넣었다(train3는 오전 11시 전 빠른 열차가 여러 편 있는 역만).
+  /// 열차가 날마다 낮 12시 전에도 넉넉한 구간만 넣었다(train3는 오전에 빠른 열차가 여러 편 있는 역만).
   static const Map<String, List<String>> trainDepartures = {
     'train1': ['서울', '수원', '동대구', '부산'],
     'train2': ['서울', '수원', '대전', '부산'],
