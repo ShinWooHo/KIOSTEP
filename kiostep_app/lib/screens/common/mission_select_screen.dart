@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_theme.dart';
 import '../../core/practice_flow.dart';
+import '../../data/cinema_presets.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
 import '../../data/mock/mock_missions.dart';
@@ -13,17 +14,53 @@ import 'selection_page.dart';
 import 'mission_history_screen.dart';
 
 /// 미션하기: 업종별 미션 목록 → 미션 설명 → 시작하면 연습 화면 위에 미션 배너가 붙습니다.
-class MissionSelectScreen extends StatelessWidget {
+class MissionSelectScreen extends StatefulWidget {
   const MissionSelectScreen({
     super.key,
     required this.type,
     required this.startFlow,
+    this.repository,
   });
 
   final BusinessType type;
+  final MissionRepository? repository;
 
   /// 미션을 시작할 때 열 첫 화면 (업종별 연습 화면).
   final WidgetBuilder startFlow;
+
+  @override
+  State<MissionSelectScreen> createState() => _MissionSelectScreenState();
+}
+
+class _MissionSelectScreenState extends State<MissionSelectScreen> {
+  late final _repository = widget.repository ?? MissionRepository();
+  Future<List<Mission>>? _presets;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.type == BusinessType.cinema) _presets = _loadPresets();
+  }
+
+  @override
+  void didUpdateWidget(MissionSelectScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.type != widget.type && widget.type == BusinessType.cinema) {
+      _presets = _loadPresets();
+    }
+  }
+
+  Future<List<Mission>> _loadPresets() async {
+    final (movies, _) = await _repository.fetchMovies();
+    return cinemaPresetMissions(movies, DateTime.now());
+  }
+
+  void _refreshPresets() {
+    final presets = _loadPresets();
+    setState(() {
+      _presets = presets;
+    });
+  }
 
   DialogRoute<void> _dialog(
     BuildContext context,
@@ -54,8 +91,13 @@ class MissionSelectScreen extends StatelessWidget {
           Navigator.of(dialogContext).pop();
           startMission(m, inputMode: mode);
           Navigator.of(context)
-              .push(practiceFlowRoute(startFlow))
-              .then((_) => endMission());
+              .push(practiceFlowRoute(widget.startFlow))
+              .then((_) {
+                endMission();
+                if (mounted && widget.type == BusinessType.cinema) {
+                  _refreshPresets();
+                }
+              });
         },
       ),
     );
@@ -95,8 +137,7 @@ class MissionSelectScreen extends StatelessWidget {
       ),
       dismissible: false,
     );
-    final repository = MissionRepository();
-    final mission = await repository.generateMission(type);
+    final mission = await _repository.generateMission(widget.type);
     // 기다림 창에서 이미 뒤로 갔다면 늦은 응답이 목록이나 새 요청을 닫지 않는다.
     if (!context.mounted || !waiting.isCurrent) return;
     waiting.navigator!.pop();
@@ -116,7 +157,7 @@ class MissionSelectScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final missions = MockMissions.of(type);
+    final type = widget.type;
     return SelectionPage(
       type: type,
       title: '미션 선택',
@@ -139,10 +180,33 @@ class MissionSelectScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          for (final mission in missions) ...[
-            const Divider(height: 1, color: NotebookPaper.rule),
-            _MissionRow(mission: mission, onTap: () => _open(context, mission)),
-          ],
+          if (type == BusinessType.cinema)
+            FutureBuilder<List<Mission>>(
+              future: _presets,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Text('최신 상영표를 불러오는 중이에요.');
+                }
+                final missions = snapshot.data;
+                if (missions == null || missions.isEmpty) {
+                  return Column(
+                    children: [
+                      const Text('예매 가능한 영화 회차를 찾지 못했어요.'),
+                      TextButton(
+                        onPressed: _refreshPresets,
+                        child: const Text('다시 불러오기'),
+                      ),
+                    ],
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: _rows(missions),
+                );
+              },
+            )
+          else
+            ..._rows(MockMissions.of(type)),
           const Divider(height: 1, color: NotebookPaper.rule),
           const SizedBox(height: 12),
           Align(
@@ -159,6 +223,13 @@ class MissionSelectScreen extends StatelessWidget {
       ),
     );
   }
+
+  List<Widget> _rows(List<Mission> missions) => [
+    for (final mission in missions) ...[
+      const Divider(height: 1, color: NotebookPaper.rule),
+      _MissionRow(mission: mission, onTap: () => _open(context, mission)),
+    ],
+  ];
 }
 
 class _MissionRow extends StatelessWidget {

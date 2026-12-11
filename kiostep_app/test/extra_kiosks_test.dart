@@ -579,7 +579,35 @@ void main() {
       ..adults = 0
       ..seniors = 2;
     expect(b.answer, '명량|15:20|0|0|2');
+    expect(m.cinemaGoal!.seats, hasLength(2));
+    expect(gradeCinemaMission(m, b, 60)!.wrongSteps, ['좌석']);
+    b.seats.addAll(m.cinemaGoal!.seats.reversed);
+    expect(b.answerFor(m.cinemaGoal), b.answer);
     expect(gradeCinemaMission(m, b, 60)!.success, isTrue);
+  });
+
+  test('서버 지정 좌석은 선택한 순서와 무관하게 채점하고 실제 예매 좌석을 보낸다', () {
+    final mission = generatedExtraMissionFromJson(BusinessType.cinema, {
+      'id': 'ai-cinema-seat-test',
+      'title': '세 명 예매',
+      'goal': '세 명이 함께 관람해요.',
+      'extra': {
+        'spec': {
+          'movie': '유 캔 씨 에브리씽', 'time': '18:00', 'adults': 3,
+          'seats': ['F2', 'F3', 'F4'],
+        },
+      },
+    });
+    final booking = CinemaBooking()
+      ..movie = const Movie(1, '유 캔 씨 에브리씽')
+      ..time = '18:00'
+      ..adults = 3
+      ..seats.addAll(['F4', 'F2', 'F3']);
+    expect(gradeCinemaMission(mission, booking, 42)!.success, isTrue);
+    expect(booking.answerFor(mission.cinemaGoal), '유 캔 씨 에브리씽|18:00|3|0|0|F2,F3,F4');
+    booking.seats[1] = 'C2';
+    expect(gradeCinemaMission(mission, booking, 42)!.wrongSteps, ['좌석']);
+    expect(booking.answerFor(mission.cinemaGoal), '유 캔 씨 에브리씽|18:00|3|0|0|C2,F3,F4');
   });
 
   testWidgets('설정: 조절 막대를 밀어 음성 안내의 소리 크기와 빠르기를 바꾼다', (tester) async {

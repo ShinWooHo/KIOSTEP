@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_theme.dart';
 import '../../data/auth_repository.dart';
+import '../../data/cinema_presets.dart';
 import '../../data/hospital_missions.dart';
 import '../../data/mission_repository.dart';
 import '../../data/mock/mock_missions.dart';
@@ -69,6 +70,9 @@ class _MissionRecordListScreenState extends State<MissionRecordListScreen> {
 
   /// 서버 생성 기록에는 미션 제목이 없을 수 있어 기존 업종별 이름을 사용한다.
   (BusinessType?, String) _mission(String id) {
+    if (id == cinemaSoloPreset) return (BusinessType.cinema, '상영작 1인 예매');
+    if (id == cinemaCouplePreset) return (BusinessType.cinema, '부부 영화 나들이');
+    if (id == cinemaFamilyPreset) return (BusinessType.cinema, '세 명이 나란히 영화 보기');
     for (final mission in [...MockMissions.all, ...hospitalMissions]) {
       if (mission.id == id) return (mission.type, mission.title);
     }

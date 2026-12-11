@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kiostep_app/core/voice_service.dart';
+import 'package:speech_to_text/speech_recognition_result.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -39,5 +42,52 @@ void main() {
     v.speakTap('부산을 선택했어요');
     await v.speak('언제 가시나요?');
     expect(spoken, ['부산을 선택했어요', '언제 가시나요?']);
+  });
+
+  testWidgets('마이크가 닫힌 뒤 들어오는 최종 단어까지 입력하고 종료 후 콜백은 무시한다', (tester) async {
+    const speech = MethodChannel('plugin.csdcorp.com/speech_to_text');
+    messenger.setMockMethodCallHandler(speech, (call) async => true);
+    addTearDown(() => messenger.setMockMethodCallHandler(speech, null));
+    Future<void> emit(String method, String value) =>
+        messenger.handlePlatformMessage(
+          speech.name,
+          speech.codec.encodeMethodCall(MethodCall(method, value)),
+          (_) {},
+        );
+    Future<void> result(String words, ResultType type) => emit(
+      'textRecognition',
+      jsonEncode(
+        SpeechRecognitionResult.init([
+          SpeechRecognitionWords(words, null, 1),
+        ], type).toJson(),
+      ),
+    );
+
+    final device = DeviceVoiceService();
+    final displayed = <String>[];
+    var completed = false;
+    final heard = device
+        .listen(onPartial: displayed.add)
+        .whenComplete(() => completed = true);
+    await tester.pump();
+    await result('유 캔 씨', ResultType.partial);
+    await emit('notifyStatus', 'notListening');
+    await tester.pump();
+    expect(completed, isFalse);
+    await result('유 캔 씨 에브리씽', ResultType.finalResult);
+    expect(await heard, '유 캔 씨 에브리씽');
+    await device.stopListening();
+    await tester.pump(const Duration(seconds: 2));
+
+    final fallback = device.listen(onPartial: displayed.add);
+    await tester.pump();
+    await result('C1 C2', ResultType.partial);
+    await emit('notifyStatus', 'notListening');
+    await tester.pump(const Duration(seconds: 2));
+    expect(await fallback, 'C1 C2');
+    await result('C1 C2 C3', ResultType.finalResult);
+    expect(displayed.last, 'C1 C2');
+    await device.stopListening();
+    await tester.pump(const Duration(seconds: 3));
   });
 }
