@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/app_theme.dart';
 import '../core/tap_voice.dart';
 import '../data/models.dart';
 import '../data/mission_stats.dart';
@@ -10,10 +11,10 @@ import 'notebook_theme.dart';
 import 'notebook_paper.dart';
 
 /// 통계 화면에서 함께 쓰는 색.
-const Color statGreen = Color(0xFF1E6B45);
-const Color statOrange = Color(0xFF965021);
+const Color statGreen = AppTheme.practiceGreen;
+const Color statOrange = AppTheme.missionBrown;
 const Color statMuted = NotebookPaper.mutedInk;
-const Color statTrack = Color(0xFFE3E6E2);
+const Color statTrack = AppTheme.practiceSurface;
 
 /// 걸린 시간 글자. 예) "1분 27초", "2분", "45초"
 String tookText(int sec) {

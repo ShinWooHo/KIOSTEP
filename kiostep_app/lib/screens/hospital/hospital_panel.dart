@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_theme.dart';
 import '../../widgets/kiosk_card_grid.dart';
 
 /// 짧은 업무는 화면 중앙에, 긴 입력 양식은 스크롤 가능한 한 장에 배치한다.
@@ -11,7 +12,7 @@ class HospitalPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: const Color(0xffe9f0f2),
+      color: AppTheme.background,
       child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),

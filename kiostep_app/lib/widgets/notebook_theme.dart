@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/app_theme.dart';
 import 'notebook_paper.dart';
 
 /// 일반 앱 화면이나 안내창 한 개에만 적용한다. 새로 여는 연습 라우트에는 전달되지 않는다.
@@ -7,15 +8,15 @@ class NotebookTheme extends StatelessWidget {
   const NotebookTheme({super.key, required this.child});
   final Widget child;
 
-  static const mint = Color(0xffe4efdf);
-  static const greenInk = Color(0xff355b40);
-  static const radius = BorderRadius.all(Radius.circular(12));
+  static const mint = AppTheme.practiceSurface;
+  static const greenInk = AppTheme.practiceGreen;
+  static const radius = BorderRadius.all(Radius.circular(16));
   static const shape = RoundedRectangleBorder(borderRadius: radius);
 
   static ButtonStyle outlined({double height = 56}) => OutlinedButton.styleFrom(
     minimumSize: Size(0, height),
     foregroundColor: NotebookPaper.pen,
-    backgroundColor: Colors.white,
+    backgroundColor: NotebookPaper.paper,
     side: const BorderSide(color: NotebookPaper.pen, width: 1.5),
     shape: shape,
     textStyle: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
@@ -27,13 +28,13 @@ class NotebookTheme extends StatelessWidget {
     final scheme = base.colorScheme.copyWith(
       primary: NotebookPaper.pen,
       onPrimary: Colors.white,
-      primaryContainer: const Color(0xffe5ebf6),
+      primaryContainer: mint,
       onPrimaryContainer: NotebookPaper.ink,
-      secondary: greenInk,
-      secondaryContainer: mint,
-      onSecondaryContainer: greenInk,
+      secondary: AppTheme.missionBrown,
+      secondaryContainer: AppTheme.missionSurface,
+      onSecondaryContainer: AppTheme.missionInk,
       surface: NotebookPaper.paper,
-      onSurface: NotebookPaper.ink,
+      onSurface: AppTheme.body,
       onSurfaceVariant: NotebookPaper.mutedInk,
       outlineVariant: NotebookPaper.rule,
     );
@@ -42,7 +43,7 @@ class NotebookTheme extends StatelessWidget {
         colorScheme: scheme,
         scaffoldBackgroundColor: NotebookPaper.desk,
         textTheme: base.textTheme.apply(
-          bodyColor: NotebookPaper.ink,
+          bodyColor: AppTheme.body,
           displayColor: NotebookPaper.ink,
         ),
         appBarTheme: base.appBarTheme.copyWith(

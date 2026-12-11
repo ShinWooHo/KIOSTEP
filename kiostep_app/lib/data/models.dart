@@ -17,8 +17,8 @@ enum BusinessType {
 }
 
 enum PracticeMode {
-  practice('연습하기', '천천히 따라 하며 익혀요'),
-  mission('미션하기', '주어진 과제를 혼자 해 봐요');
+  practice('연습하기', '안내를 따라 천천히 익혀요.'),
+  mission('미션하기', '주어진 목표를 스스로 해내요.');
 
   const PracticeMode(this.label, this.description);
   final String label;

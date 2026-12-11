@@ -2,44 +2,9 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_theme.dart';
 import '../../data/models.dart';
-import '../../widgets/notebook_paper.dart';
-
-const _placeStyle = TextStyle(
-  fontSize: 27,
-  height: 1.25,
-  fontWeight: FontWeight.w800,
-  color: NotebookPaper.ink,
-);
-const _questionStyle = TextStyle(
-  fontSize: 23,
-  height: 1.3,
-  fontWeight: FontWeight.w600,
-  color: NotebookPaper.mutedInk,
-);
-const _titleStyle = TextStyle(
-  fontSize: 23,
-  height: 1.38,
-  fontWeight: FontWeight.w800,
-  color: NotebookPaper.ink,
-);
-const _descriptionStyle = TextStyle(
-  fontSize: 17,
-  height: 1.38,
-  fontWeight: FontWeight.w500,
-  color: NotebookPaper.mutedInk,
-);
-const _question = '어떻게 연습할까요?';
-
-String _description(PracticeMode mode) =>
-    mode == PracticeMode.practice ? '안내를 따라 천천히 익혀요.' : '주어진 목표를 스스로 해내요.';
-
-// 짧은 한글 어절 단위로 줄을 바꾼다. 측정과 실제 텍스트에 같은 Span을 쓴다.
-TextSpan _words(String text, TextStyle style) => TextSpan(
-  text: text.split(' ').map((word) => word.characters.join('\u2060')).join(' '),
-  semanticsLabel: text,
-  style: style,
-);
+import '../../widgets/korean_guide_text.dart';
 
 class PracticeModePanel extends StatelessWidget {
   const PracticeModePanel({
@@ -47,186 +12,97 @@ class PracticeModePanel extends StatelessWidget {
     required this.type,
     required this.onSelect,
   });
+
   final BusinessType type;
   final ValueChanged<PracticeMode> onSelect;
 
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: NotebookPaper.paper,
+      color: AppTheme.background,
       child: LayoutBuilder(
-        builder: (context, box) {
-          final width = math.min(760.0, box.maxWidth);
-          final compact = box.maxHeight < 520;
-          final margin = width < 360 ? 10.0 : 18.0;
-          final headingMargin = margin;
-          final gutter = width < 360 ? 8.0 : 14.0;
-          final innerX = width < 360 ? 6.0 : 12.0;
-          final textWidth = (width - margin * 2 - gutter) / 2 - innerX * 2 - 2;
-          final gap = compact ? 3.5 : 10.0;
-          final innerY = compact ? 6.0 : 14.0;
-          final arrowSize = compact ? 30.0 : 36.0;
+        builder: (context, bounds) {
+          final width = math.min(680.0, bounds.maxWidth);
+          final margin = width < 360 ? 12.0 : 18.0;
+          const gap = 12.0;
+          final contentWidth = width - margin * 2;
+          final cardWidth = (contentWidth - gap) / 2;
           final scaler = MediaQuery.textScalerOf(context);
+          // 제목 네 글자와 양쪽 여백을 확보할 수 없으면 카드를 세로로 놓는다.
+          final stacked = width < 344 || cardWidth < scaler.scale(23) * 5.9;
+          final sceneHeight = stacked
+              ? (bounds.maxHeight * .14).clamp(48.0, 96.0)
+              : (bounds.maxHeight * .23).clamp(56.0, 170.0);
 
-          double textHeight(TextSpan span, double maxWidth) {
-            final painter = TextPainter(
-              text: TextSpan(
-                style: DefaultTextStyle.of(context).style,
-                children: [span],
-              ),
-              textDirection: Directionality.of(context),
-              textScaler: scaler,
-              locale: Localizations.maybeLocaleOf(context),
-            )..layout(maxWidth: math.max(1, maxWidth));
-            final h = painter.height.ceilToDouble();
-            painter.dispose();
-            return h;
-          }
-
-          final titleHeight = PracticeMode.values
-              .map((m) => textHeight(_words(m.label, _titleStyle), textWidth))
-              .reduce(math.max);
-          final descriptionHeight = PracticeMode.values
-              .map(
-                (m) => textHeight(
-                  _words(_description(m), _descriptionStyle),
-                  textWidth,
-                ),
-              )
-              .reduce(math.max);
-          final headingHeight =
-              textHeight(
-                _words(type.label, _placeStyle),
-                width - 2 * headingMargin,
-              ) +
-              textHeight(
-                _words(_question, _questionStyle),
-                width - 2 * headingMargin,
-              );
-          final cardBase =
-              2 +
-              innerY * 2 +
-              titleHeight +
-              descriptionHeight +
-              arrowSize +
-              gap * 3;
-          // 본문에는 이미 SafeArea, 상단 바, 광고를 제외한 실제 높이가 들어온다.
-          final nonArtHeight = headingHeight + gap * 5 + cardBase;
-          final height = math.max(box.maxHeight, nonArtHeight + 54);
-          final artBudget = height - nonArtHeight;
-          final preferredSticker = (height * .14).clamp(54.0, 112.0);
-          final sceneHeight = math.min(
-            width / 3,
-            math.max(28.0, artBudget - preferredSticker),
-          );
-          final cardHeight = height - headingHeight - gap * 5 - sceneHeight;
-          final stickerHeight = math.min(
-            cardHeight * .34,
-            math.min(120.0, cardHeight - cardBase),
+          Widget card(PracticeMode mode) => _ModeCard(
+            mode: mode,
+            stacked: stacked,
+            cardWidth: stacked ? contentWidth : cardWidth,
+            onTap: () => onSelect(mode),
           );
 
-          final content = SizedBox(
-            width: width,
-            height: height,
-            child: Padding(
-              padding: EdgeInsets.only(bottom: gap * 2),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    height: sceneHeight,
-                    child: TweenAnimationBuilder<double>(
-                      key: ValueKey(type),
-                      tween: Tween(
-                        begin: MediaQuery.disableAnimationsOf(context)
-                            ? 1.0
-                            : 0.0,
-                        end: 1.0,
-                      ),
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 200),
-                      builder: (_, value, child) =>
-                          Opacity(opacity: value, child: child),
-                      child: ShaderMask(
-                        blendMode: BlendMode.dstIn,
-                        shaderCallback: (bounds) => const LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.white,
-                            Colors.white,
-                            Colors.transparent,
-                          ],
-                          stops: [0, .87, 1],
-                        ).createShader(bounds),
-                        child: Image.asset(
+          return SingleChildScrollView(
+            child: Center(
+              child: SizedBox(
+                width: width,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(margin, 10, margin, 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!stacked || bounds.maxHeight >= 550) ...[
+                        Image.asset(
                           'assets/illustrations/scenes/${type.name}.webp',
+                          height: sceneHeight,
                           fit: BoxFit.contain,
                           excludeFromSemantics: true,
                         ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: gap),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: headingMargin),
-                    child: Column(
-                      children: [
-                        Text.rich(
-                          _words(type.label, _placeStyle),
-                          textAlign: TextAlign.center,
+                        const SizedBox(height: 8),
+                      ],
+                      Text(
+                        type.label,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.body,
                         ),
-                        SizedBox(height: gap * .5),
-                        Semantics(
-                          header: true,
-                          child: Text.rich(
-                            _words(_question, _questionStyle),
-                            textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 2),
+                      Semantics(
+                        header: true,
+                        child: const KoreanGuideText(
+                          '어떻게 연습할까요?',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 26,
+                            height: 1.32,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.heading,
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: gap * 1.5),
-                  Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: margin),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final mode in PracticeMode.values) ...[
-                            if (mode != PracticeMode.values.first)
-                              SizedBox(width: gutter),
-                            Expanded(
-                              child: _ModeCard(
-                                mode: mode,
-                                onTap: () => onSelect(mode),
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: innerX,
-                                  vertical: innerY,
-                                ),
-                                titleHeight: titleHeight,
-                                descriptionHeight: descriptionHeight,
-                                stickerHeight: stickerHeight,
-                                arrowSize: arrowSize,
-                              ),
-                            ),
-                          ],
-                        ],
                       ),
-                    ),
+                      const SizedBox(height: 16),
+                      if (stacked) ...[
+                        card(PracticeMode.practice),
+                        const SizedBox(height: gap),
+                        card(PracticeMode.mission),
+                      ] else
+                        IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: card(PracticeMode.practice)),
+                              const SizedBox(width: gap),
+                              Expanded(child: card(PracticeMode.mission)),
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
-          );
-          // 읽을 수 있는 텍스트 자체가 남은 높이를 넘는 극단적인 환경만 스크롤한다.
-          return Align(
-            alignment: Alignment.topCenter,
-            child: height > box.maxHeight
-                ? SingleChildScrollView(child: content)
-                : content,
           );
         },
       ),
@@ -234,118 +110,134 @@ class PracticeModePanel extends StatelessWidget {
   }
 }
 
-class _ModeCard extends StatefulWidget {
+class _ModeCard extends StatelessWidget {
   const _ModeCard({
     required this.mode,
+    required this.stacked,
+    required this.cardWidth,
     required this.onTap,
-    required this.padding,
-    required this.titleHeight,
-    required this.descriptionHeight,
-    required this.stickerHeight,
-    required this.arrowSize,
   });
+
   final PracticeMode mode;
+  final bool stacked;
+  final double cardWidth;
   final VoidCallback onTap;
-  final EdgeInsets padding;
-  final double titleHeight, descriptionHeight, stickerHeight, arrowSize;
-
-  @override
-  State<_ModeCard> createState() => _ModeCardState();
-}
-
-class _ModeCardState extends State<_ModeCard> {
-  bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
-    final mode = widget.mode;
     final practice = mode == PracticeMode.practice;
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    final duration = reduce ? Duration.zero : const Duration(milliseconds: 150);
-    final accent = practice ? const Color(0xFF48694D) : const Color(0xFF995C34);
-    final fill = practice ? const Color(0xFFE6EFE6) : const Color(0xFFF7E9D9);
-    final description = _description(mode);
+    final accent = practice ? AppTheme.practiceGreen : AppTheme.missionBrown;
+    final scale = MediaQuery.textScalerOf(context);
+    // 한 줄 카드 안에서도 제목 자리가 부족하면 그림 아래에 글을 놓는다.
+    final inline = stacked && cardWidth - 138 >= scale.scale(23) * 4;
+    final artSize = inline ? 62.0 : (cardWidth * .77).clamp(92.0, 172.0);
+    final illustration = Image.asset(
+      'assets/illustrations/modes/${mode.name}.webp',
+      width: inline ? artSize : double.infinity,
+      height: artSize,
+      fit: BoxFit.contain,
+      excludeFromSemantics: true,
+    );
+    final align = inline ? TextAlign.start : TextAlign.center;
+    final title = Text(
+      mode.label,
+      textAlign: align,
+      style: const TextStyle(
+        color: AppTheme.heading,
+        fontSize: 23,
+        height: 1.25,
+        fontWeight: FontWeight.w800,
+      ),
+    );
+    final description = Text.rich(
+      TextSpan(
+        text: mode.description
+            .split(' ')
+            .map((word) => word.characters.join('\u2060'))
+            .join(' '),
+        semanticsLabel: mode.description,
+      ),
+      textAlign: align,
+      style: const TextStyle(
+        color: AppTheme.body,
+        fontSize: 17,
+        height: 1.48,
+        fontWeight: FontWeight.w500,
+      ),
+    );
+    final arrow = DecoratedBox(
+      decoration: BoxDecoration(shape: BoxShape.circle, color: accent),
+      child: SizedBox.square(
+        dimension: inline ? 32 : 40,
+        child: Icon(
+          Icons.arrow_forward_rounded,
+          size: inline ? 20 : 24,
+          color: Colors.white,
+        ),
+      ),
+    );
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: BorderSide(
+        color: practice ? AppTheme.practiceBorder : AppTheme.missionBorder,
+        width: 1.3,
+      ),
+    );
     return Semantics(
       key: ValueKey('mode-card-${mode.name}'),
       button: true,
       enabled: true,
-      label: '${mode.label}. $description',
-      onTap: widget.onTap,
+      label: '${mode.label}. ${mode.description}',
+      onTap: onTap,
       excludeSemantics: true,
-      child: AnimatedContainer(
-        duration: duration,
-        decoration: BoxDecoration(
-          color: _pressed
-              ? Color.alphaBlend(accent.withValues(alpha: .10), fill)
-              : fill,
-          border: Border.all(
-            color: practice ? const Color(0xFFB2C7AF) : const Color(0xFFDAB99D),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Ink(
+          decoration: ShapeDecoration(
+            color: practice
+                ? AppTheme.practiceSurface
+                : AppTheme.missionSurface,
+            shape: shape,
           ),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Material(
-          type: MaterialType.transparency,
           child: InkWell(
-            onTap: widget.onTap,
-            onHighlightChanged: (value) => setState(() => _pressed = value),
-            splashFactory: reduce ? NoSplash.splashFactory : null,
-            borderRadius: BorderRadius.circular(12),
+            customBorder: shape,
+            onTap: onTap,
             child: Padding(
-              padding: widget.padding,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    height: widget.stickerHeight,
-                    child: Image.asset(
-                      'assets/illustrations/modes/${mode.name}.webp',
-                      fit: BoxFit.contain,
-                      excludeFromSemantics: true,
-                    ),
-                  ),
-                  SizedBox(
-                    height: widget.titleHeight,
-                    child: Center(
-                      child: Text.rich(
-                        _words(mode.label, _titleStyle),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    height: widget.descriptionHeight,
-                    child: Align(
-                      alignment: Alignment.topCenter,
-                      child: Text.rich(
-                        _words(description, _descriptionStyle),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                  Center(
-                    child: AnimatedSlide(
-                      duration: duration,
-                      offset: _pressed && !reduce
-                          ? Offset(3 / widget.arrowSize, 0)
-                          : Offset.zero,
-                      child: Container(
-                        width: widget.arrowSize,
-                        height: widget.arrowSize,
-                        decoration: BoxDecoration(
-                          color: accent,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.arrow_forward_rounded,
-                          size: 22,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+              padding: EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: inline ? 14 : 20,
               ),
+              child: inline
+                  ? Row(
+                      children: [
+                        illustration,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              title,
+                              const SizedBox(height: 4),
+                              description,
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        arrow,
+                      ],
+                    )
+                  : Column(
+                      children: [
+                        illustration,
+                        const SizedBox(height: 16),
+                        title,
+                        const SizedBox(height: 10),
+                        description,
+                        const SizedBox(height: 18),
+                        if (!stacked) const Spacer(),
+                        arrow,
+                      ],
+                    ),
             ),
           ),
         ),

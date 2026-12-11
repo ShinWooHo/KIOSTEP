@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_theme.dart';
 import '../../data/mission_models.dart';
 import '../../widgets/input_mode_buttons.dart';
 import '../../widgets/notebook_paper.dart';
@@ -21,9 +22,9 @@ class MissionFacts extends StatelessWidget {
   Widget build(BuildContext context) {
     final level = mission.level;
     final (fill, ink) = switch (level) {
-      MissionLevel.easy => (const Color(0xFFE6EFE6), const Color(0xFF355B40)),
+      MissionLevel.easy => (AppTheme.practiceSurface, AppTheme.practiceGreen),
       MissionLevel.normal => (const Color(0xFFE8ECF5), NotebookPaper.pen),
-      MissionLevel.hard => (const Color(0xFFF5E9D9), const Color(0xFF724927)),
+      MissionLevel.hard => (AppTheme.missionSurface, AppTheme.missionInk),
     };
     const secondary = TextStyle(fontSize: 16, color: NotebookPaper.mutedInk);
     return Wrap(
@@ -72,7 +73,7 @@ class MissionBrief extends StatelessWidget {
     const label = TextStyle(
       fontSize: 17,
       fontWeight: FontWeight.w700,
-      color: NotebookPaper.pen,
+      color: AppTheme.missionInk,
     );
     final story = mission.story?.trim();
     final narrow =
@@ -160,7 +161,7 @@ class MissionBrief extends StatelessWidget {
                       child: Icon(
                         Icons.check_circle_outline,
                         size: 22,
-                        color: NotebookPaper.pen,
+                        color: AppTheme.missionBrown,
                       ),
                     ),
                     const SizedBox(width: 8),

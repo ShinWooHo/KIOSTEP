@@ -108,8 +108,9 @@ class _CafeMenuScreenState extends State<CafeMenuScreen> {
   }
 
   void _say(String sentence) {
-    if (AppSettingsScope.of(context).voiceGuideEnabled)
+    if (AppSettingsScope.of(context).voiceGuideEnabled) {
       voice.speakTap(sentence);
+    }
   }
 
   Future<void> _toCart() async {

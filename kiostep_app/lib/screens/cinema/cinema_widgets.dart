@@ -20,16 +20,24 @@ const _posters = {
   '신과함께-죄와 벌': 'gods',
 };
 
-Widget _poster(Movie movie) {
+Widget _poster(Movie movie) => AspectRatio(
+  key: ValueKey('cinema-poster-${movie.rank}'),
+  aspectRatio: 2 / 3,
+  child: ColoredBox(color: _panel, child: _posterImage(movie)),
+);
+
+Widget _posterImage(Movie movie) {
   final url = movie.posterUrl;
   if (movie.fromPublicData && url != null) {
     return Image.network(
       url,
       fit: BoxFit.cover,
+      alignment: Alignment.center,
       excludeFromSemantics: true,
       errorBuilder: (_, _, _) => Image.asset(
         'assets/cinema/projector.jpg',
         fit: BoxFit.cover,
+        alignment: Alignment.center,
         excludeFromSemantics: true,
       ),
     );
@@ -44,6 +52,7 @@ Widget _poster(Movie movie) {
   return Image.asset(
     'assets/cinema/${artwork ?? 'projector'}.jpg',
     fit: BoxFit.cover,
+    alignment: Alignment.center,
     color: artwork == null ? tints[movie.rank % tints.length] : null,
     colorBlendMode: BlendMode.color,
     excludeFromSemantics: true,
@@ -98,7 +107,8 @@ class _CinemaHeading extends StatelessWidget {
   );
 }
 
-typedef _MovieTextHeights = ({
+typedef _MovieTileMetrics = ({
+  double thumbWidth,
   double title,
   double runtime,
   double audience,
@@ -109,13 +119,13 @@ class _MovieTile extends StatelessWidget {
   const _MovieTile({
     required this.movie,
     required this.layout,
-    required this.textHeights,
+    required this.metrics,
     required this.onTap,
     this.nextShow,
   });
   final Movie movie;
   final CinemaLayout layout;
-  final _MovieTextHeights textHeights;
+  final _MovieTileMetrics metrics;
   final VoidCallback onTap;
   final String? nextShow;
 
@@ -134,8 +144,6 @@ class _MovieTile extends StatelessWidget {
   );
   static const _runtimeStyle = TextStyle(color: _gold, fontSize: 16);
   static const _audienceStyle = TextStyle(color: _dim, fontSize: 14);
-  static double _thumbWidth(CinemaLayout layout) =>
-      layout == CinemaLayout.hallBoard ? 54 : 68;
 
   static String _runtimeText(Movie movie, CinemaLayout layout) {
     final runtime =
@@ -149,15 +157,16 @@ class _MovieTile extends StatelessWidget {
       '누적 관객 ${(movie.audience / 10000).toStringAsFixed(0)}만 명';
 
   /// 가장 긴 문구가 차지하는 실제 줄 수를 기준으로 모든 카드의 정보 위치를 맞춘다.
-  static _MovieTextHeights measureText(
+  static _MovieTileMetrics measure(
     BuildContext context,
     List<Movie> movies,
     CinemaLayout layout,
     double cardWidth,
   ) {
     var width = cardWidth - 2 * _inset;
+    final thumbWidth = (width * .22).clamp(48.0, 96.0).toDouble();
     if (layout != CinemaLayout.posterWall) {
-      width -= _thumbWidth(layout) + _inset;
+      width -= thumbWidth + _inset;
     }
     if (layout == CinemaLayout.filmList) width -= _chevron + _inset;
     final base = Theme.of(context).textTheme.bodyMedium!;
@@ -176,7 +185,8 @@ class _MovieTile extends StatelessWidget {
       return height;
     }
 
-    final heights = (
+    final metrics = (
+      thumbWidth: thumbWidth,
       title: tallest(movies.map((movie) => movie.title), _titleStyle),
       runtime: tallest(
         movies.map((movie) => _runtimeText(movie, layout)),
@@ -191,14 +201,14 @@ class _MovieTile extends StatelessWidget {
           : 0.0,
     );
     painter.dispose();
-    return heights;
+    return metrics;
   }
 
   @override
   Widget build(BuildContext context) {
     final board = layout == CinemaLayout.hallBoard;
     final poster = Stack(
-      fit: StackFit.expand,
+      fit: StackFit.passthrough,
       children: [
         _poster(movie),
         Positioned(
@@ -236,26 +246,26 @@ class _MovieTile extends StatelessWidget {
     final details = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        textLine(movie.title, _titleStyle, textHeights.title),
+        textLine(movie.title, _titleStyle, metrics.title),
         const SizedBox(height: 6),
         if (board)
           textLine(
             nextShow == null ? '예매 마감' : '다음 회차 $nextShow',
             _showStyle,
-            textHeights.nextShow,
+            metrics.nextShow,
           ),
         textLine(
           _runtimeText(movie, layout),
           board ? _runtimeStyle.copyWith(color: _dim) : _runtimeStyle,
-          textHeights.runtime,
+          metrics.runtime,
         ),
         if (movie.audience > 0)
-          textLine(_audienceText(movie), _audienceStyle, textHeights.audience)
-        else if (textHeights.audience > 0)
-          SizedBox(height: textHeights.audience),
+          textLine(_audienceText(movie), _audienceStyle, metrics.audience)
+        else if (metrics.audience > 0)
+          SizedBox(height: metrics.audience),
       ],
     );
-    final width = _thumbWidth(layout);
+    final width = metrics.thumbWidth;
     return Material(
       color: _panel,
       borderRadius: BorderRadius.circular(board ? 0 : 10),
@@ -268,7 +278,7 @@ class _MovieTile extends StatelessWidget {
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    AspectRatio(aspectRatio: .84, child: poster),
+                    poster,
                     Padding(
                       padding: const EdgeInsets.all(_inset),
                       child: details,
@@ -282,11 +292,7 @@ class _MovieTile extends StatelessWidget {
                     children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(4),
-                        child: SizedBox(
-                          width: width,
-                          height: width * 4 / 3,
-                          child: poster,
-                        ),
+                        child: SizedBox(width: width, child: poster),
                       ),
                       const SizedBox(width: _inset),
                       Expanded(child: details),
@@ -313,13 +319,13 @@ class _HallPanel extends StatelessWidget {
   const _HallPanel({
     required this.hall,
     required this.movies,
-    required this.textHeights,
+    required this.metrics,
     required this.now,
     required this.onPick,
   });
   final int hall;
   final List<Movie> movies;
-  final _MovieTextHeights textHeights;
+  final _MovieTileMetrics metrics;
   final DateTime now;
   final ValueChanged<Movie> onPick;
 
@@ -360,7 +366,7 @@ class _HallPanel extends StatelessWidget {
             _MovieTile(
               movie: movie,
               layout: CinemaLayout.hallBoard,
-              textHeights: textHeights,
+              metrics: metrics,
               nextShow: _nextShow(movie),
               onTap: () => onPick(movie),
             ),
@@ -387,7 +393,7 @@ class _ScreeningHeader extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
-            child: SizedBox(width: 54, height: 72, child: _poster(movie)),
+            child: SizedBox(width: 54, child: _poster(movie)),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -766,7 +772,7 @@ class _SeatButton extends StatelessWidget {
       child: InkWell(
         onTap: sold ? null : onTap,
         child: Container(
-          height: 42,
+          height: 30 + MediaQuery.textScalerOf(context).scale(16),
           margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
           alignment: Alignment.center,
           decoration: BoxDecoration(
@@ -785,14 +791,24 @@ class _SeatButton extends StatelessWidget {
             ),
           ),
           child: sold
-              ? const Icon(Icons.close, size: 15, color: Colors.white70)
-              : Text(
-                  '$number',
-                  style: TextStyle(
-                    color: _theater,
-                    fontSize: 15,
-                    fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
-                  ),
+              ? const Icon(Icons.close, size: 18, color: Colors.white)
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '$number',
+                      style: TextStyle(
+                        color: _theater,
+                        fontSize: 15,
+                        height: 1.1,
+                        fontWeight: selected
+                            ? FontWeight.w900
+                            : FontWeight.w600,
+                      ),
+                    ),
+                    if (selected)
+                      const Icon(Icons.check, size: 14, color: _theater),
+                  ],
                 ),
         ),
       ),
@@ -801,10 +817,10 @@ class _SeatButton extends StatelessWidget {
 }
 
 class _SeatKey extends StatelessWidget {
-  const _SeatKey(this.color, this.label, {this.sold = false});
+  const _SeatKey(this.color, this.label, {this.mark});
   final Color color;
   final String label;
-  final bool sold;
+  final IconData? mark;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -817,9 +833,13 @@ class _SeatKey extends StatelessWidget {
           color: color,
           borderRadius: BorderRadius.circular(3),
         ),
-        child: sold
-            ? const Icon(Icons.close, color: Colors.white70, size: 13)
-            : null,
+        child: mark == null
+            ? null
+            : Icon(
+                mark,
+                color: color == _SeatButton.occupied ? Colors.white : _theater,
+                size: 13,
+              ),
       ),
       const SizedBox(width: 5),
       Text(label, style: const TextStyle(color: _dim, fontSize: 15)),

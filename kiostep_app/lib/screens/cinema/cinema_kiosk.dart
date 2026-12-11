@@ -554,13 +554,13 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
         minWidth: 140,
         maxColumns: _layout == CinemaLayout.posterWall ? 5 : 1,
         buildCards: (width) {
-          final heights = _MovieTile.measureText(context, movies, _layout, width);
+          final metrics = _MovieTile.measure(context, movies, _layout, width);
           return [
             for (final movie in movies)
               _MovieTile(
                 movie: movie,
                 layout: _layout,
-                textHeights: heights,
+                metrics: metrics,
                 onTap: () => _pickMovie(movie),
               ),
           ];
@@ -577,13 +577,13 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
       minWidth: 250,
       maxColumns: 3,
       buildCards: (width) {
-        final heights = _MovieTile.measureText(context, movies, _layout, width);
+        final metrics = _MovieTile.measure(context, movies, _layout, width);
         return [
           for (final hall in numbers)
             _HallPanel(
               hall: hall,
               movies: halls[hall]!,
-              textHeights: heights,
+              metrics: metrics,
               now: now,
               onPick: _pickMovie,
             ),
@@ -800,8 +800,8 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
     runSpacing: 4,
     children: [
       _SeatKey(_SeatButton.available, '선택 가능'),
-      _SeatKey(_gold, '선택한 좌석'),
-      _SeatKey(_SeatButton.occupied, '판매 완료', sold: true),
+      _SeatKey(_gold, '선택한 좌석', mark: Icons.check),
+      _SeatKey(_SeatButton.occupied, '판매 완료', mark: Icons.close),
     ],
   );
 

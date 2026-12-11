@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/app_theme.dart';
 import '../data/mission_models.dart';
 
 /// 미션 채점 결과 상자. 주문 완료·승차권 화면 맨 위에 붙는다.
@@ -20,8 +21,8 @@ class MissionResultBox extends StatelessWidget {
   /// 실패했을 때 한 줄(예: 미션과 다르게 주문했어요.).
   final String failText;
 
-  static const green = Color(0xFF1E6B45);
-  static const red = Color(0xFF9C2B2B);
+  static const green = AppTheme.practiceGreen;
+  static const red = AppTheme.error;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +34,7 @@ class MissionResultBox extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Color.alphaBlend(color.withValues(alpha: 0.08), Colors.white),
+        color: ok ? AppTheme.practiceSurface : AppTheme.missionSurface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: color, width: 2),
       ),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_theme.dart';
 import '../../core/kiosk_layout_picker.dart';
 import '../../core/tap_voice.dart';
 import '../../core/voice_match.dart';
@@ -59,9 +60,10 @@ class _HospitalHomeScreenState extends State<HospitalHomeScreen> {
       header: true,
       child: Text(
         title,
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-          fontWeight: FontWeight.bold,
-          color: const Color(0xff364753),
+        style: const TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+          color: AppTheme.heading,
         ),
       ),
     );
@@ -128,39 +130,49 @@ class _HospitalHomeScreenState extends State<HospitalHomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(14),
               child: Container(
-                alignment: Alignment.centerLeft,
+                constraints: const BoxConstraints(minHeight: 104),
+                alignment: Alignment.bottomLeft,
                 padding: const EdgeInsets.all(16),
                 decoration: const BoxDecoration(
                   image: DecorationImage(
                     image: AssetImage('assets/hospital/reception.jpg'),
                     fit: BoxFit.cover,
-                    colorFilter: ColorFilter.mode(
-                      Color(0xaa102d43),
-                      BlendMode.srcOver,
-                    ),
                   ),
                 ),
-                child: LayoutBuilder(
-                  builder: (context, box) {
-                    const title = '외래 무인창구';
-                    final style = DefaultTextStyle.of(context).style.copyWith(
-                      color: Colors.white,
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                    );
-                    final width = TextPainter.computeWidth(
-                      text: TextSpan(text: title, style: style),
-                      textDirection: Directionality.of(context),
-                      textScaler: MediaQuery.textScalerOf(context),
-                    );
-                    return Text(
-                      width <= box.maxWidth ? title : '외래\n무인창구',
-                      semanticsLabel: title,
-                      style: style,
-                    );
-                  },
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    color: const Color(0xeb17374c),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    child: LayoutBuilder(
+                      builder: (context, box) {
+                        const title = '외래 무인창구';
+                        final style = DefaultTextStyle.of(context).style
+                            .copyWith(
+                              color: Colors.white,
+                              fontSize: 25,
+                              fontWeight: FontWeight.w800,
+                            );
+                        final width = TextPainter.computeWidth(
+                          text: TextSpan(text: title, style: style),
+                          textDirection: Directionality.of(context),
+                          textScaler: MediaQuery.textScalerOf(context),
+                        );
+                        return Text(
+                          width <= box.maxWidth ? title : '외래\n무인창구',
+                          semanticsLabel: title,
+                          style: style,
+                        );
+                      },
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -267,17 +279,24 @@ class _TaskButton extends StatelessWidget {
         Text(
           task.subtitle,
           textAlign: tile ? TextAlign.center : TextAlign.start,
-          style: const TextStyle(fontSize: 16, color: Color(0xff364753)),
+          style: const TextStyle(fontSize: 16, color: AppTheme.body),
         ),
       ],
     );
     return Semantics(
       button: true,
       child: Material(
-        color: reception ? const Color(0xffeef4f9) : const Color(0xffebf5f1),
-        borderRadius: BorderRadius.circular(10),
+        color: reception ? const Color(0xffeff5f8) : AppTheme.practiceSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: reception
+                ? const Color(0xffc5d7e3)
+                : AppTheme.practiceBorder,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(10),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
@@ -290,7 +309,7 @@ class _TaskButton extends StatelessWidget {
                     children: [
                       if (layout == HospitalLayout.grouped) ...[
                         icon,
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 10),
                       ],
                       Expanded(child: text),
                       if (layout == HospitalLayout.desks)

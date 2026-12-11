@@ -25,40 +25,54 @@ class BigChoiceButton extends StatelessWidget {
     // 화면에 입혀진 색(카페 매장 색 등)을 따른다. 기본값은 AppTheme.primary와 같다.
     final primary = theme.colorScheme.primary;
     final fg = selected ? Colors.white : primary;
-    return Material(
-      color: selected ? primary : Colors.white,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
+    return Semantics(
+      button: true,
+      selected: selected,
+      enabled: onTap != null,
+      child: Material(
+        color: selected ? primary : AppTheme.background,
         borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: AppTheme.buttonHeight),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: primary, width: 2),
-          ),
-          child: Row(
-            children: [
-              if (leading != null) ...[
-                Text(leading!, style: const TextStyle(fontSize: 36)),
-                const SizedBox(width: 16),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(label,
-                        style: theme.textTheme.titleLarge?.copyWith(color: fg)),
-                    if (subtitle != null)
-                      Text(subtitle!,
-                          style:
-                              theme.textTheme.bodyMedium?.copyWith(color: fg)),
-                  ],
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: AppTheme.buttonHeight),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: primary, width: 2),
+            ),
+            child: Row(
+              children: [
+                if (leading != null) ...[
+                  Text(leading!, style: const TextStyle(fontSize: 36)),
+                  const SizedBox(width: 16),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        label,
+                        style: theme.textTheme.titleLarge?.copyWith(color: fg),
+                      ),
+                      if (subtitle != null)
+                        Text(
+                          subtitle!,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: selected ? fg : AppTheme.body,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                if (selected) ...[
+                  const SizedBox(width: 8),
+                  Icon(Icons.check_circle, color: fg),
+                ],
+              ],
+            ),
           ),
         ),
       ),

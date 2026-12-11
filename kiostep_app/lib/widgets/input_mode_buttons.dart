@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/app_theme.dart';
 import '../core/tap_voice.dart';
 import 'notebook_theme.dart';
 import 'notebook_paper.dart';
@@ -35,6 +36,9 @@ class InputModeButtons extends StatelessWidget {
           OutlinedButton(
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              backgroundColor: AppTheme.missionSurface,
+              foregroundColor: AppTheme.missionInk,
+              side: const BorderSide(color: AppTheme.missionBrown, width: 1.5),
             ),
             onPressed: sayAnd(context, mode.label, () => onPick(mode)),
             child: optionBuilder?.call(mode) ?? Row(

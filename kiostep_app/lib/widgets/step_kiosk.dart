@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_settings.dart';
+import '../core/app_theme.dart';
 import '../core/practice_flow.dart';
 import '../core/voice_match.dart';
 import '../core/voice_service.dart';
@@ -247,31 +248,34 @@ class CountRow extends StatelessWidget {
         icon: Icon(icon),
       ),
     );
-    return Row(
+    final description = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-              ),
-              if (note != null)
-                Text(
-                  note!,
-                  style: const TextStyle(fontSize: 17, color: Colors.black54),
-                ),
-            ],
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+            color: AppTheme.heading,
           ),
         ),
+        if (note != null)
+          Text(
+            note!,
+            style: const TextStyle(fontSize: 17, color: AppTheme.body),
+          ),
+      ],
+    );
+    final controls = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
         button(
           Icons.remove,
           '$label 줄이기',
           value > min ? () => onChanged(value - 1) : null,
         ),
-        SizedBox(
-          width: 52,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Text(
             '$value',
             textAlign: TextAlign.center,
@@ -288,6 +292,28 @@ class CountRow extends StatelessWidget {
           value < max ? () => onChanged(value + 1) : null,
         ),
       ],
+    );
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final scaled = MediaQuery.textScalerOf(context).scale(22) / 22;
+        if (bounds.maxWidth < 154 + 100 * scaled) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              description,
+              const SizedBox(height: 8),
+              Align(alignment: Alignment.centerRight, child: controls),
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: description),
+            const SizedBox(width: 8),
+            controls,
+          ],
+        );
+      },
     );
   }
 }
@@ -314,13 +340,11 @@ class KioskCard extends StatelessWidget {
     final primary = Theme.of(context).colorScheme.primary;
     return Material(
       color: Colors.white,
-      elevation: 2,
-      shadowColor: Colors.black26,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: selected
             ? BorderSide(color: primary, width: 3)
-            : BorderSide.none,
+            : const BorderSide(color: AppTheme.rule),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_theme.dart';
 import '../../core/format.dart';
 import '../../core/practice_flow.dart';
 import '../../data/auth_repository.dart';
@@ -348,6 +349,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     NotebookPaper(
                       pageId: _today?.id,
                       loadingNextPage: _loadingMission,
+                      color: AppTheme.missionSurface,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -402,7 +404,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 20),
                     TornMenuPaper(
-                      color: const Color(0xFFE6EFE6),
+                      color: AppTheme.practiceSurface,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -503,7 +505,7 @@ class _TodayMission extends StatelessWidget {
           style: const TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w700,
-            color: NotebookPaper.pen,
+            color: AppTheme.missionInk,
           ),
         ),
         const SizedBox(height: 6),
@@ -550,7 +552,7 @@ class _TodayMission extends StatelessWidget {
             style: const TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w600,
-              color: NotebookPaper.pen,
+              color: AppTheme.missionInk,
             ),
           ),
         ],
@@ -561,7 +563,7 @@ class _TodayMission extends StatelessWidget {
             style: TextStyle(
               fontSize: 19,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF29624E),
+              color: AppTheme.practiceGreen,
             ),
           ),
         ],
@@ -574,7 +576,7 @@ class _TodayMission extends StatelessWidget {
             FilledButton.icon(
               style: FilledButton.styleFrom(
                 minimumSize: const Size(138, 54),
-                backgroundColor: NotebookPaper.pen,
+                backgroundColor: AppTheme.missionBrown,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -591,7 +593,7 @@ class _TodayMission extends StatelessWidget {
             TextButton.icon(
               style: TextButton.styleFrom(
                 minimumSize: const Size(0, 50),
-                foregroundColor: NotebookPaper.pen,
+                foregroundColor: AppTheme.missionInk,
                 textStyle: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
@@ -705,7 +707,7 @@ class _PracticeRules extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final pen = Paint()
-      ..color = const Color(0xFFB4C8B5)
+      ..color = AppTheme.practiceBorder
       ..strokeWidth = 1
       ..strokeCap = StrokeCap.round;
     final rows = (BusinessType.values.length / columns).ceil();

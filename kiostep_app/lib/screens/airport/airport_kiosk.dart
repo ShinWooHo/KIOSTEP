@@ -1034,8 +1034,9 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
   /// 첫 화면: 언어와 항공사. 인천공항 공용 키오스크처럼 항공사를 먼저 고른다.
   Widget _airlineBody() {
     final flights = _flights;
-    if (flights == null)
+    if (flights == null) {
       return const Center(child: CircularProgressIndicator());
+    }
     final airlines = _airlines;
     return ListView(
       padding: const EdgeInsets.all(14),
@@ -1765,6 +1766,8 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
               label:
                   '$name ${_kindText(name)}${taken ? ', ${_t('고를 수 없음', 'unavailable', '選択不可', '不可选')}' : ''}',
               selected: picked,
+              button: true,
+              enabled: !taken,
               child: Material(
                 color: taken
                     ? const Color(0xFFD5DAE1)
@@ -1783,19 +1786,21 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
                 child: InkWell(
                   onTap: taken ? null : () => _pickSeat(name),
                   child: Center(
-                    child: taken
-                        ? const Icon(
-                            Icons.close,
-                            size: 16,
-                            color: Color(0xFF8A93A0),
+                    child: taken || picked
+                        ? Icon(
+                            taken ? Icons.close : Icons.check,
+                            size: 18,
+                            color: taken
+                                ? const Color(0xff455260)
+                                : Colors.white,
                           )
                         : Text(
                             name.substring(name.length - 1),
                             textScaler: TextScaler.noScaling,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: picked ? Colors.white : _color,
+                              color: _color,
                             ),
                           ),
                   ),
@@ -1807,22 +1812,33 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
       );
     }
 
-    Widget legend(Color fill, Color border, String text) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 18,
-          height: 18,
-          decoration: BoxDecoration(
-            color: fill,
-            border: Border.all(color: border, width: 1.5),
-            borderRadius: BorderRadius.circular(4),
-          ),
-        ),
-        const SizedBox(width: 4),
-        Text(text, style: const TextStyle(fontSize: 14)),
-      ],
-    );
+    Widget legend(Color fill, Color border, String text, {IconData? icon}) =>
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 18,
+              height: 18,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: fill,
+                border: Border.all(color: border, width: 1.5),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: icon == null
+                  ? null
+                  : Icon(
+                      icon,
+                      size: 14,
+                      color: fill == _color
+                          ? Colors.white
+                          : const Color(0xff455260),
+                    ),
+            ),
+            const SizedBox(width: 4),
+            Text(text, style: const TextStyle(fontSize: 14)),
+          ],
+        );
 
     const small = TextStyle(fontSize: 13, color: Colors.black54);
     final f = _c.flight!;
@@ -1848,11 +1864,17 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
               _color,
               _t('고를 수 있음', 'Available', '選択可', '可选'),
             ),
-            legend(_color, _color, _t('고른 자리', 'Selected', '選択中', '已选')),
+            legend(
+              _color,
+              _color,
+              _t('고른 자리', 'Selected', '選択中', '已选'),
+              icon: Icons.check,
+            ),
             legend(
               const Color(0xFFD5DAE1),
               const Color(0xFFD5DAE1),
               _t('고를 수 없음', 'Unavailable', '選択不可', '不可选'),
+              icon: Icons.close,
             ),
           ],
         ),

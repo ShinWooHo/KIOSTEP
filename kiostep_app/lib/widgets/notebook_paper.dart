@@ -4,25 +4,29 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:material_ui/material_ui.dart';
 
+import '../core/app_theme.dart';
+
 /// 새 미션이 준비되면 제본된 노트의 오른쪽 가장자리부터 한 장을 넘긴다.
 class NotebookPaper extends StatefulWidget {
   const NotebookPaper({
     super.key,
     required this.pageId,
     this.loadingNextPage = false,
+    this.color = paper,
     required this.child,
   });
 
   final String? pageId;
   final bool loadingNextPage;
+  final Color color;
   final Widget child;
 
-  static const paper = Color(0xFFFFFCF4);
-  static const ink = Color(0xFF242D43);
-  static const mutedInk = Color(0xFF50596A);
-  static const pen = Color(0xFF334E94);
-  static const rule = Color(0xFFCCD2D9);
-  static const desk = Color(0xFFEEECE8);
+  static const paper = AppTheme.background;
+  static const ink = AppTheme.heading;
+  static const mutedInk = AppTheme.body;
+  static const pen = AppTheme.practiceGreen;
+  static const rule = AppTheme.rule;
+  static const desk = AppTheme.background;
 
   @override
   State<NotebookPaper> createState() => _NotebookPaperState();
@@ -101,7 +105,7 @@ class _NotebookPaperState extends State<NotebookPaper>
         child: ClipRRect(
           borderRadius: BorderRadius.circular(5),
           child: CustomPaint(
-            painter: const _PaperPainter(),
+            painter: _PaperPainter(widget.color),
             foregroundPainter: const _BindingPainter(),
             child: IgnorePointer(
               ignoring: previous != null,
@@ -140,7 +144,7 @@ class _NotebookPaperState extends State<NotebookPaper>
                                 enabled: false,
                                 child: RepaintBoundary(
                                   child: CustomPaint(
-                                    painter: const _PaperPainter(),
+                                    painter: _PaperPainter(widget.color),
                                     child: OverflowBox(
                                       alignment: Alignment.topLeft,
                                       minHeight: 0,
@@ -419,13 +423,14 @@ class _TornEdgePainter extends CustomPainter {
 }
 
 class _PaperPainter extends CustomPainter {
-  const _PaperPainter();
+  const _PaperPainter(this.color);
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.clipRect(Offset.zero & size);
-    canvas.drawColor(NotebookPaper.paper, BlendMode.srcOver);
+    canvas.drawColor(color, BlendMode.srcOver);
     final paint = Paint()..color = const Color(0xFFE2E6E4);
     for (double y = 38; y < size.height; y += 30) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
@@ -437,7 +442,7 @@ class _PaperPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PaperPainter oldDelegate) => false;
+  bool shouldRepaint(_PaperPainter oldDelegate) => oldDelegate.color != color;
 }
 
 // 제본과 책갈피는 책 위에 그대로 남는다.
@@ -482,7 +487,7 @@ class _BindingPainter extends CustomPainter {
       ..relativeLineTo(-7, -5)
       ..relativeLineTo(-7, 5)
       ..close();
-    canvas.drawPath(ribbon, Paint()..color = const Color(0xFF9986AF));
+    canvas.drawPath(ribbon, Paint()..color = AppTheme.missionBrown);
   }
 
   @override
