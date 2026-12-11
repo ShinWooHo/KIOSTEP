@@ -48,6 +48,52 @@ class ReportMode {
   int get successRate => total == 0 ? 0 : (success * 100 / total).round();
 }
 
+/// 하루 동안 한 미션.
+class ReportDay {
+  ReportDay(this.date, this.records);
+
+  /// 그날(시각은 0시).
+  final DateTime date;
+
+  /// 그날 한 미션(이른 것부터).
+  final List<MissionRecord> records;
+
+  int get total => records.length;
+  int get success => records.where((r) => r.success).length;
+  int get fail => total - success;
+  int get avgSec =>
+      (records.fold(0, (s, r) => s + r.elapsedSec) / total).round();
+  int get mistakes =>
+      records.fold(0, (s, r) => s + MissionReport.mistakesOf(r));
+
+  /// 예) "12월 7일 (월)"
+  String get label =>
+      '${date.month}월 ${date.day}일 (${'월화수목금토일'[date.weekday - 1]})';
+
+  /// 그날 가장 힘들었던 곳. 실수가 가장 많은 단계이고, 실수가 없었으면 가장 오래 머문 단계다.
+  /// 단계 기록이 없는 날은 null.
+  ReportSpot? get hardest => MissionReport.spotsOf(records).firstOrNull;
+}
+
+/// 한 업종(카페, 기차…)에서 한 미션의 합계.
+class ReportPlace {
+  const ReportPlace({
+    required this.place,
+    required this.total,
+    required this.success,
+    required this.avgSec,
+    required this.mistakes,
+  });
+
+  final String place;
+  final int total;
+  final int success;
+  final int avgSec;
+  final int mistakes;
+
+  int get successRate => total == 0 ? 0 : (success * 100 / total).round();
+}
+
 /// 카카오톡으로 보내는 미션 통계 보고서의 내용.
 ///
 /// 서버가 준 미션 기록([MissionRecord])만으로 계산한다. 그래서 요약 쪽의 숫자와
@@ -56,6 +102,7 @@ class MissionReport {
   MissionReport._({
     required this.name,
     required this.records,
+    required this.spots,
     required this.mistakeSpots,
     required this.slowSteps,
     required this.modes,
@@ -75,34 +122,8 @@ class MissionReport {
     final sorted = [...records]
       ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
-    // 업종·단계별로 모은다.
-    final tries = <(String, String), int>{};
-    final mistakes = <(String, String), int>{};
-    final millis = <(String, String), int>{};
-    for (final r in sorted) {
-      final place = r.type?.label ?? '기타';
-      for (final s in r.steps) {
-        final key = (place, s.name);
-        tries[key] = (tries[key] ?? 0) + 1;
-        mistakes[key] = (mistakes[key] ?? 0) + s.mistakes;
-        millis[key] = (millis[key] ?? 0) + s.durationMs;
-      }
-    }
-    final spots = [
-      for (final key in tries.keys)
-        ReportSpot(
-          place: key.$1,
-          step: key.$2,
-          tries: tries[key]!,
-          mistakes: mistakes[key]!,
-          avgSec: millis[key]! / tries[key]! / 1000,
-        ),
-    ];
-    final mistakeSpots = spots.where((s) => s.mistakes > 0).toList()
-      ..sort((a, b) {
-        final byMistakes = b.mistakes.compareTo(a.mistakes);
-        return byMistakes != 0 ? byMistakes : b.avgSec.compareTo(a.avgSec);
-      });
+    final spots = spotsOf(sorted);
+    final mistakeSpots = spots.where((s) => s.mistakes > 0).toList();
     final slowSteps = spots.where((s) => s.avgSec >= 0.5).toList()
       ..sort((a, b) => b.avgSec.compareTo(a.avgSec));
 
@@ -126,6 +147,7 @@ class MissionReport {
     return MissionReport._(
       name: name,
       records: sorted,
+      spots: spots,
       mistakeSpots: mistakeSpots.take(4).toList(),
       slowSteps: slowSteps.take(3).toList(),
       modes: modes,
@@ -137,6 +159,9 @@ class MissionReport {
 
   /// 미션 기록(오래된 것부터).
   final List<MissionRecord> records;
+
+  /// 업종·단계별 기록 모두(실수가 많은 것부터, 같으면 오래 걸린 것부터).
+  final List<ReportSpot> spots;
 
   /// 실수가 많았던 곳(많은 것부터, 최대 4곳).
   final List<ReportSpot> mistakeSpots;
@@ -150,6 +175,75 @@ class MissionReport {
   /// 미션 한 건의 실수 합계.
   static int mistakesOf(MissionRecord r) =>
       r.steps.fold(0, (s, step) => s + step.mistakes);
+
+  /// [records]의 단계 기록을 업종·단계별로 모은다(실수가 많은 것부터, 같으면 오래 걸린 것부터).
+  static List<ReportSpot> spotsOf(Iterable<MissionRecord> records) {
+    final tries = <(String, String), int>{};
+    final mistakes = <(String, String), int>{};
+    final millis = <(String, String), int>{};
+    for (final r in records) {
+      final place = r.type?.label ?? '기타';
+      for (final s in r.steps) {
+        final key = (place, s.name);
+        tries[key] = (tries[key] ?? 0) + 1;
+        mistakes[key] = (mistakes[key] ?? 0) + s.mistakes;
+        millis[key] = (millis[key] ?? 0) + s.durationMs;
+      }
+    }
+    return [
+      for (final key in tries.keys)
+        ReportSpot(
+          place: key.$1,
+          step: key.$2,
+          tries: tries[key]!,
+          mistakes: mistakes[key]!,
+          avgSec: millis[key]! / tries[key]! / 1000,
+        ),
+    ]..sort((a, b) {
+      final byMistakes = b.mistakes.compareTo(a.mistakes);
+      return byMistakes != 0 ? byMistakes : b.avgSec.compareTo(a.avgSec);
+    });
+  }
+
+  /// 날짜별 기록(최근 날부터).
+  List<ReportDay> get days {
+    final byDay = <DateTime, List<MissionRecord>>{};
+    for (final r in records) {
+      final t = r.createdAt;
+      byDay.putIfAbsent(DateTime(t.year, t.month, t.day), () => []).add(r);
+    }
+    final dates = byDay.keys.toList()..sort((a, b) => b.compareTo(a));
+    return [for (final d in dates) ReportDay(d, byDay[d]!)];
+  }
+
+  /// 업종별 합계(미션을 많이 한 업종부터).
+  List<ReportPlace> get places {
+    final byPlace = <String, List<MissionRecord>>{};
+    for (final r in records) {
+      byPlace.putIfAbsent(r.type?.label ?? '기타', () => []).add(r);
+    }
+    return [
+      for (final e in byPlace.entries)
+        ReportPlace(
+          place: e.key,
+          total: e.value.length,
+          success: e.value.where((r) => r.success).length,
+          avgSec: (e.value.fold(0, (s, r) => s + r.elapsedSec) / e.value.length)
+              .round(),
+          mistakes: e.value.fold(0, (s, r) => s + mistakesOf(r)),
+        ),
+    ]..sort((a, b) => b.total.compareTo(a.total));
+  }
+
+  /// 말로 해 본 횟수와 그중 앱이 알아들은 횟수.
+  int get voiceTry => records.fold(
+    0,
+    (s, r) => s + r.steps.fold(0, (t, step) => t + step.voiceTry),
+  );
+  int get voiceOk => records.fold(
+    0,
+    (s, r) => s + r.steps.fold(0, (t, step) => t + step.voiceOk),
+  );
 
   int get total => records.length;
   int get success => records.where((r) => r.success).length;
@@ -188,14 +282,13 @@ class MissionReport {
     final t = trend;
     if (t.length < 2) return null;
     final diff = t.first.elapsedSec - t.last.elapsedSec;
-    if (diff > 0) return '처음보다 ${_took(diff)} 빨라졌어요';
-    if (diff < 0) return '처음보다 ${_took(-diff)} 더 걸렸어요';
+    if (diff > 0) return '처음보다 ${took(diff)} 빨라졌어요';
+    if (diff < 0) return '처음보다 ${took(-diff)} 더 걸렸어요';
     return '처음과 걸린 시간이 같아요';
   }
 
   /// 미션별 기록 쪽에 보여 주는 기록(최근 것부터, 최대 [maxCards]개).
-  List<MissionRecord> get latest =>
-      records.reversed.take(maxCards).toList();
+  List<MissionRecord> get latest => records.reversed.take(maxCards).toList();
 
   /// [latest]에 들지 못한 미션 수.
   int get moreCount => total > maxCards ? total - maxCards : 0;
@@ -214,9 +307,7 @@ class MissionReport {
     if (failed != null) {
       final title = failed.title ?? failed.type?.label;
       tips.add(
-        title == null
-            ? '실패한 미션에 다시 도전해 보세요.'
-            : "실패한 '$title' 미션에 다시 도전해 보세요.",
+        title == null ? '실패한 미션에 다시 도전해 보세요.' : "실패한 '$title' 미션에 다시 도전해 보세요.",
       );
     }
     final voice = modeOf(InputMode.voice), touch = modeOf(InputMode.touch);
@@ -242,12 +333,13 @@ class MissionReport {
     return tips.take(3).toList();
   }
 
-  /// 사진과 함께 보내는 한 줄 글.
+  /// 보고서 파일과 함께 보내는 한 줄 글.
   String get shareText =>
       '[키오스텝] $name 님의 키오스크 연습 보고서예요. '
       '미션 $total번 중 $success번 성공(성공률 $successRate%).';
 
-  static String _took(int sec) {
+  /// 걸린 시간 글자. 예) "1분 27초", "45초"
+  static String took(int sec) {
     if (sec < 60) return '$sec초';
     final rest = sec % 60;
     return rest == 0 ? '${sec ~/ 60}분' : '${sec ~/ 60}분 $rest초';

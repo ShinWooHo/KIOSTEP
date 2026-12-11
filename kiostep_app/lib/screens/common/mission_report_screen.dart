@@ -1,41 +1,39 @@
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../data/auth_repository.dart';
 import '../../data/mission_report.dart';
+import '../../data/mission_report_pdf.dart';
 import '../../data/mission_repository.dart';
 import '../../widgets/mission_report_pages.dart';
 import '../../widgets/notebook_paper.dart';
 import '../../widgets/stat_widgets.dart';
 
-/// 보고서 사진([pages])과 한 줄 글([text])을 다른 앱으로 보낸다.
-typedef ReportSharer = Future<void> Function(List<Uint8List> pages, String text);
+/// 보고서 PDF([pdf], 파일 이름 [fileName])와 한 줄 글([text])을 다른 앱으로 보낸다.
+typedef ReportSharer = Future<void> Function(
+  Uint8List pdf,
+  String fileName,
+  String text,
+);
 
-/// 휴대폰의 '공유' 창을 띄운다. 거기서 카카오톡을 고르면 사진 세 장이 간다.
-Future<void> shareReportImages(List<Uint8List> pages, String text) async {
-  final names = [
-    for (var i = 0; i < pages.length; i++) 'kiostep_report_${i + 1}.png',
-  ];
+/// 휴대폰의 '공유' 창을 띄운다. 거기서 카카오톡을 고르면 PDF 문서가 간다.
+Future<void> shareReportPdf(Uint8List pdf, String fileName, String text) async {
   await SharePlus.instance.share(
     ShareParams(
-      files: [
-        for (var i = 0; i < pages.length; i++)
-          XFile.fromData(pages[i], mimeType: 'image/png', name: names[i]),
-      ],
-      fileNameOverrides: names,
+      files: [XFile.fromData(pdf, mimeType: 'application/pdf', name: fileName)],
+      fileNameOverrides: [fileName],
       text: text,
     ),
   );
 }
 
-/// 미션 통계를 사진 세 장짜리 보고서로 만들어 카카오톡 등으로 보내는 화면.
+/// 미션 통계를 PDF 문서로 정리해 카카오톡 등으로 보내는 화면.
 ///
-/// 1쪽은 요약(성공률, 실수가 많았던 곳, 오래 걸린 단계), 2쪽은 걸린 시간 변화와 추천,
-/// 3쪽은 미션별 기록이다. 한 장이 휴대폰 화면 하나 길이이고, 화면에 보이는 그대로 사진이 된다.
+/// 화면에는 요약 세 장을 미리 보여 주고, 보내기를 누르면 날짜별 요약, 실수가 많았던 곳,
+/// 말로 할 때와 버튼으로 할 때, 추천, 날짜별 미션 기록을 담은 PDF([buildMissionReportPdf])를 만든다.
 class MissionReportScreen extends StatefulWidget {
   const MissionReportScreen({super.key, this.repository, this.sharer});
 
@@ -52,9 +50,6 @@ class MissionReportScreen extends StatefulWidget {
 class _MissionReportScreenState extends State<MissionReportScreen> {
   final Member? _member = AuthRepository.current;
   late final MissionRepository _repo = widget.repository ?? MissionRepository();
-
-  /// 사진으로 만들 세 쪽.
-  final _pageKeys = [GlobalKey(), GlobalKey(), GlobalKey()];
 
   Future<List<MissionRecord>?>? _records;
   MissionReport? _report;
@@ -82,26 +77,24 @@ class _MissionReportScreenState extends State<MissionReportScreen> {
     });
   }
 
-  /// 화면에 그려진 한 쪽을 PNG 사진으로 만든다(가로 1080픽셀).
-  Future<Uint8List> _capture(GlobalKey key) async {
-    final boundary =
-        key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-    final image = await boundary.toImage(pixelRatio: 3);
-    try {
-      final data = await image.toByteData(format: ui.ImageByteFormat.png);
-      return data!.buffer.asUint8List();
-    } finally {
-      image.dispose();
-    }
-  }
-
   Future<void> _send() async {
     final report = _report;
     if (report == null || _sending) return;
     setState(() => _sending = true);
     try {
-      final pages = [for (final key in _pageKeys) await _capture(key)];
-      await (widget.sharer ?? shareReportImages)(pages, report.shareText);
+      final now = DateTime.now();
+      final pdf = await buildMissionReportPdf(
+        report,
+        regular: await rootBundle.load(reportFontRegular),
+        bold: await rootBundle.load(reportFontBold),
+        now: now,
+      );
+      String two(int n) => n.toString().padLeft(2, '0');
+      await (widget.sharer ?? shareReportPdf)(
+        pdf,
+        'kiostep_report_${now.year}${two(now.month)}${two(now.day)}.pdf',
+        report.shareText,
+      );
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -141,8 +134,8 @@ class _MissionReportScreenState extends State<MissionReportScreen> {
     ),
   );
 
-  /// 보고서 한 쪽. 화면 너비에 맞춰 줄이거나 키워 보여 주지만, 사진은 늘 같은 크기로 나온다.
-  Widget _page(GlobalKey key, Widget page) => Padding(
+  /// 요약 한 장. 화면 너비에 맞춰 줄이거나 키워 보여 준다.
+  Widget _page(Widget page) => Padding(
     padding: const EdgeInsets.only(bottom: 18),
     child: Center(
       child: ConstrainedBox(
@@ -157,14 +150,52 @@ class _MissionReportScreenState extends State<MissionReportScreen> {
               ),
             ],
           ),
-          child: FittedBox(
-            fit: BoxFit.fitWidth,
-            child: RepaintBoundary(key: key, child: page),
-          ),
+          child: FittedBox(fit: BoxFit.fitWidth, child: page),
         ),
       ),
     ),
   );
+
+  /// PDF 문서에 무엇이 담기는지 알려 주는 상자.
+  Widget _contents(MissionReport report) {
+    const style = TextStyle(
+      fontSize: 18,
+      height: 1.45,
+      color: NotebookPaper.ink,
+    );
+    final lines = [
+      '날짜별 요약 (연습한 날 ${report.days.length}일)',
+      '어디서 실수하고 오래 걸렸는지',
+      '말로 할 때와 버튼으로 할 때',
+      '다음 연습 추천',
+      '날짜별 미션 기록 (미션 ${report.total}번)',
+    ];
+    return Container(
+      margin: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEDF1F8),
+        border: Border.all(color: const Color(0xFFBECBE1)),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const RecordText(
+            'PDF 문서에 담기는 내용',
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              color: NotebookPaper.ink,
+            ),
+          ),
+          const SizedBox(height: 6),
+          for (final (i, line) in lines.indexed)
+            RecordText('${i + 1}. $line', style: style),
+        ],
+      ),
+    );
+  }
 
   Widget _preview(MissionReport report) => SingleChildScrollView(
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -174,7 +205,7 @@ class _MissionReportScreenState extends State<MissionReportScreen> {
         const Padding(
           padding: EdgeInsets.only(bottom: 14),
           child: RecordText(
-            '아래 사진 세 장이 그대로 가요. 보내기를 누르고 카카오톡을 골라 주세요.',
+            '보내기를 누르면 날짜별로 정리한 PDF 문서가 만들어져요. 카카오톡을 골라 보내 주세요.',
             style: TextStyle(
               fontSize: 19,
               height: 1.4,
@@ -183,9 +214,17 @@ class _MissionReportScreenState extends State<MissionReportScreen> {
             ),
           ),
         ),
-        _page(_pageKeys[0], ReportSummaryPage(report: report)),
-        _page(_pageKeys[1], ReportTrendPage(report: report)),
-        _page(_pageKeys[2], ReportMissionsPage(report: report)),
+        _contents(report),
+        const Padding(
+          padding: EdgeInsets.only(bottom: 10),
+          child: RecordText(
+            '아래는 화면으로 보는 요약이에요.',
+            style: TextStyle(fontSize: 17, color: NotebookPaper.mutedInk),
+          ),
+        ),
+        _page(ReportSummaryPage(report: report)),
+        _page(ReportTrendPage(report: report)),
+        _page(ReportMissionsPage(report: report)),
       ],
     ),
   );
@@ -196,13 +235,13 @@ class _MissionReportScreenState extends State<MissionReportScreen> {
     final report = _report;
     return RecordPage(
       title: '통계 보내기',
-      guide: '미션 통계를 사진으로 만들어 카카오톡으로 보내요.',
+      guide: '미션 통계를 PDF 문서로 정리해 카카오톡으로 보내요.',
       bottom: report == null
           ? null
           : ElevatedButton.icon(
               onPressed: _sending ? null : _send,
               icon: const Icon(Icons.send),
-              label: Text(_sending ? '사진을 만드는 중이에요' : '카카오톡으로 보내기'),
+              label: Text(_sending ? 'PDF를 만드는 중이에요' : '카카오톡으로 보내기'),
             ),
       body: member == null
           ? _message('로그인하고 미션을 하면\n통계를 보낼 수 있어요.')

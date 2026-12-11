@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show Size;
 
@@ -9,7 +10,9 @@ import 'package:kiostep_app/core/app_theme.dart';
 import 'package:kiostep_app/data/auth_repository.dart';
 import 'package:kiostep_app/data/mission_models.dart';
 import 'package:kiostep_app/data/mission_report.dart';
+import 'package:kiostep_app/data/mission_report_pdf.dart';
 import 'package:kiostep_app/data/mission_repository.dart';
+import 'package:kiostep_app/data/models.dart';
 import 'package:kiostep_app/screens/common/mission_history_screen.dart';
 import 'package:kiostep_app/screens/common/mission_report_screen.dart';
 import 'package:kiostep_app/widgets/stat_widgets.dart';
@@ -231,6 +234,141 @@ void main() {
     expect(r.tips, ['버튼으로 하기로도 도전해 보세요. 화면을 눌러서 고르면 돼요.']);
   });
 
+  test('날짜별 요약: 최근 날부터, 그날의 성공·실패·실수와 가장 힘들었던 곳', () {
+    final days = report().days;
+    expect(days.length, 8);
+    expect(days.first.label, '12월 11일 (금)');
+    final first = days.last; // 12월 1일: 카페 미션 실패, 메뉴 2번·옵션 1번 실수
+    expect(first.label, '12월 1일 (화)');
+    expect((first.total, first.success, first.fail), (1, 0, 1));
+    expect(first.avgSec, 150);
+    expect(first.mistakes, 3);
+    expect(first.hardest!.label, '카페 · 메뉴');
+    expect(first.hardest!.mistakes, 2);
+    // 실수가 없던 날은 가장 오래 머문 단계가 나온다.
+    final clean = days.firstWhere((d) => d.label == '12월 7일 (월)');
+    expect(clean.mistakes, 0);
+    expect(clean.hardest!.label, '패스트푸드 · 메뉴');
+    expect(clean.hardest!.mistakes, 0);
+  });
+
+  test('같은 날 한 미션은 하루로 묶고 시간 순서로 놓는다', () {
+    MissionRecord at(int day, int hour, {bool success = true}) => MissionRecord(
+      missionId: 'm$day-$hour',
+      success: success,
+      elapsedSec: 60,
+      createdAt: DateTime(2026, 12, day, hour),
+      type: BusinessType.train,
+      inputMode: InputMode.voice,
+      steps: const [
+        MissionRecordStep(
+          name: '도착역',
+          durationMs: 9000,
+          mistakes: 1,
+          voiceTry: 3,
+          voiceOk: 2,
+        ),
+      ],
+    );
+    final r = MissionReport.from([
+      at(7, 15),
+      at(8, 9),
+      at(7, 10, success: false),
+    ], name: '김연습');
+    expect(r.days.map((d) => d.label), ['12월 8일 (화)', '12월 7일 (월)']);
+    final seventh = r.days.last;
+    expect(seventh.records.map((x) => x.createdAt.hour), [10, 15]);
+    expect((seventh.total, seventh.success, seventh.fail), (2, 1, 1));
+    expect(seventh.mistakes, 2);
+    expect((r.voiceTry, r.voiceOk), (9, 6));
+  });
+
+  test('업종별 합계와 단계별 기록 전체', () {
+    final r = report();
+    final cafe = r.places.first; // 미션을 가장 많이 한 업종
+    expect(cafe.place, '카페');
+    expect((cafe.total, cafe.success, cafe.successRate), (3, 2, 67));
+    expect(cafe.avgSec, 107); // (150+110+60) / 3
+    expect(cafe.mistakes, 4);
+    expect(r.places.fold(0, (s, p) => s + p.total), r.total);
+    // 단계별 기록은 실수가 많은 것부터이고, 실수가 없는 단계도 모두 들어 있다.
+    expect(r.spots.first.label, '카페 · 메뉴');
+    expect(r.spots.take(4).toList(), r.mistakeSpots);
+    expect(r.spots.fold(0, (s, x) => s + x.mistakes), r.mistakes);
+    expect(r.spots.any((x) => x.mistakes == 0), isTrue);
+  });
+
+  group('PDF 보고서', () {
+    ByteData font(String path) =>
+        ByteData.sublistView(File(path).readAsBytesSync());
+
+    Future<Uint8List> build(MissionReport r) => buildMissionReportPdf(
+      r,
+      regular: font(reportFontRegular),
+      bold: font(reportFontBold),
+      now: DateTime(2026, 12, 11),
+    );
+
+    /// PDF 안에 적힌 쪽 수(/Type /Pages 의 /Count).
+    int pageCount(Uint8List pdf) => int.parse(
+      RegExp(r'/Type\s*/Pages[^>]*?/Count\s+(\d+)')
+          .firstMatch(latin1.decode(pdf))!
+          .group(1)!,
+    );
+
+    test('기록으로 PDF 문서를 만든다', () async {
+      final pdf = await build(report());
+      expect(String.fromCharCodes(pdf.take(5)), '%PDF-');
+      expect(latin1.decode(pdf.sublist(pdf.length - 8)), contains('%%EOF'));
+      expect(pageCount(pdf), greaterThanOrEqualTo(3));
+      // 글꼴은 쓴 글자만 넣으므로 파일이 작다(글꼴 파일 둘은 5MB쯤).
+      expect(pdf.length, lessThan(400 * 1024));
+    });
+
+    test('단계 기록이 없거나 글꼴에 없는 글자가 있어도 만든다', () async {
+      final r = MissionReport.from([
+        MissionRecord(
+          missionId: 'old',
+          success: false,
+          elapsedSec: 40,
+          createdAt: DateTime(2026, 12, 1, 9),
+          title: '🎉 漢字 Café 미션',
+          failReason: '',
+        ),
+      ], name: '김연습');
+      final pdf = await build(r);
+      expect(String.fromCharCodes(pdf.take(5)), '%PDF-');
+      expect(pageCount(pdf), greaterThanOrEqualTo(1));
+    });
+
+    test('기록이 아주 많아도 만들고, 미션별 기록은 최근 것만 적는다', () async {
+      final many = [
+        for (var i = 0; i < 300; i++)
+          MissionRecord(
+            missionId: 'm$i',
+            success: i.isEven,
+            elapsedSec: 60 + i % 40,
+            createdAt: DateTime(2026, 1, 1, 9).add(Duration(hours: 7 * i)),
+            type: BusinessType.values[i % BusinessType.values.length],
+            title: '미션 $i',
+            goal: '내일 서울에서 대전 가는 기차표를 어른 1명으로 사세요.',
+            inputMode: InputMode.values[i % 2],
+            failReason: i.isEven ? null : '경로 2명 표여야 해요. (지금 어른 2명)',
+            steps: const [
+              MissionRecordStep(name: '메뉴', durationMs: 20000, mistakes: 1),
+              MissionRecordStep(name: '결제', durationMs: 9000),
+            ],
+          ),
+      ];
+      final few = await build(
+        MissionReport.from(many.take(100).toList(), name: '김연습'),
+      );
+      final all = await build(MissionReport.from(many, name: '김연습'));
+      // 300건이어도 미션별 기록은 100건만 적으므로, 쪽 수는 요약 표가 길어진 만큼만 는다.
+      expect(pageCount(all), lessThan(pageCount(few) + 8));
+    });
+  });
+
   Future<void> open(WidgetTester tester, Widget screen) async {
     tester.view.physicalSize = const Size(384, 832) * 2;
     tester.view.devicePixelRatio = 2.0;
@@ -258,65 +396,70 @@ void main() {
       ),
   );
 
-  testWidgets('통계 보내기: 세 쪽을 미리 보여 주고, 보내기를 누르면 사진 세 장을 넘긴다', (tester) async {
-    List<Uint8List>? sent;
+  testWidgets('통계 보내기: 요약을 미리 보여 주고, 보내기를 누르면 PDF 문서를 넘긴다', (tester) async {
+    Uint8List? sent;
+    String? sentName;
     String? sentText;
     await open(
       tester,
       MissionReportScreen(
         repository: repo(),
-        sharer: (pages, text) async {
-          sent = pages;
+        sharer: (pdf, fileName, text) async {
+          sent = pdf;
+          sentName = fileName;
           sentText = text;
         },
       ),
     );
 
-    // 1쪽 요약
+    // PDF에 무엇이 담기는지 알려 준다.
+    for (final line in [
+      'PDF 문서에 담기는 내용',
+      '1. 날짜별 요약 (연습한 날 8일)',
+      '5. 날짜별 미션 기록 (미션 8번)',
+    ]) {
+      expect(
+        find.byWidgetPredicate((w) => w is RecordText && w.text == line),
+        findsOneWidget,
+      );
+    }
+
+    // 요약 1
     expect(find.text('김연습 님의 연습 결과'), findsOneWidget);
     expect(
       find.text('12월 1일 ~ 12월 11일 기록', skipOffstage: false),
       findsNWidgets(3),
     );
-    expect(
-      find.textContaining('성공률 75%', findRichText: true),
-      findsOneWidget,
-    );
+    expect(find.textContaining('성공률 75%', findRichText: true), findsOneWidget);
     expect(find.text('실수가 많았던 곳'), findsOneWidget);
     expect(find.text('카페 · 메뉴'), findsNWidgets(2)); // 실수, 오래 걸린 단계
     expect(find.text('3번'), findsOneWidget);
-    // 2쪽 시간 변화와 추천(화면 아래에 있어도 그려져 있어야 사진이 된다)
+    // 요약 2: 시간 변화와 추천
     expect(
       find.textContaining('처음보다 1분 35초 빨라졌어요', skipOffstage: false),
       findsOneWidget,
     );
     expect(find.text('다음 연습 추천', skipOffstage: false), findsOneWidget);
-    // 3쪽 미션별 기록
+    // 요약 3: 미션별 기록
     expect(find.text('미션별 기록', skipOffstage: false), findsOneWidget);
     expect(find.text('내과 접수', skipOffstage: false), findsOneWidget);
     expect(find.text('빅맥 세트', skipOffstage: false), findsOneWidget);
     expect(find.text('외 4개 미션', skipOffstage: false), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    // 사진 만들기는 진짜 시간이 걸리는 일이라 runAsync 안에서 누른다.
+    // 글꼴을 읽고 PDF를 만드는 일은 진짜 시간이 걸려서 runAsync 안에서 누른다.
     await tester.runAsync(() async {
       await tester.tap(find.text('카카오톡으로 보내기'));
-      for (var i = 0; i < 200 && sent == null; i++) {
+      for (var i = 0; i < 400 && sent == null; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 25));
       }
     });
     await tester.pumpAndSettle();
 
     expect(sent, isNotNull);
-    expect(sent!.length, 3);
-    for (final png in sent!) {
-      // PNG 머리글과 가로 1080픽셀(360 × 3).
-      expect(png.sublist(1, 4), 'PNG'.codeUnits);
-      final size = ByteData.sublistView(png);
-      expect(size.getUint32(16), 1080);
-      // 한 장이 휴대폰 화면 하나(세로가 가로의 2.3배)를 넘지 않는다.
-      expect(size.getUint32(20), lessThan(1080 * 2.3));
-    }
+    expect(String.fromCharCodes(sent!.take(5)), '%PDF-');
+    expect(sent!.length, greaterThan(10 * 1024));
+    expect(sentName, matches(RegExp(r'^kiostep_report_\d{8}\.pdf$')));
     expect(sentText, contains('미션 8번 중 6번 성공'));
     // 다 보내면 버튼이 다시 살아난다.
     expect(find.text('카카오톡으로 보내기'), findsOneWidget);
