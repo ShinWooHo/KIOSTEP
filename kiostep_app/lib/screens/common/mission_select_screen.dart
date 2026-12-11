@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_theme.dart';
 import '../../core/practice_flow.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
@@ -71,7 +72,7 @@ class MissionSelectScreen extends StatelessWidget {
           child: Row(
             children: [
               if (MediaQuery.disableAnimationsOf(dialogContext))
-                const Icon(Icons.hourglass_empty, color: NotebookPaper.pen)
+                const Icon(Icons.hourglass_empty, color: AppTheme.missionBrown)
               else
                 const SizedBox.square(
                   dimension: 28,
@@ -127,9 +128,9 @@ class MissionSelectScreen extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                backgroundColor: const Color(0xFFEDF1F8),
-                foregroundColor: NotebookPaper.pen,
-                side: const BorderSide(color: Color(0xFFBECBE1)),
+                backgroundColor: AppTheme.missionSurface,
+                foregroundColor: AppTheme.missionInk,
+                side: const BorderSide(color: AppTheme.missionBorder),
                 minimumSize: const Size(48, 52),
               ),
               icon: const Icon(Icons.add_rounded),
@@ -196,7 +197,7 @@ class _MissionRow extends StatelessWidget {
                     const Icon(
                       Icons.chevron_right,
                       size: 22,
-                      color: NotebookPaper.pen,
+                      color: AppTheme.missionBrown,
                     ),
                   ],
                 ),

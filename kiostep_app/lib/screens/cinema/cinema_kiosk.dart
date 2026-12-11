@@ -675,8 +675,8 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
         runSpacing: 4,
         children: [
           _SeatKey(_SeatButton.available, '선택 가능'),
-          _SeatKey(_gold, '선택한 좌석'),
-          _SeatKey(_SeatButton.occupied, '판매 완료', sold: true),
+          _SeatKey(_gold, '선택한 좌석', mark: Icons.check),
+          _SeatKey(_SeatButton.occupied, '판매 완료', mark: Icons.close),
         ],
       ),
       const SizedBox(height: 18),

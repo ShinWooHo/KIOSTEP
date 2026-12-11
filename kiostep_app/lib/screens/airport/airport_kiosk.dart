@@ -374,6 +374,8 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
             child: Semantics(
               label: '$name ${seatKindName(seatKind(name))}${taken ? ', 고를 수 없음' : ''}',
               selected: picked,
+              button: true,
+              enabled: !taken,
               child: Material(
                 color: taken
                     ? const Color(0xFFD5DAE1)
@@ -389,17 +391,19 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
                 child: InkWell(
                   onTap: taken ? null : () => _pickSeat(name),
                   child: Center(
-                    child: Text(
-                      name.substring(name.length - 1),
-                      textScaler: TextScaler.noScaling,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: taken
-                            ? const Color(0xFF8A93A0)
-                            : (picked ? Colors.white : _color),
-                      ),
-                    ),
+                    child: taken || picked
+                        ? Icon(
+                            taken ? Icons.close : Icons.check,
+                            color: taken ? const Color(0xff455260) : Colors.white,
+                          )
+                        : Text(
+                            name.substring(name.length - 1),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: _color,
+                            ),
+                          ),
                   ),
                 ),
               ),
@@ -451,7 +455,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
           ),
         const SizedBox(height: 10),
         const Text(
-          '회색 자리는 다른 사람이 이미 고른 자리예요.',
+          '✓는 내가 고른 자리, ×는 이미 배정된 자리예요.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 16, color: Colors.black54),
         ),

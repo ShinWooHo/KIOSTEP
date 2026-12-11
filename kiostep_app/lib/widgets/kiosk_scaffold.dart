@@ -9,6 +9,7 @@ import '../data/mission_models.dart';
 import '../data/mission_tracker.dart';
 import 'ad_banner.dart';
 import 'notebook_sheet.dart';
+import 'notebook_theme.dart';
 import 'korean_guide_text.dart';
 import '../screens/common/settings_screen.dart';
 
@@ -130,15 +131,15 @@ class _KioskScaffoldState extends State<KioskScaffold> {
   Future<void> _listen() async {
     final partial = ValueNotifier<String>('');
     // 듣는 동안 큰 안내 창을 띄워 둡니다.
-    showDialog<void>(
+    showNotebookDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
         title: const Row(
           children: [
-            Icon(Icons.mic, size: 36, color: Colors.red),
+            Icon(Icons.mic, size: 32, color: AppTheme.practiceGreen),
             SizedBox(width: 12),
-            Text('듣고 있어요', style: TextStyle(fontSize: 26)),
+            Expanded(child: Text('듣고 있어요', style: TextStyle(fontSize: 26))),
           ],
         ),
         content: ValueListenableBuilder<String>(
@@ -251,7 +252,7 @@ class _KioskScaffoldState extends State<KioskScaffold> {
                 )
               else if (!widget.notebook && widget.showGuide)
                 Container(
-                  color: AppTheme.accent.withValues(alpha: 0.18),
+                  color: AppTheme.practiceSurface,
                   width: double.infinity,
                   padding: const EdgeInsets.all(AppTheme.pagePadding),
                   child: Row(
@@ -287,14 +288,8 @@ class _KioskScaffoldState extends State<KioskScaffold> {
               if (kiosk && widget.bottom != null)
                 Container(
                   decoration: const BoxDecoration(
-                    color: Colors.white,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black12,
-                        blurRadius: 8,
-                        offset: Offset(0, -2),
-                      ),
-                    ],
+                    color: AppTheme.background,
+                    border: Border(top: BorderSide(color: AppTheme.practiceBorder)),
                   ),
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: widget.bottom,
@@ -342,7 +337,21 @@ class _StepTrack extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
-    final idle = Colors.grey.shade400;
+    final idle = Theme.of(context).colorScheme.outline;
+    final scale = MediaQuery.textScalerOf(context).scale(15) / 15;
+    if (MediaQuery.sizeOf(context).width / scale < 320) {
+      final done = current > labels.length;
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: Row(children: [
+          Icon(done ? Icons.check_circle_outline : Icons.adjust, color: primary, size: 20),
+          const SizedBox(width: 8),
+          Expanded(child: Text(done
+              ? '모든 단계를 마쳤어요'
+              : '$current/${labels.length}단계 · ${labels[current - 1]}')),
+        ]),
+      );
+    }
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -412,25 +421,35 @@ class _CoachBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
+    const guideStyle = TextStyle(
+      color: AppTheme.heading, fontSize: 20, fontWeight: FontWeight.w700,
+    );
     return Container(
-      color: primary.withValues(alpha: 0.08),
+      decoration: const BoxDecoration(
+        color: AppTheme.practiceSurface,
+        border: Border(bottom: BorderSide(color: AppTheme.practiceBorder)),
+      ),
       padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
       child: Row(
         children: [
-          Icon(Icons.record_voice_over, color: primary, size: 26),
+          const Icon(Icons.record_voice_over_outlined, color: AppTheme.practiceGreen, size: 26),
           const SizedBox(width: 10),
           Expanded(
             child: keepEndingTogether ? KoreanGuideText(
               guide,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              style: guideStyle,
             ) : Text(
               guide,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              style: guideStyle,
             ),
           ),
           if (onMic != null)
-            IconButton.filledTonal(
+            IconButton.filled(
+              style: IconButton.styleFrom(
+                minimumSize: const Size.square(48),
+                backgroundColor: AppTheme.practiceGreen,
+                foregroundColor: Colors.white,
+              ),
               tooltip: '말로 하기',
               iconSize: 28,
               icon: const Icon(Icons.mic),
@@ -449,7 +468,7 @@ class _MissionBanner extends StatelessWidget {
   const _MissionBanner();
 
   void _showHints(BuildContext context, Mission m) {
-    showDialog<void>(
+    showNotebookDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('💡 힌트', style: TextStyle(fontSize: 26)),
@@ -467,7 +486,7 @@ class _MissionBanner extends StatelessWidget {
     );
   }
 
-  static const _ink = Color(0xFF3D2E00);
+  static const _ink = AppTheme.heading;
   static const _textStyle = TextStyle(
     fontSize: 17,
     height: 1.3,
@@ -500,7 +519,7 @@ class _MissionBanner extends StatelessWidget {
     final text = place == null ? '미션: ${m.goal}' : '미션: $place에서 ${m.goal}';
     final limit = m.timeLimitSec;
     return Material(
-      color: const Color(0xFFFFF1C2),
+      color: AppTheme.missionSurface,
       child: InkWell(
         onTap: () => _missionBannerOpen.value = !open,
         child: Padding(
@@ -510,11 +529,7 @@ class _MissionBanner extends StatelessWidget {
             children: [
               const Padding(
                 padding: EdgeInsets.only(top: 1),
-                child: Text(
-                  '🎯',
-                  textScaler: TextScaler.noScaling,
-                  style: TextStyle(fontSize: 22),
-                ),
+                child: Icon(Icons.assignment_outlined, color: AppTheme.missionBrown, size: 24),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -571,6 +586,7 @@ class _MissionBanner extends StatelessWidget {
                     ),
                   TextButton(
                     style: TextButton.styleFrom(
+                      foregroundColor: AppTheme.missionInk,
                       minimumSize: const Size(48, 36),
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -641,7 +657,7 @@ class _MissionCountdownState extends State<_MissionCountdown> {
     const style = TextStyle(
       fontSize: 16,
       fontWeight: FontWeight.bold,
-      color: Color(0xFF3D2E00),
+      color: AppTheme.missionInk,
     );
     if (left <= 0) {
       return Text(

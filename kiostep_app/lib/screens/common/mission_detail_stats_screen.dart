@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_theme.dart';
 import '../../widgets/notebook_paper.dart';
 import '../../data/auth_repository.dart';
 import '../../data/mission_models.dart';
@@ -100,13 +101,13 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF7EBDF),
+        color: AppTheme.missionSurface,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.info_outline, size: 26, color: Color(0xFF704125)),
+          const Icon(Icons.info_outline, size: 26, color: AppTheme.missionBrown),
           const SizedBox(width: 10),
           Expanded(
             child: RecordText(
@@ -115,7 +116,7 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
                 fontSize: 19,
                 fontWeight: FontWeight.bold,
                 height: 1.45,
-                color: Color(0xFF704125),
+                color: AppTheme.missionInk,
               ),
             ),
           ),
@@ -589,7 +590,7 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
 
     return _list([
       StatSection(
-        color: const Color(0xFFE6EFE6),
+        color: AppTheme.practiceSurface,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -659,7 +660,7 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
               TableRow(
                 decoration: const BoxDecoration(
                   border: Border(
-                    bottom: BorderSide(color: Color(0xFFD5DAE1), width: 2),
+                    bottom: BorderSide(color: AppTheme.rule, width: 2),
                   ),
                 ),
                 children: [
@@ -687,7 +688,7 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
                 TableRow(
                   decoration: BoxDecoration(
                     color: r == biggest && gap(r) > 0
-                        ? const Color(0xFFE6EFE6)
+                        ? AppTheme.practiceSurface
                         : null,
                   ),
                   children: [

@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../widgets/notebook_page.dart';
 import '../../widgets/notebook_paper.dart';
 import '../../widgets/notebook_theme.dart';
 import 'login_screen.dart';
@@ -25,18 +24,17 @@ class StartScreen extends StatelessWidget {
                   children: [
                     const SizedBox(height: 10),
                     Center(
-                      child: Image.asset(
-                        'assets/brand/mission_note.png',
-                        width: 112,
-                        height: 112,
-                        excludeFromSemantics: true,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Center(
                       child: Semantics(
                         header: true,
-                        child: const NotebookHeading('키오스텝', fontSize: 40),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(28),
+                          child: Image.asset(
+                            'assets/brand/mission_note.png',
+                            width: 144,
+                            height: 144,
+                            semanticLabel: '키오스텝',
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 14),

@@ -20,16 +20,24 @@ const _posters = {
   '신과함께-죄와 벌': 'gods',
 };
 
-Widget _poster(Movie movie) {
+Widget _poster(Movie movie) => AspectRatio(
+  key: ValueKey('cinema-poster-${movie.rank}'),
+  aspectRatio: 2 / 3,
+  child: ColoredBox(color: _panel, child: _posterImage(movie)),
+);
+
+Widget _posterImage(Movie movie) {
   final url = movie.posterUrl;
   if (movie.fromPublicData && url != null) {
     return Image.network(
       url,
       fit: BoxFit.cover,
+      alignment: Alignment.center,
       excludeFromSemantics: true,
       errorBuilder: (_, _, _) => Image.asset(
         'assets/cinema/projector.jpg',
         fit: BoxFit.cover,
+        alignment: Alignment.center,
         excludeFromSemantics: true,
       ),
     );
@@ -44,6 +52,7 @@ Widget _poster(Movie movie) {
   return Image.asset(
     'assets/cinema/${artwork ?? 'projector'}.jpg',
     fit: BoxFit.cover,
+    alignment: Alignment.center,
     color: artwork == null ? tints[movie.rank % tints.length] : null,
     colorBlendMode: BlendMode.color,
     excludeFromSemantics: true,
@@ -115,39 +124,36 @@ class _MovieTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AspectRatio(
-              aspectRatio: .84,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  _poster(movie),
-                  Positioned(
-                    top: 8,
-                    left: 8,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: const Color(0xe61b181a),
-                        borderRadius: BorderRadius.circular(4),
+            Stack(
+              fit: StackFit.passthrough,
+              children: [
+                _poster(movie),
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: const Color(0xe61b181a),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
                       ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        child: Text(
-                          '${movie.rank}',
-                          semanticsLabel: '${movie.rank}위',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
+                      child: Text(
+                        '${movie.rank}',
+                        semanticsLabel: '${movie.rank}위',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
                         ),
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
@@ -200,7 +206,7 @@ class _ScreeningHeader extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
-            child: SizedBox(width: 54, height: 72, child: _poster(movie)),
+            child: SizedBox(width: 54, child: _poster(movie)),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -331,6 +337,7 @@ class _CinemaGrid extends StatelessWidget {
       return Wrap(
         spacing: gap,
         runSpacing: gap,
+        crossAxisAlignment: WrapCrossAlignment.start,
         children: [
           for (final child in children) SizedBox(width: width, child: child),
         ],
@@ -557,7 +564,7 @@ class _SeatButton extends StatelessWidget {
       child: InkWell(
         onTap: sold ? null : onTap,
         child: Container(
-          height: 42,
+          height: 30 + MediaQuery.textScalerOf(context).scale(16),
           margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
           alignment: Alignment.center,
           decoration: BoxDecoration(
@@ -576,14 +583,24 @@ class _SeatButton extends StatelessWidget {
             ),
           ),
           child: sold
-              ? const Icon(Icons.close, size: 15, color: Colors.white70)
-              : Text(
-                  '$number',
-                  style: TextStyle(
-                    color: _theater,
-                    fontSize: 15,
-                    fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
-                  ),
+              ? const Icon(Icons.close, size: 18, color: Colors.white)
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '$number',
+                      style: TextStyle(
+                        color: _theater,
+                        fontSize: 15,
+                        height: 1.1,
+                        fontWeight: selected
+                            ? FontWeight.w900
+                            : FontWeight.w600,
+                      ),
+                    ),
+                    if (selected)
+                      const Icon(Icons.check, size: 14, color: _theater),
+                  ],
                 ),
         ),
       ),
@@ -592,10 +609,10 @@ class _SeatButton extends StatelessWidget {
 }
 
 class _SeatKey extends StatelessWidget {
-  const _SeatKey(this.color, this.label, {this.sold = false});
+  const _SeatKey(this.color, this.label, {this.mark});
   final Color color;
   final String label;
-  final bool sold;
+  final IconData? mark;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -608,9 +625,13 @@ class _SeatKey extends StatelessWidget {
           color: color,
           borderRadius: BorderRadius.circular(3),
         ),
-        child: sold
-            ? const Icon(Icons.close, color: Colors.white70, size: 13)
-            : null,
+        child: mark == null
+            ? null
+            : Icon(
+                mark,
+                color: color == _SeatButton.occupied ? Colors.white : _theater,
+                size: 13,
+              ),
       ),
       const SizedBox(width: 5),
       Text(label, style: const TextStyle(color: _dim, fontSize: 15)),

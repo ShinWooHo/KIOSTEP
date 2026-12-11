@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_theme.dart';
 import '../../core/voice_service.dart';
 import '../../data/auth_repository.dart';
 import '../../data/mission_models.dart';
@@ -257,7 +258,7 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
     );
     return StatSection(
       title: '나에게 맞는 연습',
-      color: const Color(0xFFE6EFE6),
+      color: AppTheme.practiceSurface,
       child: Column(
         children: [
           item(
@@ -267,7 +268,7 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
                 ? null
                 : '실수 ${hard.mistakes}번 · 평균 ${hard.avgSec.toStringAsFixed(1)}초',
           ),
-          const Divider(height: 24, color: Color(0xFFC5D5C9)),
+          const Divider(height: 24, color: AppTheme.practiceBorder),
           item(icon, title, sub),
         ],
       ),
@@ -404,7 +405,7 @@ class _ResultStamp extends StatelessWidget {
       padding: const EdgeInsets.all(2.3),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: success ? const Color(0xFFEAF2E8) : const Color(0xFFF8EDE3),
+        color: success ? AppTheme.practiceSurface : AppTheme.missionSurface,
         border: Border.all(color: color, width: success ? 1.8 : 1.5),
       ),
       child: DecoratedBox(

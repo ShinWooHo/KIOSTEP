@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_theme.dart';
 import '../../data/models.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import '../../widgets/notebook_paper.dart';
@@ -52,7 +53,7 @@ class CategoryScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 20),
                   const TornMenuPaper(
-                    color: Color(0xFFE6EFE6),
+                    color: AppTheme.practiceSurface,
                     child: _CategoryMenu(),
                   ),
                 ],
@@ -88,7 +89,7 @@ class CategoryScreen extends StatelessWidget {
 
 class _CategoryMenu extends StatelessWidget {
   const _CategoryMenu();
-  static const _rule = Color(0xFFB8CABB);
+  static const _rule = AppTheme.practiceBorder;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(

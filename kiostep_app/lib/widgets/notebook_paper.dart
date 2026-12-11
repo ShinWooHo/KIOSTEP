@@ -2,19 +2,28 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/app_theme.dart';
+
 /// 새 미션이 준비되면 제본된 노트의 오른쪽 가장자리부터 한 장을 넘긴다.
 class NotebookPaper extends StatefulWidget {
-  const NotebookPaper({super.key, required this.pageId, required this.child});
+  const NotebookPaper({
+    super.key,
+    required this.pageId,
+    required this.child,
+    this.color = paper,
+  });
+
+  final Color color;
 
   final String? pageId;
   final Widget child;
 
-  static const paper = Color(0xFFFFFCF4);
-  static const ink = Color(0xFF242D43);
-  static const mutedInk = Color(0xFF50596A);
-  static const pen = Color(0xFF334E94);
-  static const rule = Color(0xFFCCD2D9);
-  static const desk = Color(0xFFEEECE8);
+  static const paper = AppTheme.background;
+  static const ink = AppTheme.heading;
+  static const mutedInk = AppTheme.body;
+  static const pen = AppTheme.practiceGreen;
+  static const rule = AppTheme.rule;
+  static const desk = AppTheme.background;
 
   @override
   State<NotebookPaper> createState() => _NotebookPaperState();
@@ -62,7 +71,7 @@ class _NotebookPaperState extends State<NotebookPaper>
   @override
   Widget build(BuildContext context) {
     final previous = _previous;
-    final current = _RuledSheet(child: widget.child);
+    final current = _RuledSheet(color: widget.color, child: widget.child);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: const Color(0xFF626A80),
@@ -99,7 +108,10 @@ class _NotebookPaperState extends State<NotebookPaper>
                                 child: TickerMode(
                                   enabled: false,
                                   child: RepaintBoundary(
-                                    child: _RuledSheet(child: previous),
+                                    child: _RuledSheet(
+                                      color: widget.color,
+                                      child: previous,
+                                    ),
                                   ),
                                 ),
                                 builder: (context, sheet) {
@@ -130,12 +142,13 @@ class _NotebookPaperState extends State<NotebookPaper>
 }
 
 class _RuledSheet extends StatelessWidget {
-  const _RuledSheet({required this.child});
+  const _RuledSheet({required this.color, required this.child});
+  final Color color;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-    painter: const _PaperPainter(),
+    painter: _PaperPainter(color),
     child: Padding(
       padding: const EdgeInsets.fromLTRB(35, 22, 16, 20),
       child: child,
@@ -268,13 +281,14 @@ class _TornEdgePainter extends CustomPainter {
 }
 
 class _PaperPainter extends CustomPainter {
-  const _PaperPainter();
+  const _PaperPainter(this.color);
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.clipRect(Offset.zero & size);
-    canvas.drawColor(NotebookPaper.paper, BlendMode.srcOver);
+    canvas.drawColor(color, BlendMode.srcOver);
     final paint = Paint()..color = const Color(0xFFE2E6E4);
     for (double y = 38; y < size.height; y += 30) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
@@ -317,10 +331,10 @@ class _PaperPainter extends CustomPainter {
       ..relativeLineTo(-7, -5)
       ..relativeLineTo(-7, 5)
       ..close();
-    canvas.drawPath(ribbon, Paint()..color = const Color(0xFF9986AF));
+    canvas.drawPath(ribbon, Paint()..color = AppTheme.missionBrown);
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_PaperPainter oldDelegate) => false;
+  bool shouldRepaint(_PaperPainter oldDelegate) => oldDelegate.color != color;
 }

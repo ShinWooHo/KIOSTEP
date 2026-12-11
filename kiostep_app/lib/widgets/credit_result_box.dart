@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/app_theme.dart';
 import '../core/format.dart';
 import '../data/mission_repository.dart';
 
@@ -36,9 +37,9 @@ class CreditResultBox extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF6D6),
+        color: AppTheme.missionSurface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE0A800), width: 2),
+        border: Border.all(color: AppTheme.missionBorder, width: 2),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

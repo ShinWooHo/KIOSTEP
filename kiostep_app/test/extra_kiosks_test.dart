@@ -1,5 +1,8 @@
-import 'dart:ui' show Size;
+import 'dart:async';
+import 'dart:ui' show Rect, Size;
 
+import 'package:flutter/widgets.dart' show Alignment, AssetImage, BoxFit, Image,
+    ImageInfo, NetworkImage, OneFrameImageStreamCompleter, RawImage, ValueKey, imageCache;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kiostep_app/core/app_settings.dart';
 import 'package:kiostep_app/core/app_theme.dart';
@@ -78,6 +81,16 @@ class _CinemaRepository extends MissionRepository {
     builtinShowTimes,
   );
 }
+
+class _PosterMovies extends MissionRepository {
+  _PosterMovies(this.movies);
+  final List<Movie> movies;
+
+  @override
+  Future<(List<Movie>, List<String>)> fetchMovies() async => (movies, builtinShowTimes);
+}
+
+Finder _posterFrame(int rank) => find.byKey(ValueKey('cinema-poster-$rank'));
 
 /// 패스트푸드·영화관·공항 키오스크와 설정의 음성 조절.
 /// 화면은 작은 휴대폰(가로 384dp, 글씨 크게)으로 열어 넘침도 함께 본다.
@@ -295,6 +308,115 @@ void main() {
       expect(find.text('포스터 없음'), findsNothing);
       expect(find.text('상영작'), findsOneWidget);
       expect(find.text('8'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    const longTitle = '마지막 기차를 찾아 떠나는 어느 겨울밤의 아주 길고 특별한 이야기';
+    const layoutMovies = [Movie(1, longTitle), Movie(2, '별'), Movie(3, '바다')];
+    for (final (mission, width, scale, sideBySide) in [
+      (false, 384.0, 1.0, true),
+      (true, 640.0, 1.6, true),
+      (false, 320.0, 1.8, false),
+      (true, 320.0, 1.8, false),
+    ]) {
+      testWidgets('${mission ? '미션' : '연습'} 포스터와 긴 제목 정렬 (${width}dp, $scale배)', (tester) async {
+        await open(
+          tester,
+          CinemaKiosk(repository: _PosterMovies(layoutMovies), now: _mondayMorning),
+          size: Size(width, 900),
+          scale: scale,
+          mission: mission ? const Mission(
+            id: 'ai-cinema-poster', type: BusinessType.cinema, title: '영화 예매',
+            goal: '회차를 골라 주세요', level: MissionLevel.easy,
+            cinemaGoal: CinemaGoal(movie: longTitle, time: '12:50', adults: 1),
+          ) : null,
+        );
+        final frames = [for (final movie in layoutMovies) tester.getRect(_posterFrame(movie.rank))];
+        final titles = [for (final movie in layoutMovies) tester.getRect(find.text(movie.title))];
+        for (var i = 0; i < frames.length; i++) {
+          final frame = frames[i];
+          expect(frame.width, greaterThan(0));
+          expect(frame.width, closeTo(frames.first.width, .01));
+          expect(frame.height, closeTo(frames.first.height, .01));
+          expect(frame.height, closeTo(frame.width * 1.5, .01));
+          expect(titles[i].top, greaterThanOrEqualTo(frame.bottom));
+          final picture = find.descendant(
+            of: _posterFrame(layoutMovies[i].rank), matching: find.byType(Image),
+          );
+          expect(tester.getRect(picture), frame);
+          final image = tester.widget<Image>(picture);
+          expect(image.fit, BoxFit.cover);
+          expect(image.alignment, Alignment.center);
+        }
+        expect(titles.first.height, greaterThan(titles[1].height));
+        if (sideBySide) {
+          expect(frames[1].left, greaterThanOrEqualTo(frames.first.right));
+          expect(frames[1].top, closeTo(frames.first.top, .01));
+          expect(frames[1].bottom, closeTo(frames.first.bottom, .01));
+          expect(titles[1].top, closeTo(titles.first.top, .01));
+        } else {
+          expect(frames[1].left, closeTo(frames.first.left, .01));
+          expect(frames[1].top, greaterThan(titles.first.bottom));
+        }
+        await tap(tester, find.text(longTitle));
+        final thumbnail = tester.getSize(_posterFrame(1));
+        expect(thumbnail.width, lessThan(frames.first.width));
+        expect(thumbnail.height, closeTo(thumbnail.width * 1.5, .01));
+        expect(find.text('상영시간표'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('포스터 로딩, 성공, 실패 시 목록과 시간표가 밀리지 않는다', (tester) async {
+      final movies = [
+        for (var rank = 1; rank <= 3; rank++)
+          Movie(rank, '영화 $rank', fromPublicData: true,
+              posterUrl: 'https://image.tmdb.org/t/p/w500/poster-$rank.jpg'),
+      ];
+      final frames = [for (final _ in movies) Completer<ImageInfo>()];
+      for (var i = 0; i < movies.length; i++) {
+        final provider = NetworkImage(movies[i].posterUrl!);
+        imageCache.putIfAbsent(provider, () => OneFrameImageStreamCompleter(frames[i].future));
+        addTearDown(() => imageCache.evict(provider));
+      }
+      await open(tester, CinemaKiosk(repository: _PosterMovies(movies), now: _mondayMorning));
+      List<Rect> positions() => [
+        for (final movie in movies) ...[
+          tester.getRect(_posterFrame(movie.rank)),
+          tester.getRect(find.text(movie.title)),
+        ],
+      ];
+      RawImage raw(int rank) => tester.widget<RawImage>(
+        find.descendant(of: _posterFrame(rank), matching: find.byType(RawImage)),
+      );
+      final before = positions();
+      expect(raw(1).image, isNull);
+      final wide = await tester.runAsync(() => createTestImage(width: 240, height: 90));
+      frames[0].complete(ImageInfo(image: wide!));
+      frames[1].completeError(StateError('포스터를 읽을 수 없음'));
+      await tester.pumpAndSettle();
+      expect(raw(1).image!.width, 240);
+      expect(raw(1).fit, BoxFit.cover);
+      expect(raw(1).alignment, Alignment.center);
+      final fallback = find.descendant(of: _posterFrame(2), matching: find.byWidgetPredicate(
+        (w) => w is Image && w.image is AssetImage &&
+            (w.image as AssetImage).assetName == 'assets/cinema/projector.jpg',
+      ));
+      expect(fallback, findsOneWidget);
+      expect(positions(), before);
+      await tap(tester, find.text(movies.last.title));
+      final headerPoster = tester.getRect(_posterFrame(3));
+      final headerTitle = tester.getRect(find.text(movies.last.title));
+      final firstTime = tester.getRect(find.text(builtinShowTimes.first));
+      expect(headerPoster.height, closeTo(headerPoster.width * 1.5, .01));
+      expect(raw(3).image, isNull);
+      final tall = await tester.runAsync(() => createTestImage(width: 50, height: 150));
+      frames[2].complete(ImageInfo(image: tall!));
+      await tester.pumpAndSettle();
+      expect(raw(3).image!.height, 150);
+      expect(tester.getRect(_posterFrame(3)), headerPoster);
+      expect(tester.getRect(find.text(movies.last.title)), headerTitle);
+      expect(tester.getRect(find.text(builtinShowTimes.first)), firstTime);
       expect(tester.takeException(), isNull);
     });
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_theme.dart';
 import '../../core/app_settings.dart';
 import '../../core/voice_service.dart';
 import '../../widgets/notebook_paper.dart';
@@ -124,7 +125,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 vertical: compact ? 12 : 16,
               ),
               decoration: BoxDecoration(
-                color: const Color(0xFFE6EFE6),
+                color: AppTheme.practiceSurface,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const RecordText(
