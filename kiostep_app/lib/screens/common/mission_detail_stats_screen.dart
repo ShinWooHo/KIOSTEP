@@ -680,7 +680,7 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
     final vTotal = voice?.total ?? 0;
     final tTotal = touch?.total ?? 0;
     if (vTotal == 0 && tTotal == 0) {
-      return _list([_message('말로 하기·버튼으로 하기를\n골라서 한 기록이 아직 없어요.')]);
+      return _list([_message('말로 하거나 버튼으로 한\n미션 기록이 아직 없어요.')]);
     }
 
     final headline = vTotal == 0 || tTotal == 0

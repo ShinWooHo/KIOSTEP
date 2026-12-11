@@ -93,9 +93,9 @@ class _MissionSelectScreenState extends State<MissionSelectScreen> {
       context,
       (dialogContext) => MissionBrief(
         mission: m,
-        onPick: (mode) {
+        onStart: () {
           Navigator.of(dialogContext).pop();
-          startMission(m, inputMode: mode);
+          startMission(m);
           Navigator.of(context)
               .push(practiceFlowRoute(widget.startFlow))
               .then((_) {

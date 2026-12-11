@@ -135,7 +135,8 @@ class MissionRepository {
           'hospital': ?visit,
           // 패스트푸드·영화관·공항에서 한 일. 서버가 미션의 정답과 글자 그대로 견준다.
           'answer': ?answer,
-          'inputMode': currentInputMode?.code,
+          // 시작할 때 고르지 않고, 실제로 마이크를 썼는지로 정한다.
+          'inputMode': inputModeOf(steps).code,
           'steps': [for (final s in steps) s.toJson()],
           // 기록 화면에 보여 줄 미션 내용. 서버가 받는 길이(제목 100자, 목표 300자)에 맞춰 자른다.
           'missionTitle': mission.title.length > 100

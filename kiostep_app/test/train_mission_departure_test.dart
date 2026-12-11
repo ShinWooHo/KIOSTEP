@@ -103,7 +103,7 @@ void main() {
       MockMissions.pinnedTrainDeparture = departure;
       await openMissionList(tester);
       await tap(tester, '$departure에서 대전까지');
-      await tap(tester, '버튼으로 하기');
+      await tap(tester, '시작하기');
       expect(currentMission.value?.id, 'train1');
       expect(currentMission.value?.trainGoal?.departure, departure);
       expect(find.text('$departure역'), findsOneWidget);

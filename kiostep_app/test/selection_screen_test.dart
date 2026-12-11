@@ -138,7 +138,7 @@ void main() {
     expect(find.text('새 미션 만들기'), findsOneWidget);
   });
 
-  testWidgets('긴 미션 안내에서 상황과 단계를 읽고 마지막 입력 방식까지 누를 수 있다', (tester) async {
+  testWidgets('긴 미션 안내에서 상황과 단계를 읽고 마지막 시작하기 버튼까지 누를 수 있다', (tester) async {
     const mission = Mission(
       id: 'preview',
       type: BusinessType.train,
@@ -150,11 +150,11 @@ void main() {
       timeLimitSec: 90,
       hints: ['도착할 역을 먼저 골라요.'],
     );
-    InputMode? picked;
+    var started = 0;
     await smallScreen(
       tester,
       Scaffold(
-        body: MissionBrief(mission: mission, onPick: (mode) => picked = mode),
+        body: MissionBrief(mission: mission, onStart: () => started++),
       ),
     );
     for (final label in [
@@ -167,10 +167,14 @@ void main() {
     ]) {
       expect(find.text(label), findsOneWidget);
     }
-    final button = find.text(InputMode.touch.label);
+    // 말로 하기 / 버튼으로 하기를 고르지 않고 시작하기 하나만 있다.
+    expect(find.text(InputMode.touch.label), findsNothing);
+    expect(find.text(InputMode.voice.label), findsNothing);
+    final button = find.text('시작하기');
+    expect(button, findsOneWidget);
     await tester.ensureVisible(button);
     await tester.tap(button);
-    expect(picked, InputMode.touch);
+    expect(started, 1);
     expect(tester.takeException(), isNull);
   });
 }

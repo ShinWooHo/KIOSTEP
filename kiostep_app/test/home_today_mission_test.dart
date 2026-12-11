@@ -113,7 +113,6 @@ void main() {
     expect(find.text('부부 여행'), findsOneWidget);
 
     await tap(tester, '도전하기');
-    await tap(tester, '버튼으로 하기');
     expect(currentMission.value?.id, 'train2');
     expect(find.text('승차권 사기'), findsOneWidget); // 기차 키오스크 첫 화면
     expect(tester.takeException(), isNull);
@@ -190,7 +189,6 @@ void main() {
     await openHome(tester, 103, _FixedRandom([2]));
     expect(find.text('🏥 병원'), findsOneWidget);
     await tap(tester, '도전하기');
-    await tap(tester, '버튼으로 하기');
     expect(currentMission.value?.hospitalGoal, isNotNull);
     expect(find.text('외래 무인창구'), findsOneWidget);
     expect(tester.takeException(), isNull);

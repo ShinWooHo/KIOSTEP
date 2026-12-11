@@ -215,8 +215,7 @@ void main() {
     expect(find.text('도전할 미션을 골라 주세요.'), findsOneWidget);
 
     await tap(tester, '아메리카노 한 잔');
-    await tap(tester, '버튼으로 하기'); // 고르면 바로 시작
-    expect(currentInputMode, InputMode.touch);
+    await tap(tester, '시작하기'); // 누르면 바로 시작
     expect(find.text('드시고 가세요, 가져가세요?'), findsOneWidget);
     // 카페는 가게마다 메뉴가 달라, 배너에 어느 카페의 미션인지 함께 적는다.
     expect(find.textContaining('미션: 메가MGC커피에서 따뜻한 아메리카노'), findsOneWidget);
@@ -293,8 +292,6 @@ void main() {
     // 서버 없이도 도전하면 해당 업종의 연습 화면에 배너가 붙는다.
     await tap(tester, '새 미션 받기');
     await tap(tester, '도전하기');
-    await tap(tester, '버튼으로 하기');
-    expect(currentInputMode, InputMode.touch);
     expect(currentMission.value, isNotNull);
     // 카페 미션이면 '미션: ○○에서 …'처럼 카페 이름이 앞에 붙는다.
     expect(find.textContaining(currentMission.value!.goal), findsOneWidget);
