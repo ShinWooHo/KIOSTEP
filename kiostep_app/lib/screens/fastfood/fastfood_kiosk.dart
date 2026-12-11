@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/format.dart';
+import '../../core/responsive.dart';
 import '../../core/voice_match.dart';
 import '../../data/extra_missions.dart';
+import '../../data/fastfood_kiosk_layout.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_tracker.dart';
 import '../../widgets/step_kiosk.dart';
@@ -13,6 +15,9 @@ import 'fastfood_photo.dart';
 /// 카페와 다른 점은 '세트'다. 버거를 고르면 단품인지 세트인지 묻고, 세트면 사이드와 음료를
 /// 바꿀 수 있으며, 실제 키오스크처럼 "라지 세트로 키울까요?" 하고 한 번 더 권한다.
 /// 권하는 대로 누르면 값이 오르므로, 필요 없으면 "아니요"를 누르는 것도 연습이다.
+///
+/// 매장마다 키오스크 생김새가 다르듯, 열 때마다 화면 배치([FastfoodKioskLayout])가 바뀐다.
+/// 연습과 미션 모두 그렇다.
 class FastfoodKiosk extends StatefulWidget {
   const FastfoodKiosk({super.key});
 
@@ -25,6 +30,12 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
 
   /// 메뉴 화면의 분류.
   static const _tabs = ['버거', '사이드', '음료'];
+
+  /// 왼쪽에 세로로 놓이는 분류 줄의 너비.
+  static const double _sideWidth = 96;
+
+  /// 이번 주문의 화면 배치. 열 때 한 번 뽑아 끝까지 쓴다.
+  final FastfoodKioskLayout _layout = FastfoodKioskLayout.next();
 
   FastfoodOrder? _order;
   int _tab = 0;
@@ -404,9 +415,16 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              tile('🍽️', '매장에서\n식사', false),
-              const SizedBox(width: 14),
-              tile('🛍️', '포장', true),
+              // 매장마다 순서가 다르다. 글을 읽고 골라야 한다.
+              if (_layout.takeOutFirst) ...[
+                tile('🛍️', '포장', true),
+                const SizedBox(width: 14),
+                tile('🍽️', '매장에서\n식사', false),
+              ] else ...[
+                tile('🍽️', '매장에서\n식사', false),
+                const SizedBox(width: 14),
+                tile('🛍️', '포장', true),
+              ],
             ],
           ),
         ),
@@ -415,92 +433,193 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
   }
 
   Widget _menuBody() {
-    final primary = Theme.of(context).colorScheme.primary;
     final items = switch (_tab) {
       0 => _brand.burgers,
       1 => fastfoodSides,
       _ => fastfoodDrinks,
     };
-    return Column(
-      children: [
-        Container(
-          color: Colors.white,
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-          child: Row(
+    final side = _layout.categoryNav == CategoryNav.side;
+    final menu = _menuArea(items, narrow: side);
+    return side
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (var i = 0; i < _tabs.length; i++) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 52),
-                      padding: EdgeInsets.zero,
-                      backgroundColor: i == _tab ? primary : Colors.white,
-                      foregroundColor: i == _tab ? Colors.white : primary,
-                      textStyle: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    onPressed: () {
-                      say(_tabs[i]);
-                      setState(() => _tab = i);
-                    },
-                    child: Text(_tabs[i]),
+              _tabBar(vertical: true),
+              Expanded(child: menu),
+            ],
+          )
+        : Column(
+            children: [
+              _tabBar(vertical: false),
+              Expanded(child: menu),
+            ],
+          );
+  }
+
+  /// 분류(버거·사이드·음료) 단추 하나.
+  Widget _tabButton(int i, {required double height}) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        minimumSize: Size(0, height),
+        padding: EdgeInsets.zero,
+        backgroundColor: i == _tab ? primary : Colors.white,
+        foregroundColor: i == _tab ? Colors.white : primary,
+        textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+      ),
+      onPressed: () {
+        say(_tabs[i]);
+        setState(() => _tab = i);
+      },
+      // 글씨를 아주 크게 해도 좁은 세로 줄에서 두 줄로 꺾이지 않게 한다.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(_tabs[i], maxLines: 1, softWrap: false),
+      ),
+    );
+  }
+
+  /// 분류 줄. 위에 가로로 놓이거나([vertical] false) 왼쪽에 세로로 놓인다.
+  Widget _tabBar({required bool vertical}) {
+    if (vertical) {
+      return Container(
+        width: _sideWidth,
+        color: Colors.white,
+        child: ListView.separated(
+          padding: const EdgeInsets.all(6),
+          itemCount: _tabs.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 10),
+          itemBuilder: (_, i) => _tabButton(i, height: 64),
+        ),
+      );
+    }
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      child: Row(
+        children: [
+          for (var i = 0; i < _tabs.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(child: _tabButton(i, height: 52)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _pickItem(FoodItem item) {
+    if (_tab == 0) {
+      _pickBurger(item);
+    } else {
+      // 사이드·음료는 따로 하나씩 담는다(세트에 든 것과는 별개).
+      _add(FastfoodLine(burger: item));
+    }
+  }
+
+  /// 메뉴 값. 버거는 단품과 세트 값을 함께 보여 준다. 좁은 칸에서는 두 줄로 나눈다.
+  String _priceText(FoodItem item, {required bool twoLines}) => _tab == 0
+      ? '단품 ${won(item.price)}${twoLines ? '\n' : ' · '}세트 ${won(item.price + fastfoodSetExtra)}'
+      : won(item.price);
+
+  /// 메뉴 영역. 목록(줄) 또는 사진 카드(격자)로 보여 준다.
+  /// [narrow]는 왼쪽에 분류 줄이 있어 가로가 좁은 경우다.
+  Widget _menuArea(List<FoodItem> items, {required bool narrow}) {
+    final padding = EdgeInsets.all(narrow ? 10 : 14);
+    if (_layout.menuStyle == MenuDisplay.list) {
+      return ListView.separated(
+        padding: padding,
+        itemCount: items.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
+        itemBuilder: (_, i) => _menuRow(items[i], narrow: narrow),
+      );
+    }
+    // 좁을 때는 한 칸을 줄여 카드 글씨가 작아지지 않게 한다(폰: 2칸 → 1칸).
+    final columns = context.gridColumns() - (narrow ? 1 : 0);
+    final rowCount = (items.length / columns).ceil();
+    return ListView.separated(
+      padding: padding,
+      itemCount: rowCount,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      // 이름이 긴 메뉴가 있는 줄만 키가 커지게 줄마다 높이를 맞춘다.
+      itemBuilder: (_, r) => IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var c = 0; c < columns; c++) ...[
+              if (c > 0) const SizedBox(width: 12),
+              Expanded(
+                child: r * columns + c < items.length
+                    ? _menuCard(items[r * columns + c], big: columns == 1)
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 목록용 메뉴 한 줄: 왼쪽 사진, 오른쪽 이름과 값.
+  Widget _menuRow(FoodItem item, {required bool narrow}) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return KioskCard(
+      onTap: () => _pickItem(item),
+      padding: EdgeInsets.all(narrow ? 12 : 16),
+      child: Row(
+        children: [
+          FoodPhoto(brand: _brand, item: item, size: narrow ? 64 : 76),
+          SizedBox(width: narrow ? 12 : 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.name,
+                  style: const TextStyle(
+                    fontSize: 23,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-              ],
-            ],
-          ),
-        ),
-        Expanded(
-          child: ListView.separated(
-            padding: const EdgeInsets.all(14),
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (context, i) {
-              final item = items[i];
-              return KioskCard(
-                onTap: () {
-                  if (_tab == 0) {
-                    _pickBurger(item);
-                  } else {
-                    // 사이드·음료는 따로 하나씩 담는다(세트에 든 것과는 별개).
-                    _add(FastfoodLine(burger: item));
-                  }
-                },
-                child: Row(
-                  children: [
-                    FoodPhoto(brand: _brand, item: item),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.name,
-                            style: const TextStyle(
-                              fontSize: 23,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          Text(
-                            _tab == 0
-                                ? '단품 ${won(item.price)} · 세트 ${won(item.price + fastfoodSetExtra)}'
-                                : won(item.price),
-                            style: const TextStyle(fontSize: 18, color: Colors.black54),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.add_circle, size: 36, color: primary),
-                  ],
+                Text(
+                  _priceText(item, twoLines: narrow),
+                  style: const TextStyle(fontSize: 18, color: Colors.black54),
                 ),
-              );
-            },
+              ],
+            ),
           ),
-        ),
-      ],
+          // 좁을 때는 이름 자리를 넓히려고 담기 표시를 뺀다(줄 전체가 버튼이다).
+          if (!narrow) Icon(Icons.add_circle, size: 36, color: primary),
+        ],
+      ),
+    );
+  }
+
+  /// 격자용 메뉴 카드: 위에 사진, 아래에 이름과 값. [big]은 한 줄에 하나만 놓일 때다.
+  Widget _menuCard(FoodItem item, {required bool big}) {
+    return KioskCard(
+      onTap: () => _pickItem(item),
+      padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
+      child: Column(
+        children: [
+          FoodPhoto(brand: _brand, item: item, size: big ? 104 : 88),
+          const SizedBox(height: 8),
+          Text(
+            item.name,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 23,
+              fontWeight: FontWeight.bold,
+              height: 1.2,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _priceText(item, twoLines: true),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 18, color: Colors.black54),
+          ),
+        ],
+      ),
     );
   }
 
