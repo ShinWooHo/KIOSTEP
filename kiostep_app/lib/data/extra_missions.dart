@@ -498,6 +498,12 @@ class CinemaBooking {
   /// 서버에 보내는 '한 일'. 영화 제목|상영 시각|일반|청소년|경로
   String get answer =>
       [movie?.title ?? '', time ?? '', adults, teens, seniors].join('|');
+
+  String answerFor(CinemaGoal? goal) {
+    if (goal?.serverChecksSeats != true) return answer;
+    final selected = seats.toList()..sort();
+    return '$answer|${selected.join(',')}';
+  }
 }
 
 /// 영화관 미션 정답.
@@ -508,6 +514,8 @@ class CinemaGoal {
     this.showDate,
     this.hall,
     this.totalPrice,
+    this.seats = const [],
+    this.serverChecksSeats = false,
     this.adults = 0,
     this.teens = 0,
     this.seniors = 0,
@@ -518,6 +526,8 @@ class CinemaGoal {
   final String? showDate;
   final int? hall;
   final int? totalPrice;
+  final List<String> seats;
+  final bool serverChecksSeats;
   final int adults;
   final int teens;
   final int seniors;
@@ -551,6 +561,12 @@ MissionGrade? gradeCinemaMission(Mission mission, CinemaBooking b, int sec) {
       b.seniors != goal.seniors) {
     reasons.add('${goal.peopleText}이어야 해요. (지금 ${b.peopleText})');
     wrong.add('인원');
+  }
+  if (goal.seats.isNotEmpty &&
+      (b.seats.length != goal.seats.length || !goal.seats.every(b.seats.contains))) {
+    reasons.add('미션 좌석 ${goal.seats.join(', ')}을 골라 주세요. '
+        '(고른 좌석: ${b.seats.isEmpty ? '없음' : b.seats.join(', ')})');
+    wrong.add('좌석');
   }
   _checkLimit(mission, sec, reasons);
   return MissionGrade(reasons: reasons, elapsedSec: sec, wrongSteps: wrong);

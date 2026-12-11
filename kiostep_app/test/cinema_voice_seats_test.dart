@@ -1,0 +1,88 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kiostep_app/core/app_settings.dart';
+import 'package:kiostep_app/core/cinema_seat_voice.dart';
+import 'package:kiostep_app/core/voice_service.dart';
+import 'package:kiostep_app/data/extra_missions.dart';
+import 'package:kiostep_app/data/mission_repository.dart';
+import 'package:kiostep_app/screens/cinema/cinema_kiosk.dart';
+import 'package:material_ui/material_ui.dart' show MaterialApp, Size;
+
+class _SeatVoice extends FakeVoiceService {
+  String next = '';
+
+  @override
+  Future<String?> listen({void Function(String)? onPartial}) async => next;
+}
+
+class _Movies extends MissionRepository {
+  @override
+  Future<(List<Movie>, List<String>)> fetchMovies() async =>
+      (const [Movie(1, '연습 영화')], builtinShowTimes);
+}
+
+void main() {
+  test('붙여 쓴 좌석과 한국어 발음에서 좌석 전체를 순서대로 읽는다', () {
+    expect(cinemaSeatsFromSpeech('c1c2'), ['C1', 'C2']);
+    expect(cinemaSeatsFromSpeech('c1C2c3'), ['C1', 'C2', 'C3']);
+    expect(cinemaSeatsFromSpeech('F2 F3 F4'), ['F2', 'F3', 'F4']);
+    expect(cinemaSeatsFromSpeech('씨일씨이씨삼'), ['C1', 'C2', 'C3']);
+    expect(cinemaSeatsFromSpeech('에프 열 2번, 에프 삼 번, 에프 사 번으로 해줘'), [
+      'F2',
+      'F3',
+      'F4',
+    ]);
+    expect(cinemaSeatsFromSpeech('C-1, c1 그리고 C-2'), ['C1', 'C2']);
+    expect(cinemaSeatsFromSpeech('C11C2'), ['C11', 'C2']);
+    expect(cinemaSeatsFromSpeech('다시 한 번'), isEmpty);
+  });
+
+  testWidgets('연결된 좌석 발화는 함께 선택하고 매진·인원 초과는 기존 선택을 보존한다', (tester) async {
+    final previousVoice = voice;
+    final microphone = _SeatVoice();
+    voice = microphone;
+    addTearDown(() => voice = previousVoice);
+    tester.view.physicalSize = const Size(850, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      AppSettingsScope(
+        settings: AppSettings(),
+        child: MaterialApp(
+          home: CinemaKiosk(
+            repository: _Movies(),
+            now: () => DateTime.utc(2026, 12, 7, 0),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Future<void> say(String words) async {
+      microphone.next = words;
+      await tester.tap(find.byTooltip('말로 하기'));
+      await tester.pumpAndSettle();
+    }
+
+    await say('연습 영화');
+    await say('10시 20분');
+    await say('일반 3명');
+    await say('다음');
+    String seatName(Finder seat) =>
+        tester.getSemantics(seat).label.split(' ').first;
+    final available = find.bySemanticsLabel(RegExp(r'^[A-F][1-8] 자리$'));
+    final free = [for (var i = 0; i < 4; i++) seatName(available.at(i))];
+    final sold = seatName(
+      find.bySemanticsLabel(RegExp(r'^[A-F][1-8] 자리, 팔린 자리$')).first,
+    );
+    await say(free.first);
+    await say('${free[1]}$sold');
+    expect(find.text('자리를 2개 더 골라 주세요'), findsOneWidget);
+    await say(free.take(4).join());
+    expect(find.text('자리를 2개 더 골라 주세요'), findsOneWidget);
+      await say('뒤쪽 ${free.take(3).join().toLowerCase()}');
+    expect(find.text(free.take(3).join('  ·  ')), findsOneWidget);
+    expect(find.text('3석 · 결제하기'), findsOneWidget);
+    await say('결제');
+    expect(find.text('카드 결제'), findsOneWidget);
+  });
+}

@@ -1,8 +1,11 @@
+import 'dart:math';
+
 import 'package:dio/dio.dart';
 
 import 'auth_repository.dart';
 import 'cafe_models.dart';
 import 'cafe_repository.dart';
+import 'cinema_seat_inventory.dart';
 import 'extra_missions.dart';
 import 'hospital_missions.dart';
 import 'hospital_models.dart';
@@ -46,6 +49,7 @@ class MissionRepository {
         '/api/missions/generate',
         queryParameters: {
           'businessType': type.name,
+          if (type == BusinessType.cinema) 'cinemaSeats': true,
           'memberId': ?memberId,
           if (daily) 'daily': true,
         },
@@ -353,6 +357,34 @@ Mission generatedCafeMissionFromJson(Map<String, dynamic> json) {
   );
 }
 
+CinemaGoal _cinemaGoalFromSpec(String id, Map<String, dynamic> spec) {
+  final adults = spec['adults'] as int? ?? 0;
+  final teens = spec['teens'] as int? ?? 0;
+  final seniors = spec['seniors'] as int? ?? 0;
+  final people = adults + teens + seniors;
+  final supplied = spec['seats'] as List?;
+  // 좌석이 없는 기존 미션도 같은 미션 번호로 다시 열면 같은 자리를 안내한다.
+  final seed = id.codeUnits.fold<int>(0, (value, c) => (31 * value + c) & 0x7fffffff);
+  final seats = supplied == null
+      ? CinemaSeatInventory.adjacentSeats(people, Random(seed))
+      : supplied.cast<String>().toList();
+  if (!CinemaSeatInventory.isConsecutive(seats, people)) {
+    throw const FormatException('미션에 지정된 좌석과 예매 인원이 맞지 않아요.');
+  }
+  return CinemaGoal(
+    movie: spec['movie'] as String,
+    time: spec['time'] as String,
+    showDate: spec['showDate'] as String?,
+    hall: spec['hall'] as int?,
+    totalPrice: spec['totalPrice'] as int?,
+    adults: adults,
+    teens: teens,
+    seniors: seniors,
+    seats: seats,
+    serverChecksSeats: supplied != null,
+  );
+}
+
 /// F-MS03 패스트푸드·영화관·공항 미션 응답을 앱의 [Mission]으로 바꾼다.
 /// 정답 값은 응답의 extra.spec에 업종마다 다른 이름으로 들어 있다.
 Mission generatedExtraMissionFromJson(
@@ -361,14 +393,27 @@ Mission generatedExtraMissionFromJson(
 ) {
   final extra = json['extra'] as Map<String, dynamic>;
   final spec = extra['spec'] as Map<String, dynamic>;
+  final cinemaGoal = type == BusinessType.cinema
+      ? _cinemaGoalFromSpec(json['id'] as String, spec) : null;
+  var goalText = json['goal'] as String;
+  final steps = [for (final t in extra['texts'] as List? ?? const []) t as String];
+  if (cinemaGoal != null) {
+    final seats = cinemaGoal.seats;
+    final labels = seats.join(', ');
+    if (!seats.every(goalText.contains)) goalText = '$goalText 지정 좌석은 $labels입니다.';
+    if (!steps.any((text) => seats.every(text.contains))) {
+      steps.removeWhere((text) => RegExp(r'^자리\s*\d+개\s*고르기$').hasMatch(text));
+      steps.add('$labels 좌석 고르기');
+    }
+  }
   return Mission(
     id: json['id'] as String,
     type: type,
     title: json['title'] as String,
-    goal: json['goal'] as String,
+    goal: goalText,
     story: json['situation'] as String?,
     credit: json['credit'] as int? ?? 0,
-    steps: [for (final t in extra['texts'] as List? ?? const []) t as String],
+    steps: steps,
     level: switch (json['level']) {
       'hard' => MissionLevel.hard,
       'normal' => MissionLevel.normal,
@@ -386,18 +431,7 @@ Mission generatedExtraMissionFromJson(
             side: spec['side'] as String?,
             drink: spec['drink'] as String?,
           ),
-    cinemaGoal: type != BusinessType.cinema
-        ? null
-        : CinemaGoal(
-            movie: spec['movie'] as String,
-            time: spec['time'] as String,
-            showDate: spec['showDate'] as String?,
-            hall: spec['hall'] as int?,
-            totalPrice: spec['totalPrice'] as int?,
-            adults: spec['adults'] as int? ?? 0,
-            teens: spec['teens'] as int? ?? 0,
-            seniors: spec['seniors'] as int? ?? 0,
-          ),
+    cinemaGoal: cinemaGoal,
     airportGoal: type != BusinessType.airport
         ? null
         : AirportGoal(

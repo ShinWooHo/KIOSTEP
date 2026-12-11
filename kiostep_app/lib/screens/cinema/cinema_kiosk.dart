@@ -3,14 +3,17 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../core/cinema_seat_voice.dart';
 import '../../core/format.dart';
 import '../../core/kiosk_layout_picker.dart';
 import '../../core/voice_match.dart';
+import '../../data/cinema_seat_inventory.dart';
 import '../../data/extra_missions.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
 import '../../widgets/kiosk_card_grid.dart';
 import '../../widgets/step_kiosk.dart';
+import 'cinema_voice_title.dart';
 
 part 'cinema_widgets.dart';
 
@@ -46,9 +49,10 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
   static const _labels = ['영화', '시간', '인원', '좌석', '결제'];
 
   /// 좌석 배치: A~F 여섯 줄, 한 줄에 여덟 자리(가운데에 통로).
-  static const _rows = ['A', 'B', 'C', 'D', 'E', 'F'];
-  static const _perRow = 8;
+  static const _rows = CinemaSeatInventory.rows;
+  static const _perRow = CinemaSeatInventory.seatsPerRow;
 
+  final _inventory = CinemaSeatInventory();
   final CinemaBooking _b = CinemaBooking();
   List<Movie>? _movies;
   Timer? _nextStart;
@@ -204,16 +208,28 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
     goTo(2);
   }
 
-  /// 이미 팔린 자리. 영화와 시각에 따라 달라지되 같은 상영이면 늘 같다(연습용).
-  bool _sold(String seat, {String? time}) {
-    final key = '${_b.movie!.showDate}|$_hall|${_b.movie!.title}|${time ?? _b.time}|$seat';
-    return key.codeUnits.fold<int>(7, (h, c) => (h * 31 + c) & 0xFFFF) % 5 == 0;
+  List<String> _missionSeats(String time) {
+    final goal = currentMission.value?.cinemaGoal;
+    final movie = _b.movie!;
+    if (goal == null || goal.movie != movie.title || goal.time != time ||
+        (goal.showDate != null && goal.showDate != movie.showDate) ||
+        (goal.hall != null && goal.hall != (movie.hall ?? movie.rank))) {
+      return const [];
+    }
+    return goal.seats;
   }
 
-  List<String> get _allSeats => [
-    for (final r in _rows)
-      for (var n = 1; n <= _perRow; n++) '$r$n',
-  ];
+  Set<String> _soldSeats(String time) {
+    final movie = _b.movie!;
+    return _inventory.soldFor(
+      (movie: movie.title, date: movie.showDate, hall: movie.hall ?? movie.rank, time: time),
+      missionSeats: _missionSeats(time),
+    );
+  }
+
+  bool _sold(String seat) => _soldSeats(_b.time!).contains(seat);
+
+  List<String> get _allSeats => CinemaSeatInventory.allSeats;
 
   void _toggleSeat(String seat) {
     // 고른 자리를 풀거나, 다 고른 뒤 다른 자리로 바꾸면 실수로 센다.
@@ -237,12 +253,17 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
 
   /// 뒤쪽 줄부터 비어 있는 자리를 사람 수만큼 나란히 고른다(말로 "알아서 골라 줘").
   void _autoSeats() {
+    final targets = _missionSeats(_b.time!);
+    if (targets.isNotEmpty && targets.length == _b.people) {
+      _selectSeats(targets);
+      return;
+    }
     final free = <String>[];
     // 같은 줄, 통로 한쪽에서 이어진 자리를 우선한다.
     for (final row in _rows.reversed) {
       var adjacent = <String>[];
       for (var n = 1; n <= _perRow; n++) {
-        if (n == _perRow ~/ 2 + 1) adjacent = [];
+        if (n == CinemaSeatInventory.aisleAfter + 1) adjacent = [];
         final seat = '$row$n';
         if (_sold(seat)) {
           adjacent = [];
@@ -262,8 +283,7 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
   void _selectSeats(Iterable<String> seats) {
     // 이미 고른 자리를 말로 다른 자리로 바꾸면 실수로 센다.
     final next = seats.toList();
-    if (_b.seats.isNotEmpty &&
-        (_b.seats.length != next.length || !_b.seats.every(next.contains))) {
+    if (!_b.seats.every(next.contains)) {
       countMistake('좌석');
     }
     setState(() {
@@ -343,7 +363,7 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
     switch (step) {
       case 0:
         final movies = _movies ?? const <Movie>[];
-        final i = VoiceMatch.bestName(heard, [for (final m in movies) m.title]);
+        final i = matchCinemaMovieTitle(heard, [for (final m in movies) m.title]);
         if (i < 0) return false;
         _pickMovie(movies[i]);
         return true;
@@ -382,18 +402,32 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
         }
         return false;
       case 3:
-        if (VoiceMatch.hasAny(heard, ['알아서', '자동', '아무', '추천', '뒤쪽'])) {
-          _autoSeats();
+        final requested = cinemaSeatsFromSpeech(heard);
+        if (requested.isNotEmpty) {
+          for (final seat in requested) {
+            if (!_allSeats.contains(seat) || _sold(seat)) {
+              say('$seat 자리는 고를 수 없어요.');
+              return true;
+            }
+          }
+          if (requested.length > _b.people) {
+            say('인원에 맞게 자리를 ${_b.people}개까지 골라 주세요.');
+          } else if (requested.length == 1) {
+            _toggleSeat(requested.single);
+          } else {
+            // 말한 좌석을 우선하고, 인원이 넘치면 터치와 같이 이전 선택부터 푼다.
+            final seats = [
+              ..._b.seats.where((seat) => !requested.contains(seat)),
+              ...requested,
+            ];
+            _selectSeats(seats.length > _b.people
+                ? seats.skip(seats.length - _b.people)
+                : seats);
+          }
           return true;
         }
-        final seat = RegExp(r'([A-Fa-f])\s*(\d)').firstMatch(heard);
-        if (seat != null) {
-          final name = '${seat.group(1)!.toUpperCase()}${seat.group(2)}';
-          if (_allSeats.contains(name) && !_sold(name)) {
-            _toggleSeat(name);
-            return true;
-          }
-          say('$name 자리는 고를 수 없어요.');
+        if (VoiceMatch.hasAny(heard, ['알아서', '자동', '아무', '추천', '뒤쪽'])) {
+          _autoSeats();
           return true;
         }
         if (VoiceMatch.hasAny(heard, ['확인', '다음', '결제'])) {
@@ -451,7 +485,9 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
       ),
     ),
     3 => (
-      '앉을 자리를 ${_b.people}개 눌러 주세요.',
+      _missionSeats(_b.time!).isEmpty
+          ? '앉을 자리를 ${_b.people}개 눌러 주세요.'
+          : '미션 좌석을 선택해 주세요. ${_missionSeats(_b.time!).join(', ')}.',
       _seatBody(),
       ElevatedButton(
         onPressed: _b.seats.length == _b.people ? () => goTo(4) : null,
@@ -623,7 +659,6 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
 
   Widget _showtimeChoices() {
     final movie = _b.movie!;
-    final seats = _allSeats;
     final now = _now;
     Widget tiles(List<CinemaScreening> shows) => _CinemaGrid(
       minWidth: 144,
@@ -633,9 +668,7 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
           _ShowtimeTile(
             show: show,
             horizontal: _layout == CinemaLayout.filmList,
-            freeSeats: seats
-                .where((seat) => !_sold(seat, time: show.time))
-                .length,
+            freeSeats: _allSeats.length - _soldSeats(show.time).length,
             onTap: movie.canBook(show, now) ? () => _pickTime(show) : null,
           ),
       ],
@@ -768,7 +801,7 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
               ),
             ),
             for (var n = 1; n <= _perRow; n++) ...[
-              if (n == _perRow ~/ 2 + 1) const SizedBox(width: 12),
+              if (n == CinemaSeatInventory.aisleAfter + 1) const SizedBox(width: 12),
               Expanded(
                 child: _SeatButton(
                   name: '$row$n',
@@ -898,7 +931,7 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
       children: [
         MissionOutcome(
           grade: _grade,
-          answer: _b.answer,
+          answer: _b.answerFor(currentMission.value?.cinemaGoal),
           okText: '미션대로 예매했어요.',
           failText: '미션과 다르게 예매했어요.',
         ),

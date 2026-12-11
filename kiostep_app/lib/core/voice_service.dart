@@ -71,6 +71,7 @@ class DeviceVoiceService implements VoiceService {
   bool _ttsReady = false;
   bool? _sttReady;
   Completer<String?>? _listening;
+  Timer? _finalResultTimer;
   String _lastWords = '';
   String? _lastError;
 
@@ -215,13 +216,21 @@ class DeviceVoiceService implements VoiceService {
 
   void _onSttStatus(String status) {
     debugPrint('[음성 인식 상태] $status');
-    if (status == SpeechToText.doneStatus ||
-        status == SpeechToText.notListeningStatus) {
+    if (_listening == null) return;
+    if (status == SpeechToText.doneStatus) {
       _finish(_lastWords.isEmpty ? null : _lastWords);
+    } else if (status == SpeechToText.notListeningStatus) {
+      // Android는 마이크가 닫힌 뒤 마지막 단어를 보낼 수 있다.
+      // 최종 결과나 done이 오지 않는 기기에서만 마지막 중간 결과를 쓴다.
+      _finalResultTimer ??= Timer(SpeechToText.defaultFinalTimeout, () {
+        _finish(_lastWords.isEmpty ? null : _lastWords);
+      });
     }
   }
 
   void _finish(String? words) {
+    _finalResultTimer?.cancel();
+    _finalResultTimer = null;
     final c = _listening;
     if (c != null && !c.isCompleted) c.complete(words);
     _listening = null;
@@ -241,9 +250,12 @@ class DeviceVoiceService implements VoiceService {
     _listening = c;
     await _stt.listen(
       onResult: (r) {
-        _lastWords = r.recognizedWords;
-        onPartial?.call(_lastWords);
-        if (r.finalResult) _finish(_lastWords);
+        if (!identical(_listening, c)) return;
+        if (r.recognizedWords.isNotEmpty) {
+          _lastWords = r.recognizedWords;
+          onPartial?.call(_lastWords);
+        }
+        if (r.finalResult) _finish(_lastWords.isEmpty ? null : _lastWords);
       },
       listenOptions: SpeechListenOptions(
         localeId: _sttLocale,
