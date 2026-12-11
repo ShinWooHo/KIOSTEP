@@ -520,6 +520,8 @@ Mission generatedTrainMissionFromJson(Map<String, dynamic> json) {
         _ => null,
       },
       departBeforeHour: train['departBeforeHour'] as int?,
+      // "몇 시 이후"를 보내지 않는 예전 서버의 미션에는 그 조건이 없다.
+      departFromHour: train['departFromHour'] as int?,
       // 출발역을 보내지 않는 예전 서버의 미션은 서울에서 떠난다.
       departure: train['departure'] as String? ?? '서울',
       departTime: train['departTime'] as String?,

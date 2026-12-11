@@ -109,6 +109,48 @@ void main() {
     expect(wrong.reasons.single, contains('오전 9시 30분에 떠나는 열차'));
   });
 
+  test('낮 12시 이후 미션은 12시 정각 열차부터 맞고, 그 전 열차는 틀린다', () {
+    // 지금 서버가 보내는 모양: 낮 12시 전이면 departBeforeHour 12, 이후면 departFromHour 12.
+    final m = generatedTrainMissionFromJson({
+      ...json,
+      'goal': '모레 수원에서 부산 가는 낮 12시 이후에 떠나는 빠른 열차 표를 어른 1명 · 어린이 1명으로 사세요.',
+      'train': {
+        ...json['train'] as Map<String, dynamic>,
+        'departBeforeHour': null,
+        'departFromHour': 12,
+        'departTime': null,
+        'texts': ['수원에서 부산 가는 표', '모레 출발', '어른 1명 · 어린이 1명', '빠른 열차', '낮 12시 이후에 출발'],
+      },
+    });
+    expect(m.trainGoal!.departFromHour, 12);
+    expect(m.trainGoal!.departBeforeHour, isNull);
+    expect(m.steps.last, '낮 12시 이후에 출발');
+    for (final ok in ['12:00', '15:40', '22:10']) {
+      expect(gradeTrainMission(m, draft(departTime: ok), 120, today: today)!.success, isTrue, reason: ok);
+    }
+    final wrong = gradeTrainMission(m, draft(departTime: '11:59'), 120, today: today)!;
+    expect(wrong.success, isFalse);
+    expect(wrong.wrongSteps, ['열차']);
+    expect(wrong.reasons.single, '낮 12시 이후에 떠나는 열차를 골라야 해요. (고른 열차: 11:59)');
+  });
+
+  test('낮 12시 전 미션은 11시 59분 열차까지 맞다', () {
+    final m = generatedTrainMissionFromJson({
+      ...json,
+      'train': {
+        ...json['train'] as Map<String, dynamic>,
+        'departBeforeHour': 12,
+        'departFromHour': null,
+      },
+    });
+    expect(m.trainGoal!.departBeforeHour, 12);
+    expect(m.trainGoal!.departFromHour, isNull);
+    expect(gradeTrainMission(m, draft(departTime: '11:59'), 120, today: today)!.success, isTrue);
+    final wrong = gradeTrainMission(m, draft(departTime: '12:00'), 120, today: today)!;
+    expect(wrong.wrongSteps, ['열차']);
+    expect(wrong.reasons.single, '낮 12시 전에 떠나는 열차를 골라야 해요. (고른 열차: 12:00)');
+  });
+
   test('시각을 읽는 글', () {
     String? text(String t) =>
         TrainMissionGoal(arrival: '대전', dayOffset: 1, departTime: t).departTimeText;
