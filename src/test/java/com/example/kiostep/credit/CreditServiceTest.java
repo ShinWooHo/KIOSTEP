@@ -340,7 +340,8 @@ class CreditServiceTest {
                     String.valueOf(s.get("adults")), String.valueOf(s.get("teens")),
                     String.valueOf(s.get("seniors")));
             default -> String.join("|", (String) s.get("flightId"),
-                    s.get("seat") == null ? "-" : (String) s.get("seat"), String.valueOf(s.get("bags")));
+                    s.get("seat") == null ? "-" : (String) s.get("seat"), String.valueOf(s.get("bags")),
+                    (String) s.get("idMethod"));
         };
     }
 
@@ -386,6 +387,12 @@ class CreditServiceTest {
         assertThat(finish(id, f, null).credit()).isNull();
         GeneratedMissionResponse practice = extraMissionGenerator.generateAirport(id, false);
         assertThat(finish(id, practice, answerOf(practice)).credit()).isNull();
+        // 공항은 미션이 정한 본인 확인 방법(여권·예약번호·전자항공권)과 다르게 하면 안 된다.
+        GeneratedMissionResponse air = extraMissionGenerator.generateAirport(id, true);
+        String right = answerOf(air);
+        String otherMethod = right.endsWith("|passport") ? right.replace("|passport", "|booking")
+                : right.substring(0, right.lastIndexOf('|')) + "|passport";
+        assertThat(finish(id, air, otherMethod).credit()).isNull();
 
         assertThat(balance(id)).isZero();
     }

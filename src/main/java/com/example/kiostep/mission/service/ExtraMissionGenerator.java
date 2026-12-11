@@ -27,7 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
  * 정답은 "값|값|값" 한 줄 글로 남겨 두고, 앱이 보낸 '한 일'과 글자 그대로 견줘 크레딧을 준다(F-CR02).
  * - 패스트푸드: 가게|매장·포장|버거|세트 여부|사이드|음료  (세트가 이 업종의 특징이다)
  * - 영화관: 영화 제목|상영 시각|일반|청소년|경로             (상영작은 KOBIS 공공데이터)
- * - 공항: 편명|좌석 위치|부칠 짐 수                           (출발편은 인천공항 공공데이터)
+ * - 공항: 편명|좌석 위치|부칠 짐 수|본인 확인 방법           (출발편은 인천공항 공공데이터)
  * 앱의 메뉴(lib/data/extra_missions.dart)와 번호·이름이 같아야 한다.
  */
 @Service
@@ -217,18 +217,40 @@ public class ExtraMissionGenerator {
         texts.add(bags == 0 ? "부칠 짐 없음" : "부칠 짐 " + bags + "개");
         List<String> hints = new ArrayList<>();
         String airline = flight.airline().isBlank() ? "타실 항공사" : flight.airline();
-        hints.add("처음 화면의 항공사 목록에서 " + airline + " 단추를 누르고, 여권을 올려놓으세요.");
+        // 본인 확인은 여권·예약번호·전자항공권 번호 가운데 하나. 번호는 미션마다 새로 만든다.
+        String idMethod = ID_METHODS.get(random.nextInt(ID_METHODS.size()));
+        String bookingRef = bookingRef(random);
+        String eticketNo = eticketNo(flight.flightId(), random);
+        goal.append(switch (idMethod) {
+            case "booking" -> " 본인 확인은 예약번호로 하세요.";
+            case "eticket" -> " 본인 확인은 전자항공권 번호로 하세요.";
+            default -> " 본인 확인은 여권으로 하세요.";
+        });
+        texts.add(switch (idMethod) {
+            case "booking" -> "예약번호로 본인 확인";
+            case "eticket" -> "전자항공권 번호로 본인 확인";
+            default -> "여권으로 본인 확인";
+        });
+        hints.add("처음 화면의 항공사 목록에서 " + airline + " 단추를 누르고, " + switch (idMethod) {
+            case "booking" -> "\"예약번호로 찾기\"를 눌러 예약 확인증의 예약번호 6자리를 누르세요.";
+            case "eticket" -> "\"전자항공권 번호\"를 눌러 예약 확인증의 번호 13자리를 누르세요.";
+            default -> "여권을 올려놓으세요.";
+        });
         hints.add("예약 항공편에서 " + flight.flightId() + "편을 누르세요.");
         if (seatName != null) {
             hints.add("자리는 자동으로 정해져요. 창가는 양쪽 끝(A, F), 통로는 가운데 길 옆(C, D)이에요.");
         }
 
-        String answer = String.join("|", flight.flightId(), seat == null ? "-" : seat, String.valueOf(bags));
+        String answer = String.join("|", flight.flightId(), seat == null ? "-" : seat, String.valueOf(bags),
+                idMethod);
         Map<String, Object> spec = new LinkedHashMap<>();
         spec.put("flightId", flight.flightId());
         spec.put("destination", flight.destination());
         spec.put("seat", seat);
         spec.put("bags", bags);
+        spec.put("idMethod", idMethod);
+        spec.put("bookingRef", bookingRef);
+        spec.put("eticketNo", eticketNo);
         // 미션을 받은 뒤 그 편의 체크인이 끝나 목록에서 빠져도, 앱이 같은 편을 그대로 보여 줄 수 있게.
         spec.put("airline", flight.airline());
         spec.put("departTime", flight.departTime());
@@ -239,6 +261,37 @@ public class ExtraMissionGenerator {
         return save(AIRPORT, memberId, daily, flight.destination() + "행 체크인",
                 "비행기를 타러 공항에 왔어요.", goal.toString(), level,
                 new Integer[] {null, 240, 300}[level], hints, answer, spec, texts);
+    }
+
+    /** 공항 본인 확인 방법: 여권 올려놓기, 예약번호로 찾기, 전자항공권 번호. 앱과 이름이 같아야 한다. */
+    static final List<String> ID_METHODS = List.of("passport", "booking", "eticket");
+
+    /** 예약번호에 쓰는 글자. 헷갈리는 O·0, I·1은 뺀다(앱의 AirportBooking과 같다). */
+    private static final String REF_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+    /** 전자항공권 번호 앞 3자리(항공사 번호). 모르는 항공사면 아무 세 자리. */
+    private static final Map<String, String> TICKET_PREFIX = Map.of(
+            "KE", "180", "OZ", "988", "7C", "806", "LJ", "718",
+            "TW", "722", "BX", "982", "RS", "761");
+
+    /** 예약번호: 영문·숫자 6자리. */
+    static String bookingRef(ThreadLocalRandom random) {
+        StringBuilder ref = new StringBuilder();
+        for (int i = 0; i < 6; i++) {
+            ref.append(REF_CHARS.charAt(random.nextInt(REF_CHARS.length())));
+        }
+        return ref.toString();
+    }
+
+    /** 전자항공권 번호: 항공사 번호 3자리 + 숫자 10자리, 모두 13자리. */
+    static String eticketNo(String flightId, ThreadLocalRandom random) {
+        String code = flightId.length() >= 2 ? flightId.substring(0, 2) : "";
+        StringBuilder no = new StringBuilder(
+                TICKET_PREFIX.getOrDefault(code, String.valueOf(100 + random.nextInt(900))));
+        for (int i = 0; i < 10; i++) {
+            no.append(random.nextInt(10));
+        }
+        return no.toString();
     }
 
     /**
