@@ -205,10 +205,14 @@ public class ExtraMissionGenerator {
         int bags = level == 0 ? 0 : 1 + (level == 2 ? random.nextInt(2) : 0);
         String seatName = seat == null ? null : seat.equals("window") ? "창가 자리" : "통로 자리";
 
+        // 항공사 이름을 먼저 알려 준다. 편명(KE651)만으로는 어느 항공사 단추를 눌러야 할지 몰라
+        // 항공사를 하나하나 다 열어 봐야 한다.
+        String carrier = flight.airline().isBlank() ? "" : flight.airline() + " ";
         StringBuilder goal = new StringBuilder(
-                flight.destination() + " 가는 " + flight.flightId() + "편을 체크인하세요.");
+                flight.destination() + " 가는 " + carrier + flight.flightId() + "편을 체크인하세요.");
         List<String> texts = new ArrayList<>();
-        texts.add(flight.destination() + " 가는 " + flight.flightId() + "편");
+        if (!carrier.isEmpty()) texts.add(flight.airline() + " 단추 누르기");
+        texts.add(flight.destination() + " 가는 " + carrier + flight.flightId() + "편");
         if (seatName != null) {
             goal.append(" 자리는 ").append(seatName).append("로 고르고,");
             texts.add(seatName + " 고르기");
