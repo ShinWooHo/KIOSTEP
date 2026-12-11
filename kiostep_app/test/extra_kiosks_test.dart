@@ -398,6 +398,15 @@ void main() {
   });
 
   group('공항', () {
+    // 예약 확인증 번호는 원래 매번 바뀐다. 아래 시험들은 번호를 하나로 고정해 둔다.
+    setUp(
+      () => AirportBooking.pinned = const AirportBooking(
+        'K7Q2MX',
+        '1802345678901',
+      ),
+    );
+    tearDown(() => AirportBooking.pinned = null);
+
     testWidgets('항공사 → 여권 → 항공편 → 위험물 동의 → 창가 자리·짐 1개로 체크인하면 미션 성공', (
       tester,
     ) async {
@@ -584,6 +593,92 @@ void main() {
       final grade = gradeAirportMission(_mock('air2'), c, 30)!;
       expect(grade.success, isFalse); // 통로 자리를 골랐다
       expect(grade.wrongSteps, ['좌석']);
+    });
+
+    test('예약 확인증 번호는 매번 새로 만들고, 항공사 번호로 시작한다', () {
+      AirportBooking.pinned = null;
+      final made = [for (var i = 0; i < 20; i++) AirportBooking.random('KE')];
+      for (final b in made) {
+        expect(b.bookingRef, matches(RegExp(r'^[A-HJ-NP-Z2-9]{6}$')));
+        expect(b.eticketNo, matches(RegExp(r'^180\d{10}$')));
+      }
+      expect(made.map((b) => b.bookingRef).toSet().length, greaterThan(1));
+      expect(made.map((b) => b.eticketNo).toSet().length, greaterThan(1));
+    });
+
+    const byBooking = Mission(
+      id: 'ai-airport-2',
+      type: BusinessType.airport,
+      level: MissionLevel.easy,
+      title: '방콕행 체크인',
+      goal: '방콕 가는 KE651편을 체크인하세요. 본인 확인은 예약번호로 하세요.',
+      airportGoal: AirportGoal(
+        flightId: 'KE651',
+        destination: '방콕',
+        idMethod: 'booking',
+        booking: AirportBooking('QW3RTY', '1809876543210'),
+      ),
+    );
+
+    test('미션이 본인 확인 방법을 정하면 그 방법으로 해야 하고, 한 일에도 적는다', () {
+      final c = CheckIn()
+        ..flight = builtinFlights.firstWhere((f) => f.flightId == 'KE651')
+        ..idMethod = 'passport';
+      final grade = gradeAirportMission(byBooking, c, 30)!;
+      expect(grade.success, isFalse);
+      expect(grade.wrongSteps, ['본인 확인']);
+      expect(c.answerFor(byBooking.airportGoal!), 'KE651|-|0|passport');
+      c.idMethod = 'booking';
+      expect(gradeAirportMission(byBooking, c, 30)!.success, isTrue);
+      expect(c.answerFor(byBooking.airportGoal!), 'KE651|-|0|booking');
+    });
+
+    testWidgets('서버 미션의 예약번호가 확인증에 나오고, 그 번호로 찾으면 미션 성공', (tester) async {
+      AirportBooking.pinned = null;
+      await open(tester, const AirportKiosk(), mission: byBooking);
+      await tap(tester, find.text('대한항공'));
+      await tap(tester, find.text('예약번호로 찾기'));
+      expect(find.textContaining('QW3RTY'), findsOneWidget);
+      expect(find.textContaining('180-9876543210'), findsOneWidget);
+      for (final ch in 'QW3RTY'.split('')) {
+        await tap(tester, find.byKey(ValueKey('key-$ch')));
+      }
+      await tap(tester, find.text('예약 찾기'));
+      await tap(tester, find.text('KE651'));
+      await tap(tester, find.text('확인했어요 (동의)'));
+      await tap(tester, find.textContaining('· 확인'));
+      await tap(tester, find.text('부칠 짐 없음 · 다음'));
+      await tap(tester, find.text('탑승권 출력'));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text('🎉 미션 성공!'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('서버가 보낸 본인 확인 방법과 예약 확인증 번호를 읽는다', () {
+      final m = generatedExtraMissionFromJson(BusinessType.airport, {
+        'id': 'ai-airport-179600000099',
+        'title': '방콕행 체크인',
+        'situation': '비행기를 타러 공항에 왔어요.',
+        'goal': '방콕 가는 KE651편을 체크인하세요.',
+        'level': 'easy',
+        'hints': <String>[],
+        'extra': {
+          'spec': {
+            'flightId': 'KE651',
+            'destination': '방콕',
+            'seat': null,
+            'bags': 0,
+            'idMethod': 'eticket',
+            'bookingRef': 'AB2CD3',
+            'eticketNo': '1801234567890',
+          },
+          'texts': <String>[],
+        },
+      });
+      expect(m.airportGoal!.idMethod, 'eticket');
+      expect(m.airportGoal!.booking!.bookingRef, 'AB2CD3');
+      expect(m.airportGoal!.booking!.eticketNo, '1801234567890');
     });
   });
 

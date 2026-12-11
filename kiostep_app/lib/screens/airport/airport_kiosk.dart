@@ -33,11 +33,6 @@ const _givenName = 'GILDONG';
 /// 여권 대신 예약을 찾는 방법. 실제 키오스크처럼 예약 확인증(e-티켓)의 번호를 누른다.
 enum _Lookup { booking, eticket }
 
-/// 연습용 예약 확인증에 적힌 번호(같은 승객 HONG GILDONG의 예약).
-/// 예약번호는 영문·숫자 6자리, 전자항공권 번호는 숫자 13자리다.
-const _bookingRef = 'K7Q2MX';
-const _eticketNo = '1802345678901';
-
 /// 전자항공권 번호는 앞 3자리(항공사 번호) 뒤에 줄표를 넣어 보여 준다.
 String _eticketText(String digits) => digits.length <= 3
     ? digits
@@ -120,6 +115,13 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
 
   /// 여권 대신 번호로 예약을 찾는 중이면 그 방법. null이면 여권 스캔 화면이다.
   _Lookup? _lookup;
+
+  /// 손님(HONG GILDONG)이 들고 온 예약 확인증의 번호.
+  /// 서버 미션이면 미션이 정한 번호, 아니면 항공사를 고를 때마다 새로 만든다.
+  AirportBooking _booking =
+      currentMission.value?.airportGoal?.booking ?? AirportBooking.random();
+  String get _bookingRef => _booking.bookingRef;
+  String get _eticketNo => _booking.eticketNo;
 
   /// 지금까지 누른 번호.
   String _typed = '';
@@ -394,6 +396,10 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
       _scanned = false;
       _lookup = null;
       _c.flight = null;
+      _c.idMethod = null;
+      _booking =
+          currentMission.value?.airportGoal?.booking ??
+          AirportBooking.random(code);
     });
     goTo(1);
   }
@@ -490,6 +496,12 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
   }
 
   void _confirmPassport() {
+    // 번호를 누르는 화면에서 왔으면 그 번호로, 아니면 여권으로 본인 확인을 한 것이다.
+    _c.idMethod = switch (_lookup) {
+      _Lookup.booking => 'booking',
+      _Lookup.eticket => 'eticket',
+      null => 'passport',
+    };
     say(
       _t(
         '예약을 찾았어요. 타실 항공편을 골라 주세요.',

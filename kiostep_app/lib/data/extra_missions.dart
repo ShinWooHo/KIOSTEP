@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart' show Color;
 
 import 'mission_models.dart';
@@ -635,13 +637,64 @@ class CheckIn {
   /// 부칠 수 없는 물건 안내를 읽고 확인했는지.
   bool agreed = false;
 
+  /// 본인 확인을 한 방법(passport / booking / eticket). 아직 안 했으면 null.
+  String? idMethod;
+
   /// 서버에 보내는 '한 일'. 미션이 자리를 정하지 않았으면 자리는 "-"로 적는다.
-  /// 편명|좌석 위치|부칠 짐 수
+  /// 편명|좌석 위치|부칠 짐 수, 미션이 본인 확인 방법을 정했으면 뒤에 |방법.
   String answerFor(AirportGoal goal) => [
     flight?.flightId ?? '',
     goal.seat == null ? '-' : (seat == null ? '' : seatKind(seat!)),
     bags,
+    if (goal.idMethod != null) idMethod ?? '',
   ].join('|');
+}
+
+/// 본인 확인 방법 이름.
+String idMethodName(String method) => switch (method) {
+  'booking' => '예약번호',
+  'eticket' => '전자항공권 번호',
+  _ => '여권',
+};
+
+/// 예약 확인증(e-티켓)에 적힌 번호. 예약번호는 영문·숫자 6자리, 전자항공권 번호는 숫자 13자리.
+class AirportBooking {
+  const AirportBooking(this.bookingRef, this.eticketNo);
+
+  final String bookingRef;
+  final String eticketNo;
+
+  /// 헷갈리는 글자(O·0, I·1)는 뺀다. 서버(ExtraMissionGenerator)와 같다.
+  static const _refChars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+  /// 전자항공권 번호 앞 3자리(항공사 번호). 모르는 항공사면 아무 세 자리.
+  static const _ticketPrefix = {
+    'KE': '180',
+    'OZ': '988',
+    '7C': '806',
+    'LJ': '718',
+    'TW': '722',
+    'BX': '982',
+    'RS': '761',
+  };
+
+  /// 테스트에서 번호를 고정할 때 쓴다. null이면 매번 새로 만든다.
+  static AirportBooking? pinned;
+
+  static final Random _random = Random();
+
+  /// 연습할 때마다 새 예약 확인증 번호를 만든다. [airline]은 편명 앞 두 글자(KE 등).
+  static AirportBooking random([String? airline]) {
+    final fixed = pinned;
+    if (fixed != null) return fixed;
+    final ref = [
+      for (var i = 0; i < 6; i++) _refChars[_random.nextInt(_refChars.length)],
+    ].join();
+    final prefix =
+        _ticketPrefix[airline] ?? '${100 + _random.nextInt(900)}';
+    final rest = [for (var i = 0; i < 10; i++) _random.nextInt(10)].join();
+    return AirportBooking(ref, '$prefix$rest');
+  }
 }
 
 /// 공항 미션 정답.
@@ -652,10 +705,18 @@ class AirportGoal {
     this.seat,
     this.bags = 0,
     this.flight,
+    this.idMethod,
+    this.booking,
   });
 
   final String flightId;
   final String destination;
+
+  /// 본인 확인을 해야 하는 방법(passport / booking / eticket). 아무 방법이나 괜찮으면 null.
+  final String? idMethod;
+
+  /// 서버가 미션마다 만든 예약 확인증 번호. 앱에 넣어 둔 미션이면 null(키오스크가 새로 만든다).
+  final AirportBooking? booking;
 
   /// 서버가 미션을 만들 때 고른 그 편(항공사·출발 시각·탑승구). 앱에 넣어 둔 미션이면 null.
   /// 미션을 받은 뒤 그 편의 체크인이 끝나 오늘 목록에서 빠져도 같은 편을 보여 줄 때 쓴다.
@@ -677,6 +738,13 @@ MissionGrade? gradeAirportMission(Mission mission, CheckIn c, int sec) {
       '${goal.destination} 가는 ${goal.flightId}편을 골라야 해요. (고른 편: ${c.flight?.flightId ?? '없음'})',
     );
     wrong.add('항공편');
+  }
+  if (goal.idMethod != null && c.idMethod != goal.idMethod) {
+    reasons.add(
+      '본인 확인은 ${idMethodName(goal.idMethod!)}(으)로 해야 해요.'
+      '${c.idMethod == null ? '' : ' (한 방법: ${idMethodName(c.idMethod!)})'}',
+    );
+    wrong.add('본인 확인');
   }
   if (goal.seat != null && (c.seat == null || seatKind(c.seat!) != goal.seat)) {
     reasons.add(

@@ -405,6 +405,13 @@ Mission generatedExtraMissionFromJson(
             destination: spec['destination'] as String,
             seat: spec['seat'] as String?,
             bags: spec['bags'] as int? ?? 0,
+            idMethod: spec['idMethod'] as String?,
+            booking: spec['bookingRef'] == null || spec['eticketNo'] == null
+                ? null
+                : AirportBooking(
+                    spec['bookingRef'] as String,
+                    spec['eticketNo'] as String,
+                  ),
             flight: spec['departTime'] == null
                 ? null
                 : Flight(
