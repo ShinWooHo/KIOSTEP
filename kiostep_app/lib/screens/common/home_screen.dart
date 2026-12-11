@@ -347,6 +347,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     NotebookPaper(
                       pageId: _today?.id,
+                      loadingNextPage: _loadingMission,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [

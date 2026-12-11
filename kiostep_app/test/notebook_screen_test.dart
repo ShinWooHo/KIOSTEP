@@ -7,6 +7,52 @@ import 'package:kiostep_app/widgets/notebook_paper.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('짧은 다음 장이 도착해도 읽던 장의 버튼이 먼저 잘리지 않는다', (tester) async {
+    Future<void> showPage(
+      String id,
+      double height, {
+      bool loading = false,
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 360,
+              child: NotebookPaper(
+                pageId: id,
+                loadingNextPage: loading,
+                child: SizedBox(
+                  height: height,
+                  child: Text(loading ? '불러오는 중' : id),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final notebook = find.byType(NotebookPaper);
+    await showPage('첫 장', 360);
+    final oldHeight = tester.getSize(notebook).height;
+    await showPage('첫 장', 340, loading: true);
+    expect(tester.getSize(notebook).height, oldHeight);
+    await showPage('다음 장', 210);
+    await tester.pump(const Duration(milliseconds: 224));
+    expect(tester.getSize(notebook).height, oldHeight);
+    expect(find.text('불러오는 중'), findsNothing);
+    expect(find.text('첫 장'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 288));
+    final midHeight = tester.getSize(notebook).height;
+    await tester.pumpAndSettle();
+    final newHeight = tester.getSize(notebook).height;
+    expect(midHeight, greaterThan(newHeight));
+    expect(midHeight, lessThan(oldHeight));
+    expect(oldHeight - newHeight, 150);
+    expect(find.text('첫 장'), findsNothing);
+  });
+
   testWidgets('큰 글씨로 연습 중 설정을 열어도 돌아오면 가게 테마가 유지된다', (tester) async {
     voice = FakeVoiceService();
     tester.view.devicePixelRatio = 1;

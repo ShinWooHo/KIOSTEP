@@ -1,12 +1,20 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:material_ui/material_ui.dart';
 
 /// 새 미션이 준비되면 제본된 노트의 오른쪽 가장자리부터 한 장을 넘긴다.
 class NotebookPaper extends StatefulWidget {
-  const NotebookPaper({super.key, required this.pageId, required this.child});
+  const NotebookPaper({
+    super.key,
+    required this.pageId,
+    this.loadingNextPage = false,
+    required this.child,
+  });
 
   final String? pageId;
+  final bool loadingNextPage;
   final Widget child;
 
   static const paper = Color(0xFFFFFCF4);
@@ -22,16 +30,15 @@ class NotebookPaper extends StatefulWidget {
 
 class _NotebookPaperState extends State<NotebookPaper>
     with SingleTickerProviderStateMixin {
-  late final _turn =
-      AnimationController(
-        vsync: this,
-        duration: const Duration(milliseconds: 520),
-      )..addStatusListener((status) {
-        if (status == AnimationStatus.completed) {
-          setState(() => _previous = null);
-        }
-      });
+  static const _duration = Duration(milliseconds: 640);
+  late final _turn = AnimationController(vsync: this, duration: _duration)
+    ..addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        setState(() => _previous = null);
+      }
+    });
   Widget? _previous;
+  Widget? _beforeLoading;
 
   @override
   void didChangeDependencies() {
@@ -45,12 +52,25 @@ class _NotebookPaperState extends State<NotebookPaper>
   @override
   void didUpdateWidget(NotebookPaper oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.pageId != null &&
-        oldWidget.pageId != widget.pageId &&
-        !MediaQuery.disableAnimationsOf(context)) {
-      _previous = oldWidget.child;
-      _turn.forward(from: 0);
+    if (oldWidget.pageId == widget.pageId) {
+      if (widget.loadingNextPage && !oldWidget.loadingNextPage) {
+        _beforeLoading = oldWidget.child;
+      } else if (!widget.loadingNextPage) {
+        _beforeLoading = null;
+      }
+      return;
     }
+    if (oldWidget.pageId != null &&
+        widget.pageId != null &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      // 응답 대기 중 표시된 스피너 대신, 읽던 장을 그대로 넘긴다.
+      _previous = _beforeLoading ?? oldWidget.child;
+      _turn.forward(from: 0);
+    } else {
+      _turn.stop();
+      _previous = null;
+    }
+    _beforeLoading = null;
   }
 
   @override
@@ -62,7 +82,8 @@ class _NotebookPaperState extends State<NotebookPaper>
   @override
   Widget build(BuildContext context) {
     final previous = _previous;
-    final current = _RuledSheet(child: widget.child);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final current = Padding(padding: _contentPadding, child: widget.child);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: const Color(0xFF626A80),
@@ -79,48 +100,79 @@ class _NotebookPaperState extends State<NotebookPaper>
         padding: const EdgeInsets.only(left: 3, right: 2, bottom: 4),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(5),
-          child: IgnorePointer(
-            ignoring: previous != null,
-            child: ExcludeFocus(
-              excluding: previous != null,
-              child: MediaQuery.disableAnimationsOf(context)
-                  ? current
-                  : AnimatedSize(
-                      duration: const Duration(milliseconds: 180),
-                      alignment: Alignment.topLeft,
-                      child: Stack(
-                        alignment: Alignment.topLeft,
-                        children: [
-                          current,
-                          if (previous != null)
-                            ExcludeSemantics(
-                              child: AnimatedBuilder(
-                                animation: _turn,
-                                child: TickerMode(
-                                  enabled: false,
-                                  child: RepaintBoundary(
-                                    child: _RuledSheet(child: previous),
+          child: CustomPaint(
+            painter: const _PaperPainter(),
+            foregroundPainter: const _BindingPainter(),
+            child: IgnorePointer(
+              ignoring: previous != null,
+              child: ExcludeFocus(
+                excluding: previous != null,
+                child: Stack(
+                  children: [
+                    AnimatedBuilder(
+                      animation: _turn,
+                      child: reduceMotion
+                          ? current
+                          : AnimatedSize(
+                              duration: const Duration(milliseconds: 180),
+                              alignment: Alignment.topLeft,
+                              child: current,
+                            ),
+                      builder: (context, page) {
+                        double? progress;
+                        if (!reduceMotion) {
+                          if (previous != null) {
+                            progress = _turn.value;
+                          } else if (_beforeLoading != null) {
+                            progress = 0;
+                          }
+                        }
+                        return _PageExtent(progress: progress, child: page!);
+                      },
+                    ),
+                    if (previous != null)
+                      Positioned.fill(
+                        child: ExcludeSemantics(
+                          child: LayoutBuilder(
+                            builder: (context, constraints) => AnimatedBuilder(
+                              animation: _turn,
+                              child: TickerMode(
+                                enabled: false,
+                                child: RepaintBoundary(
+                                  child: CustomPaint(
+                                    painter: const _PaperPainter(),
+                                    child: OverflowBox(
+                                      alignment: Alignment.topLeft,
+                                      minHeight: 0,
+                                      maxHeight: double.infinity,
+                                      child: Padding(
+                                        padding: _contentPadding,
+                                        child: previous,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                                builder: (context, sheet) {
-                                  final fold = _PageFold(
-                                    Curves.easeInOutCubic.transform(
-                                      _turn.value,
-                                    ),
-                                  );
-                                  return CustomPaint(
-                                    foregroundPainter: fold,
-                                    child: ClipPath(
-                                      clipper: _TurnClipper(fold),
-                                      child: sheet,
-                                    ),
-                                  );
-                                },
                               ),
+                              builder: (context, sheet) {
+                                final fold = _PageFold(
+                                  constraints.biggest,
+                                  Curves.easeInOutSine.transform(_turn.value),
+                                );
+                                return CustomPaint(
+                                  foregroundPainter: _FoldPainter(fold),
+                                  child: ClipPath(
+                                    clipper: _TurnClipper(fold),
+                                    child: sheet,
+                                  ),
+                                );
+                              },
                             ),
-                        ],
+                          ),
+                        ),
                       ),
-                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -129,91 +181,190 @@ class _NotebookPaperState extends State<NotebookPaper>
   }
 }
 
-class _RuledSheet extends StatelessWidget {
-  const _RuledSheet({required this.child});
-  final Widget child;
+const _contentPadding = EdgeInsets.fromLTRB(35, 22, 16, 20);
+
+/// 두 미션의 글 길이가 다를 때도 노트의 높이를 페이지 넘김 시간에 맞춘다.
+class _PageExtent extends SingleChildRenderObjectWidget {
+  const _PageExtent({required this.progress, required super.child});
+  final double? progress;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
-    painter: const _PaperPainter(),
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(35, 22, 16, 20),
-      child: child,
-    ),
-  );
+  _RenderPageExtent createRenderObject(BuildContext context) =>
+      _RenderPageExtent(progress);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderPageExtent renderObject,
+  ) {
+    renderObject.progress = progress;
+  }
 }
 
-/// 위·아래 끝이 다른 속도로 지나가면서 일어나는 종이의 접힌 면과 그림자.
-class _PageFold extends CustomPainter {
-  const _PageFold(this.progress);
-  final double progress;
+class _RenderPageExtent extends RenderProxyBox {
+  _RenderPageExtent(this._progress);
+  double? _progress, _lastHeight, _startHeight;
 
-  double tilt(Size size) =>
-      math.min(52.0, size.width * .16) * math.sin(math.pi * progress);
-  double middle(Size size) => size.width * (1 - progress);
+  set progress(double? value) {
+    if (_progress == value) return;
+    if (value != null && (_progress == null || value < _progress!)) {
+      _startHeight = _lastHeight;
+    }
+    _progress = value;
+    markNeedsLayout();
+  }
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (progress <= 0 || progress >= 1) return;
-    final x = middle(size);
-    final slant = tilt(size);
-    final width = slant * .85;
-    final top = Offset(x + slant, 0);
-    final bottom = Offset(x - slant, size.height);
-    final fold = Path()
-      ..moveTo(top.dx - width, 0)
-      ..lineTo(top.dx, 0)
-      ..lineTo(bottom.dx, size.height)
-      ..lineTo(bottom.dx - width, size.height)
-      ..close();
-    final shade = Paint()
-      ..shader = const LinearGradient(
-        colors: [Color(0x37786E60), Color(0xFFFFFDF5), Color(0xFFE4DDCD)],
-        stops: [0, .45, 1],
-      ).createShader(Rect.fromLTRB(x - width, 0, x, size.height));
-    // 기울어진 접힘선을 따라 음영도 같은 각도로 흐르게 한다.
-    canvas.save();
-    canvas.clipPath(fold);
-    canvas.transform(
-      (Matrix4.identity()
-            ..setEntry(0, 1, -2 * slant / size.height)
-            ..setEntry(0, 3, slant))
-          .storage,
-    );
-    canvas.drawRect(Rect.fromLTWH(x - width, 0, width, size.height), shade);
-    canvas.restore();
-    canvas.drawLine(
-      top,
-      bottom,
-      Paint()
-        ..color = const Color(0x657F7569)
-        ..strokeWidth = 2.5
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
-    );
+  Size _pageSize(Size target, BoxConstraints constraints) {
+    final progress = _progress;
+    final from = _startHeight;
+    if (progress == null || from == null) return target;
+    // 이전 버튼 위로 종이가 지나간 뒤에만 높이를 줄인다. 커질 때는 새 장이 드러나며 펼쳐진다.
+    final curve = target.height < from
+        ? const Interval(.64, 1, curve: Curves.easeInOutSine)
+        : Curves.easeInOutSine;
+    final height = ui.lerpDouble(
+      from,
+      target.height,
+      curve.transform(progress),
+    )!;
+    return constraints.constrain(Size(target.width, height));
   }
 
   @override
-  bool shouldRepaint(_PageFold oldDelegate) => progress != oldDelegate.progress;
+  void performLayout() {
+    super.performLayout();
+    size = _pageSize(size, constraints);
+    _lastHeight = size.height;
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) =>
+      _pageSize(super.computeDryLayout(constraints), constraints);
+}
+
+/// 우하단에서 출발한 접힘선이 왼쪽 제본에 가까워지며 수직으로 선다.
+class _PageFold {
+  _PageFold(this.size, this.progress);
+
+  final Size size;
+  final double progress;
+  late final angle = math.atan2(size.width * .52, size.height) * (1 - progress);
+  late final normal = Offset(math.cos(angle), math.sin(angle));
+  late final ridge =
+      (normal.dx * size.width + normal.dy * size.height) * (1 - progress);
+  late final radius =
+      math.min(26.0, size.width * .065) * math.sin(math.pi * progress);
+
+  double distance(Offset p) => normal.dx * p.dx + normal.dy * p.dy - ridge;
+
+  /// 접힘선의 양쪽을 같은 교점으로 나눠 앞면과 뒷면이 벌어지지 않게 한다.
+  List<Offset> half({required bool lifted}) {
+    final rect = Offset.zero & size;
+    final corners = [
+      rect.topLeft,
+      rect.topRight,
+      rect.bottomRight,
+      rect.bottomLeft,
+    ];
+    final points = <Offset>[];
+    var a = corners.last;
+    for (final b in corners) {
+      final da = distance(a), db = distance(b);
+      if ((da > 0) != (db > 0)) {
+        points.add(Offset.lerp(a, b, da / (da - db))!);
+      }
+      if ((db > 0) == lifted) points.add(b);
+      a = b;
+    }
+    return points;
+  }
+
+  // 접힘선 가까이에서는 종이가 세워져 뒷면의 줄 간격도 좁아진다.
+  Offset project(Offset p) {
+    final d = math.max(0.0, distance(p));
+    final bend = radius < .001 ? 0.0 : radius * (1 - math.exp(-d / radius));
+    return p - normal * (d + .76 * (d - bend));
+  }
+
+  void addBentEdge(Path path, Offset from, Offset to) {
+    final segments = ((to - from).distance / 24).ceil().clamp(1, 40);
+    for (var i = 1; i <= segments; i++) {
+      final p = project(Offset.lerp(from, to, i / segments)!);
+      path.lineTo(p.dx, p.dy);
+    }
+  }
 }
 
 class _TurnClipper extends CustomClipper<Path> {
   const _TurnClipper(this.fold);
   final _PageFold fold;
+
   @override
-  Path getClip(Size size) {
-    final x = fold.middle(size);
-    final t = fold.tilt(size);
-    return Path()
-      ..moveTo(0, 0)
-      ..lineTo(x + t, 0)
-      ..lineTo(x - t, size.height)
-      ..lineTo(0, size.height)
-      ..close();
+  Path getClip(Size size) => Path()..addPolygon(fold.half(lifted: false), true);
+
+  @override
+  bool shouldReclip(_TurnClipper old) =>
+      old.fold.progress != fold.progress || old.fold.size != fold.size;
+}
+
+class _FoldPainter extends CustomPainter {
+  const _FoldPainter(this.fold);
+  final _PageFold fold;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (fold.progress <= 0 || fold.progress >= 1 || size.isEmpty) return;
+    final lifted = fold.half(lifted: true);
+    if (lifted.length < 3 || fold.radius < .02) return;
+    final start = fold.project(lifted.last);
+    final back = Path()..moveTo(start.dx, start.dy);
+    var last = lifted.last;
+    for (final p in lifted) {
+      fold.addBentEdge(back, last, p);
+      last = p;
+    }
+    back.close();
+    final crest = fold.normal * fold.ridge;
+    final paper = Paint()
+      ..shader = ui.Gradient.linear(
+        crest - fold.normal * (fold.radius * 2.6),
+        crest,
+        const [
+          Color(0xFFF6F2E7),
+          Color(0xFFE6E0D3),
+          Color(0xFFFCFAF2),
+          Color(0xFFD3CCBC),
+        ],
+        const [0, .49, .84, 1],
+      );
+    canvas.drawShadow(back, const Color(0x70504940), fold.radius * .24, false);
+    canvas.drawPath(back, paper);
+
+    // 앞면과 같은 간격의 줄이 접힌 모서리를 따라 반대쪽으로 휜다.
+    canvas.save();
+    canvas.clipPath(back);
+    final lines = Path();
+    for (double y = 38; y < size.height; y += 30) {
+      final x = (fold.ridge - y * fold.normal.dy) / fold.normal.dx;
+      if (x >= size.width) continue;
+      final a = Offset(math.max(0, x), y);
+      final p = fold.project(a);
+      lines.moveTo(p.dx, p.dy);
+      fold.addBentEdge(lines, a, Offset(size.width, y));
+    }
+    canvas.drawPath(
+      lines,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = const Color(0x478F9D9B)
+        ..strokeWidth = .75,
+    );
+    canvas.restore();
   }
 
   @override
-  bool shouldReclip(_TurnClipper oldClipper) =>
-      fold.progress != oldClipper.fold.progress;
+  bool shouldRepaint(_FoldPainter old) =>
+      old.fold.progress != fold.progress || old.fold.size != fold.size;
 }
 
 /// 노트에서 뜯어낸 메뉴 메모. 같은 종이에 속하는 조작은 한 묶음으로 둔다.
@@ -282,6 +433,20 @@ class _PaperPainter extends CustomPainter {
     paint.color = const Color(0xFFE9C2BE);
     canvas.drawLine(const Offset(27, 0), Offset(27, size.height), paint);
 
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_PaperPainter oldDelegate) => false;
+}
+
+// 제본과 책갈피는 책 위에 그대로 남는다.
+class _BindingPainter extends CustomPainter {
+  const _BindingPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint();
     // 책등 안쪽의 음영, 펀칭 자국과 납작한 금속 링.
     final gutter = Rect.fromLTWH(0, 0, 17, size.height);
     paint.shader = const LinearGradient(
@@ -318,9 +483,8 @@ class _PaperPainter extends CustomPainter {
       ..relativeLineTo(-7, 5)
       ..close();
     canvas.drawPath(ribbon, Paint()..color = const Color(0xFF9986AF));
-    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_PaperPainter oldDelegate) => false;
+  bool shouldRepaint(_BindingPainter oldDelegate) => false;
 }
