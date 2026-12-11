@@ -281,7 +281,7 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
     ),
   );
 
-  /// 통계를 사진 보고서로 만들어 카카오톡 등으로 보내는 화면.
+  /// 통계를 PDF 보고서로 만들어 카카오톡 등으로 보내는 화면.
   void _showReport() => Navigator.of(context).push(
     MaterialPageRoute(
       builder: (_) => MissionReportScreen(repository: widget.repository),

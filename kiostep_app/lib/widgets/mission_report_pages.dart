@@ -6,7 +6,7 @@ import '../data/mission_models.dart';
 import '../data/mission_report.dart';
 import '../data/mission_repository.dart';
 
-/// 보고서 한 쪽의 가로 길이(논리 픽셀). 사진으로 만들 때 3배로 키워 1080픽셀이 된다.
+/// 요약 한 장의 가로 길이(논리 픽셀). 화면 너비에 맞춰 줄이거나 키워 보여 준다.
 const double reportPageWidth = 360;
 
 const _ink = Color(0xFF242D43);
@@ -38,7 +38,7 @@ String _whenText(DateTime t) {
 }
 
 /// 보고서 한 쪽의 틀: 흰 종이, 맨 위 파란 머리, 맨 아래 꼬리.
-/// 사진으로 만들었을 때 늘 같은 모양이 되도록 글씨 크기 설정을 따르지 않는다.
+/// 어느 휴대폰에서나 같은 모양이 되도록 글씨 크기 설정을 따르지 않는다.
 class _ReportSheet extends StatelessWidget {
   const _ReportSheet({
     required this.report,
@@ -312,7 +312,7 @@ class ReportSummaryPage extends StatelessWidget {
     return _ReportSheet(
       report: r,
       heading: '${r.name} 님의 연습 결과',
-      page: '1 / 3',
+      page: '요약 1',
       children: [
         Container(
           margin: const EdgeInsets.only(bottom: 12),
@@ -538,7 +538,7 @@ class ReportTrendPage extends StatelessWidget {
     return _ReportSheet(
       report: r,
       heading: '시간 변화와 추천',
-      page: '2 / 3',
+      page: '요약 2',
       children: [
         _Section(
           title: '걸린 시간 변화',
@@ -740,7 +740,7 @@ class ReportMissionsPage extends StatelessWidget {
     return _ReportSheet(
       report: r,
       heading: '미션별 기록',
-      page: '3 / 3',
+      page: '요약 3',
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 8),

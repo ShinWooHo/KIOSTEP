@@ -42,6 +42,7 @@ dependencies:
   shared_preferences: 2.5.6
   camera: ^0.12.2
   share_plus: ^13.3.1
+  pdf: ^3.11.3
 
 dev_dependencies:
   flutter_test:
@@ -79,6 +80,8 @@ flutter:
     - assets/illustrations/categories/
     - assets/illustrations/scenes/
     - assets/illustrations/modes/
+    # 미션 통계 PDF 보고서에 넣는 한글 글꼴(Noto Sans KR, SIL OFL 1.1).
+    - assets/fonts/
 
   # To add assets to your application, add an assets section, like this:
   # assets:
