@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:kiostep_app/classic/screens/common/credit_shop_screen.dart' as classic;
+import 'package:kiostep_app/core/app_settings.dart';
 
 import '../../core/format.dart';
 import '../../data/credit_repository.dart';
@@ -207,6 +209,8 @@ class _CreditShopScreenState extends State<CreditShopScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 예전 화면을 고른 사람에게는 lib/classic의 같은 화면을 보여 준다.
+    if (useClassicUi(context)) return classic.CreditShopScreen(memberId: widget.memberId, ageVerified: widget.ageVerified, repository: widget.repository, onAgeVerificationChanged: widget.onAgeVerificationChanged);
     final balance = _balance;
     final products = _products;
     final Widget body;

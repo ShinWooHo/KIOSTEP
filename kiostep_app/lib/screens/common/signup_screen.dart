@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:material_ui/material_ui.dart';
+import '../../widgets/start_preferences.dart';
+import 'package:kiostep_app/classic/screens/common/signup_screen.dart' as classic;
+import 'package:kiostep_app/core/app_settings.dart';
 
 import '../../data/auth_repository.dart';
 import '../../data/face_repository.dart';
@@ -143,6 +146,9 @@ class _SignupScreenState extends State<SignupScreen> {
         takePhoto: widget.takePhoto,
       );
       if (!mounted) return;
+      // 본인 확인 뒤, 소리 안내와 화면 모양(새 화면 / 직관적인 화면)을 고른다.
+      await askStartPreferences(context);
+      if (!mounted) return;
       // 가입한 회원으로 바로 로그인해 둔다. 다시 아이디와 비밀번호를 적지 않아도 된다.
       AuthRepository.current = verified ? member.withAgeVerified() : member;
       final credit = verified
@@ -187,6 +193,8 @@ class _SignupScreenState extends State<SignupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 예전 화면을 고른 사람에게는 lib/classic의 같은 화면을 보여 준다.
+    if (useClassicUi(context)) return classic.SignupScreen(repository: widget.repository, faceRepository: widget.faceRepository, takePhoto: widget.takePhoto);
     return NotebookTheme(
       child: KioskScaffold(
         title: '회원가입',

@@ -5,6 +5,13 @@ import 'package:material_ui/material_ui.dart';
 /// 글씨 크기를 바꾸면 main.dart의 MediaQuery textScaler에 반영되어
 /// 모든 화면의 글씨가 함께 커지거나 작아집니다.
 class AppSettings extends ChangeNotifier {
+  AppSettings({bool classicUi = false}) : _classicUi = classicUi {
+    classicNow = classicUi;
+  }
+
+  /// 지금 쓰는 화면 모양. 위젯 트리 밖(문맥이 없는 곳)에서 읽을 때 쓴다.
+  static bool classicNow = false;
+
   /// 선택 가능한 글씨 크기 단계. (라벨, 배율)
   static const List<(String, double)> textScaleOptions = [
     ('보통', 1.0),
@@ -24,6 +31,18 @@ class AppSettings extends ChangeNotifier {
   static const double maxVoiceRate = 0.7;
   double _voiceVolume = 1.0;
   double _voiceRate = 0.45;
+
+  /// 화면 모양. false면 기본(새 화면), true면 어르신께 익숙한 예전 파란 화면.
+  /// 회원가입 끝에 "직관적인 화면으로 할까요?"에서 고르고, 설정에서도 바꾼다.
+  bool _classicUi;
+  bool get classicUi => _classicUi;
+
+  void setClassicUi(bool value) {
+    if (_classicUi == value) return;
+    _classicUi = value;
+    classicNow = value;
+    notifyListeners();
+  }
 
   double get textScale => _textScale;
   bool get voiceGuideEnabled => _voiceGuideEnabled;
@@ -65,10 +84,18 @@ class AppSettingsScope extends InheritedNotifier<AppSettings> {
     required super.child,
   }) : super(notifier: settings);
 
+  /// 설정이 없는 곳(일부 테스트)에서는 null.
+  static AppSettings? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppSettingsScope>()?.notifier;
+
   static AppSettings of(BuildContext context) {
-    final scope =
-        context.dependOnInheritedWidgetOfExactType<AppSettingsScope>();
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<AppSettingsScope>();
     assert(scope != null, 'AppSettingsScope가 위젯 트리에 없습니다.');
     return scope!.notifier!;
   }
 }
+
+/// 예전 화면(lib/classic)을 보여 줄지. 바뀌면 화면이 그 자리에서 다시 그려진다.
+bool useClassicUi(BuildContext context) =>
+    AppSettingsScope.maybeOf(context)?.classicUi ?? AppSettings.classicNow;

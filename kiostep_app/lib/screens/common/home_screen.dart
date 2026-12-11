@@ -1,6 +1,8 @@
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:kiostep_app/classic/screens/common/home_screen.dart' as classic;
+import 'package:kiostep_app/core/app_settings.dart';
 
 import '../../core/format.dart';
 import '../../core/practice_flow.dart';
@@ -298,6 +300,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 예전 화면을 고른 사람에게는 lib/classic의 같은 화면을 보여 준다.
+    if (useClassicUi(context)) return classic.HomeScreen(random: widget.random, missionRepository: widget.missionRepository);
     final member = _member;
     final guide = member == null
         ? '오늘의 미션에 도전해 보세요.'

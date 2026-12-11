@@ -1,11 +1,24 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/app_settings.dart';
 import 'core/app_theme.dart';
 import 'screens/common/start_screen.dart';
 
-void main() {
-  runApp(KioStepApp(settings: AppSettings()));
+const _classicUiKey = 'classicUi';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // 고른 화면 모양은 앱을 다시 켜도 그대로 둔다.
+  SharedPreferences? prefs;
+  try {
+    prefs = await SharedPreferences.getInstance();
+  } catch (_) {}
+  final settings = AppSettings(
+    classicUi: prefs?.getBool(_classicUiKey) ?? false,
+  );
+  settings.addListener(() => prefs?.setBool(_classicUiKey, settings.classicUi));
+  runApp(KioStepApp(settings: settings));
 }
 
 class KioStepApp extends StatelessWidget {

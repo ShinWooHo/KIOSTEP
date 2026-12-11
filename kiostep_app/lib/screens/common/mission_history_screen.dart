@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:kiostep_app/classic/screens/common/mission_history_screen.dart' as classic;
+import 'package:kiostep_app/core/app_settings.dart';
 
 import '../../core/voice_service.dart';
 import '../../data/auth_repository.dart';
@@ -290,6 +292,8 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 예전 화면을 고른 사람에게는 lib/classic의 같은 화면을 보여 준다.
+    if (useClassicUi(context)) return classic.MissionHistoryScreen(repository: widget.repository);
     final member = _member;
     final guide = member == null
         ? '로그인하면 미션 기록이 남아요.'

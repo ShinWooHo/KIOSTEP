@@ -178,6 +178,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 170));
     }
 
+    // 화면 모양 단추가 위에 생겨서, 들어 보기 단추가 보이도록 내린다.
+    await tester.ensureVisible(find.text('들어 보기'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('들어 보기'));
     await settleAudio();
     expect(speaker.samples, [('이 소리와 빠르기로 안내해 드려요.', 1.0, .45)]);

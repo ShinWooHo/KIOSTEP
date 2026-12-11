@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:kiostep_app/classic/widgets/kiosk_scaffold.dart' as classic;
 
 import '../core/app_settings.dart';
 import '../core/app_theme.dart';
@@ -315,6 +316,8 @@ class _KioskScaffoldState extends State<KioskScaffold> {
 
   @override
   Widget build(BuildContext context) {
+    // 예전 화면을 고른 사람에게는 lib/classic의 같은 화면을 보여 준다.
+    if (useClassicUi(context)) return classic.KioskScaffold(title: widget.title, guide: widget.guide, body: widget.body, step: widget.step, totalSteps: widget.totalSteps, bottom: widget.bottom, showMic: widget.showMic, showAd: widget.showAd, showGuide: widget.showGuide, wrapTitle: widget.wrapTitle, brand: widget.brand, brandIcon: widget.brandIcon, brandLogo: widget.brandLogo, stepLabels: widget.stepLabels, onVoice: widget.onVoice, trailing: widget.trailing, leading: widget.leading, drawer: widget.drawer, stepName: widget.stepName, keepGuideEndingTogether: widget.keepGuideEndingTogether, notebook: widget.notebook, notebookPlain: widget.notebookPlain);
     final theme = Theme.of(context);
     final brand = widget.brand;
     final kiosk = brand != null;

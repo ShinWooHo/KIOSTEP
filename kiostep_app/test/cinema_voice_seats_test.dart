@@ -5,7 +5,8 @@ import 'package:kiostep_app/core/voice_service.dart';
 import 'package:kiostep_app/data/extra_missions.dart';
 import 'package:kiostep_app/data/mission_repository.dart';
 import 'package:kiostep_app/screens/cinema/cinema_kiosk.dart';
-import 'package:material_ui/material_ui.dart' show MaterialApp, Size;
+import 'package:material_ui/material_ui.dart'
+    show AlertDialog, MaterialApp, Size;
 
 class _SeatVoice extends FakeVoiceService {
   String next = '';
@@ -71,15 +72,35 @@ void main() {
         tester.getSemantics(seat).label.split(' ').first;
     final available = find.bySemanticsLabel(RegExp(r'^[A-F][1-8] 자리$'));
     final free = [for (var i = 0; i < 4; i++) seatName(available.at(i))];
-    final sold = seatName(
-      find.bySemanticsLabel(RegExp(r'^[A-F][1-8] 자리, 팔린 자리$')).first,
-    );
+    final occupied = find.bySemanticsLabel(RegExp(r'^[A-F][1-8] 자리, 팔린 자리$'));
+    final sold = [seatName(occupied.first), seatName(occupied.at(1))];
     await say(free.first);
-    await say('${free[1]}$sold');
-    expect(find.text('자리를 2개 더 골라 주세요'), findsOneWidget);
+
+    Future<void> checkSoldAlert(
+      String words,
+      List<String> expectedSeats,
+    ) async {
+      await say(words);
+      final dialog = find.byType(AlertDialog);
+      Finder inDialog(Finder finder) =>
+          find.descendant(of: dialog, matching: finder);
+      expect(inDialog(find.text('판매된 좌석입니다')), findsOneWidget);
+      for (final seat in expectedSeats) {
+        expect(inDialog(find.textContaining(seat)), findsOneWidget);
+      }
+      expect(inDialog(find.textContaining(free[1])), findsNothing);
+      await tester.tap(inDialog(find.text('확인')));
+      await tester.pumpAndSettle();
+      expect(dialog, findsNothing);
+      expect(find.text(free.first), findsOneWidget);
+      expect(find.text('자리를 2개 더 골라 주세요'), findsOneWidget);
+    }
+
+    await checkSoldAlert(sold.first, [sold.first]);
+    await checkSoldAlert('${free[1]}${sold.join()}', sold);
     await say(free.take(4).join());
     expect(find.text('자리를 2개 더 골라 주세요'), findsOneWidget);
-      await say('뒤쪽 ${free.take(3).join().toLowerCase()}');
+    await say('뒤쪽 ${free.take(3).join().toLowerCase()}');
     expect(find.text(free.take(3).join('  ·  ')), findsOneWidget);
     expect(find.text('3석 · 결제하기'), findsOneWidget);
     await say('결제');

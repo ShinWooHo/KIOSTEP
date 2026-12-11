@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:kiostep_app/classic/screens/common/category_screen.dart' as classic;
+import 'package:kiostep_app/core/app_settings.dart';
 
 import '../../data/models.dart';
 import '../../widgets/kiosk_scaffold.dart';
@@ -15,6 +17,8 @@ class CategoryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 예전 화면을 고른 사람에게는 lib/classic의 같은 화면을 보여 준다.
+    if (useClassicUi(context)) return classic.CategoryScreen();
     final page = KioskScaffold(
       title: '업종 선택',
       wrapTitle: true,

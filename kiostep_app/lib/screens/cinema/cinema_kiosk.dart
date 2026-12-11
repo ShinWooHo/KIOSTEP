@@ -12,6 +12,7 @@ import '../../data/extra_missions.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
 import '../../widgets/kiosk_card_grid.dart';
+import '../../widgets/notebook_theme.dart';
 import '../../widgets/practice_tone.dart';
 import '../../widgets/step_kiosk.dart';
 import 'cinema_voice_title.dart';
@@ -230,6 +231,27 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
 
   bool _sold(String seat) => _soldSeats(_b.time!).contains(seat);
 
+  Future<void> _showSoldSeats(List<String> seats) {
+    final labels = seats.join(', ');
+    const title = '판매된 좌석입니다';
+    const guidance = '다른 좌석을 선택해 주세요.';
+    say('$labels. $title. $guidance');
+    return showNotebookDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        scrollable: true,
+        title: const Text(title),
+        content: Text('$labels\n$guidance', style: const TextStyle(fontSize: 20)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('확인'),
+          ),
+        ],
+      ),
+    );
+  }
+
   List<String> get _allSeats => CinemaSeatInventory.allSeats;
 
   void _toggleSeat(String seat) {
@@ -405,8 +427,14 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
       case 3:
         final requested = cinemaSeatsFromSpeech(heard);
         if (requested.isNotEmpty) {
+          final soldSeats = _soldSeats(_b.time!);
+          final sold = requested.where(soldSeats.contains).toList();
+          if (sold.isNotEmpty) {
+            await _showSoldSeats(sold);
+            return true;
+          }
           for (final seat in requested) {
-            if (!_allSeats.contains(seat) || _sold(seat)) {
+            if (!_allSeats.contains(seat)) {
               say('$seat 자리는 고를 수 없어요.');
               return true;
             }

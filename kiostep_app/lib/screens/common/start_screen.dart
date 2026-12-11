@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:kiostep_app/classic/screens/common/start_screen.dart' as classic;
+import 'package:kiostep_app/core/app_settings.dart';
 
 import '../../widgets/notebook_page.dart';
 import '../../widgets/notebook_paper.dart';
@@ -10,7 +12,10 @@ class StartScreen extends StatelessWidget {
   const StartScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => NotebookTheme(
+  Widget build(BuildContext context) {
+    // 예전 화면을 고른 사람에게는 lib/classic의 같은 화면을 보여 준다.
+    if (useClassicUi(context)) return classic.StartScreen();
+    return NotebookTheme(
     child: Scaffold(
       body: SafeArea(
         child: Center(
@@ -87,4 +92,5 @@ class StartScreen extends StatelessWidget {
       ),
     ),
   );
+  }
 }

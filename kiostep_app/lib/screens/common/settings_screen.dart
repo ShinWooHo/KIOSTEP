@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:kiostep_app/classic/screens/common/settings_screen.dart' as classic;
 
 import '../../core/app_settings.dart';
 import '../../core/voice_service.dart';
@@ -76,6 +77,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 예전 화면을 고른 사람에게는 lib/classic의 같은 화면을 보여 준다.
+    if (useClassicUi(context)) return classic.SettingsScreen();
     return NotebookTheme(
       child: Scaffold(
         backgroundColor: NotebookPaper.paper,
@@ -171,6 +174,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onChanged: settings.setVoiceGuideEnabled,
             ),
             const RecordText('화면이 바뀔 때 안내를 읽어 줘요.', style: _detail),
+          ],
+        ),
+        rule,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SwitchListTile(
+              key: const ValueKey('classic-ui-switch'),
+              contentPadding: EdgeInsets.zero,
+              minTileHeight: 48,
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              title: Row(
+                children: [
+                  const Expanded(
+                    child: RecordText('직관적인 화면', style: _heading),
+                  ),
+                  RecordText(
+                    settings.classicUi ? '직관적' : '새 화면',
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      color: settings.classicUi
+                          ? statGreen
+                          : NotebookPaper.mutedInk,
+                    ),
+                  ),
+                ],
+              ),
+              activeTrackColor: statGreen,
+              activeThumbColor: Colors.white,
+              value: settings.classicUi,
+              onChanged: settings.setClassicUi,
+            ),
+            const RecordText(
+              '익숙한 파란 화면으로 바꿔요. 끄면 새 화면으로 돌아가요.',
+              style: _detail,
+            ),
           ],
         ),
         rule,

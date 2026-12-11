@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:kiostep_app/classic/widgets/big_choice_button.dart' as classic;
+import 'package:kiostep_app/core/app_settings.dart';
 
 import '../core/app_theme.dart';
 import 'practice_tone.dart';
@@ -22,6 +24,8 @@ class BigChoiceButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 예전 화면을 고른 사람에게는 lib/classic의 같은 화면을 보여 준다.
+    if (useClassicUi(context)) return classic.BigChoiceButton(label: label, onTap: onTap, leading: leading, subtitle: subtitle, selected: selected);
     final theme = Theme.of(context);
     // 화면에 입혀진 색(카페 매장 색 등)을 따른다. 기본값은 AppTheme.primary와 같다.
     final primary = theme.colorScheme.primary;
