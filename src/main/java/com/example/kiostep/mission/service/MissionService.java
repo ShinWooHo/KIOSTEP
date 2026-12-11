@@ -120,8 +120,10 @@ public class MissionService {
     }
 
     /**
-     * 산 기차표가 미션의 정답과 맞는지. 도착역·날짜·인원은 똑같아야 하고,
+     * 산 기차표가 미션의 정답과 맞는지. 출발역·도착역·날짜·인원은 똑같아야 하고,
      * 열차 종류와 출발 시각은 미션이 정했을 때만 본다(앱의 채점 기준과 같다).
+     * 출발역을 보내지 않는 예전 앱은 늘 서울에서 떠났으므로 서울로 본다.
+     * 미션이 떠나는 시각을 정했으면 그 시각의 열차여야 한다(시각을 보내지 않는 예전 앱은 시만 본다).
      */
     private static boolean boughtRightTicket(GeneratedMission mission,
                                              MissionResultRequest.TrainTicket ticket) {
@@ -130,13 +132,24 @@ public class MissionService {
         }
         GeneratedMission.TrainAnswer want = GeneratedMission.TrainAnswer.parse(mission.getAnswer());
         LocalDate day = mission.getCreatedAt().toLocalDate().plusDays(want.dayOffset());
-        return want.arrival().equals(ticket.arrival())
+        String departure = ticket.departure() == null
+                ? GeneratedMission.TrainAnswer.OLD_DEPARTURE : ticket.departure();
+        return want.departure().equals(departure)
+                && want.arrival().equals(ticket.arrival())
                 && day.equals(ticket.date())
                 && want.adults() == ticket.adults()
                 && want.children() == ticket.children()
                 && want.seniors() == ticket.seniors()
                 && (want.kind() == null || want.kind().equals(ticket.kind()))
-                && (want.departBeforeHour() == null || ticket.departHour() < want.departBeforeHour());
+                && (want.departBeforeHour() == null || ticket.departHour() < want.departBeforeHour())
+                && (want.departTime() == null || leavesAt(want.departTime(), ticket));
+    }
+
+    /** 산 표의 열차가 [time]("09:12")에 떠나는지. */
+    private static boolean leavesAt(String time, MissionResultRequest.TrainTicket ticket) {
+        return ticket.departTime() != null
+                ? time.equals(ticket.departTime())
+                : Integer.parseInt(time.substring(0, 2)) == ticket.departHour();
     }
 
     /**

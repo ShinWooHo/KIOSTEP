@@ -83,29 +83,43 @@ public class GeneratedMission {
     }
 
     /**
-     * 기차 미션의 정답(사야 할 표). 출발역은 연습에서 늘 서울이라 보지 않는다.
+     * 기차 미션의 정답(사야 할 표).
      *
      * @param dayOffset        미션을 받은 날로부터 며칠 뒤 표인지
      * @param kind             fast | normal. 아무거나 괜찮으면 null
      * @param departBeforeHour 이 시각(시)보다 먼저 떠나야 한다. 아무 때나 괜찮으면 null
+     * @param departure        출발역 이름(미션을 하는 '지금 계신 곳')
+     * @param departTime       타야 하는 열차가 떠나는 시각("09:12"). 시각을 정하지 않았으면 null
      */
     public record TrainAnswer(String arrival, int dayOffset, int adults, int children, int seniors,
-                              String kind, Integer departBeforeHour) {
+                              String kind, Integer departBeforeHour, String departure,
+                              String departTime) {
 
-        /** 예: "대전|1|1|0|0|fast|11", 종류·시각이 없으면 "대전|1|1|0|0|-|-" */
+        /** 출발역을 적지 않던 때의 미션은 서울에서 떠났다. */
+        public static final String OLD_DEPARTURE = "서울";
+
+        /** 예: "대전|1|1|0|0|fast|-|부산|09:12", 종류·시각이 없으면 "대전|1|1|0|0|-|-|부산|-" */
         public String text() {
             return String.join("|", arrival, String.valueOf(dayOffset), String.valueOf(adults),
                     String.valueOf(children), String.valueOf(seniors),
                     kind == null ? "-" : kind,
-                    departBeforeHour == null ? "-" : String.valueOf(departBeforeHour));
+                    departBeforeHour == null ? "-" : String.valueOf(departBeforeHour),
+                    departure,
+                    departTime == null ? "-" : departTime);
         }
 
+        /**
+         * {@link #text}가 만든 글을 읽는다. 출발역이 없는 예전 글(7칸)은 서울 출발로,
+         * 출발 시각이 없는 글(8칸)은 시각을 정하지 않은 것으로 읽는다.
+         */
         public static TrainAnswer parse(String text) {
             String[] p = text.split("\\|");
             return new TrainAnswer(p[0], Integer.parseInt(p[1]), Integer.parseInt(p[2]),
                     Integer.parseInt(p[3]), Integer.parseInt(p[4]),
                     "-".equals(p[5]) ? null : p[5],
-                    "-".equals(p[6]) ? null : Integer.valueOf(p[6]));
+                    "-".equals(p[6]) ? null : Integer.valueOf(p[6]),
+                    p.length > 7 ? p[7] : OLD_DEPARTURE,
+                    p.length > 8 && !"-".equals(p[8]) ? p[8] : null);
         }
     }
 
