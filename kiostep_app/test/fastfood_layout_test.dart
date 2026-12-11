@@ -40,7 +40,7 @@ void main() {
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
     addTearDown(endMission);
-    if (mission != null) startMission(mission, inputMode: InputMode.touch);
+    if (mission != null) startMission(mission);
     await tester.pumpWidget(
       AppSettingsScope(
         settings: AppSettings(),

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/mission_models.dart';
-import '../../widgets/input_mode_buttons.dart';
+import '../../widgets/mission_start_button.dart';
 import '../../widgets/notebook_paper.dart';
 import '../../widgets/practice_tone.dart';
 import '../../widgets/stat_widgets.dart' show tookText;
@@ -65,9 +65,11 @@ class MissionFacts extends StatelessWidget {
 }
 
 class MissionBrief extends StatelessWidget {
-  const MissionBrief({super.key, required this.mission, required this.onPick});
+  const MissionBrief({super.key, required this.mission, required this.onStart});
   final Mission mission;
-  final ValueChanged<InputMode> onPick;
+
+  /// "시작하기"를 눌렀을 때. 말로 할지 버튼으로 할지는 고르지 않는다.
+  final VoidCallback onStart;
 
   @override
   Widget build(BuildContext context) {
@@ -184,48 +186,7 @@ class MissionBrief extends StatelessWidget {
                 ),
               ),
             const Divider(height: 30, thickness: 1, color: NotebookPaper.rule),
-            InputModeButtons(
-              heading: const SelectionText(
-                '방법을 고르면 시작해요',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  height: 1.3,
-                  color: NotebookPaper.ink,
-                ),
-              ),
-              optionBuilder: narrow
-                  ? (mode) => Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(mode.icon, size: 26),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: SelectionText(
-                                mode.label,
-                                style: const TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        SelectionText(
-                          mode.hint,
-                          style: body.copyWith(
-                            fontWeight: FontWeight.w400,
-                            color: NotebookPaper.mutedInk,
-                          ),
-                        ),
-                      ],
-                    )
-                  : null,
-              onPick: onPick,
-            ),
+            MissionStartButton(onStart: onStart),
             const SizedBox(height: 10),
             TextButton(
               style: TextButton.styleFrom(

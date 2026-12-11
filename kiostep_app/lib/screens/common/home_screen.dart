@@ -11,7 +11,6 @@ import '../../data/mission_repository.dart';
 import '../../data/mock/mock_missions.dart';
 import '../../data/models.dart';
 import '../../widgets/age_verify_card.dart';
-import '../../widgets/input_mode_buttons.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import '../../widgets/mission_steps.dart';
 import '../../widgets/notebook_paper.dart';
@@ -152,10 +151,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _startToday() async {
     final mission = _today;
     if (mission == null) return;
-    // 말로 할지 버튼으로 할지 먼저 고른다. 그냥 닫으면 시작하지 않는다.
-    final mode = await askInputMode(context);
-    if (mode == null || !mounted) return;
-    startMission(mission, inputMode: mode); // 이때부터 시간을 잰다
+    // 말로 할지 버튼으로 할지 고르지 않고 바로 시작한다(미션 중에 둘 다 쓸 수 있다).
+    startMission(mission); // 이때부터 시간을 잰다
     await Navigator.of(context)
         .push(practiceFlowRoute((_) => practiceFirstScreen(mission.type)));
     endMission(); // 이 화면으로 돌아오면 미션 종료

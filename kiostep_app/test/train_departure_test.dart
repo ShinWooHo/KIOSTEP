@@ -29,7 +29,7 @@ void main() {
     await tap(tester, '시작하기');
     await tap(tester, '로그인 없이 둘러보기');
     await tap(tester, '기차');
-    if (mission != null) startMission(mission, inputMode: InputMode.touch);
+    if (mission != null) startMission(mission);
     await tap(tester, '연습하기');
   }
 

@@ -71,7 +71,7 @@ void main() {
       },
     });
     expect(mission.cinemaGoal!.seats, ['C1', 'C2', 'C3']);
-    startMission(mission, inputMode: InputMode.voice);
+    startMission(mission);
     await tester.pumpWidget(
       AppSettingsScope(
         settings: AppSettings(),

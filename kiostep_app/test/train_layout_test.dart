@@ -55,7 +55,7 @@ void main() {
         await tap(tester, '기차');
         await tap(tester, '미션하기');
         await tap(tester, '서울에서 대전까지');
-        await tap(tester, '버튼으로 하기');
+        await tap(tester, '시작하기');
         await tap(tester, '승차권 사기');
 
         // 도착역: 찾기 단추 자리와 역 단추 모양이 구성대로 나온다.

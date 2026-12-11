@@ -387,7 +387,9 @@ MissionGrade? gradeTrainMission(
   );
 }
 
-/// 미션을 어떻게 하는지. 통계에서 말로 할 때와 버튼으로 할 때를 비교한다.
+/// 미션을 어떻게 했는지. 통계에서 말로 할 때와 버튼으로 할 때를 비교한다.
+/// 시작할 때 고르지 않는다. 미션 중 마이크로 한 번이라도 말했으면 [voice], 아니면 [touch]다
+/// ([inputModeOf]).
 enum InputMode {
   voice('VOICE', '말로 하기', '마이크를 누르고 말해요', Icons.mic),
   touch('TOUCH', '버튼으로 하기', '화면을 눌러서 골라요', Icons.touch_app);
@@ -404,15 +406,17 @@ enum InputMode {
 /// 지금 진행 중인 미션. 화면 공통 틀(KioskScaffold)이 이 값을 보고 미션 배너를 띄웁니다.
 final ValueNotifier<Mission?> currentMission = ValueNotifier<Mission?>(null);
 
-/// 지금 미션을 하는 방식. 미션 중이 아니거나 고르지 않았으면 null.
-InputMode? currentInputMode;
+/// 미션 한 번을 어떻게 했는지 단계별 기록으로 정한다.
+/// 마이크로 한 번이라도 말해 봤으면(알아듣지 못했어도) 말로 한 것, 아니면 버튼으로 한 것이다.
+/// 말과 버튼을 섞어서 해도 말로 한 것으로 센다.
+InputMode inputModeOf(List<MissionStepRecord> steps) =>
+    steps.any((s) => s.voiceTry > 0) ? InputMode.voice : InputMode.touch;
 
 DateTime? _missionStartedAt;
 
 /// 미션을 시작한다. 이때부터 시간을 잰다.
-void startMission(Mission mission, {InputMode? inputMode}) {
+void startMission(Mission mission) {
   _missionStartedAt = DateTime.now();
-  currentInputMode = inputMode;
   missionTracker.start();
   currentMission.value = mission;
 }
@@ -420,7 +424,6 @@ void startMission(Mission mission, {InputMode? inputMode}) {
 /// 미션을 끝낸다(완료했거나 도중에 나감).
 void endMission() {
   currentMission.value = null;
-  currentInputMode = null;
   _missionStartedAt = null;
   missionTracker.stop();
 }
