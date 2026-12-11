@@ -110,6 +110,7 @@ class _TrainKindScreenState extends State<TrainKindScreen> {
       guide: '어떤 열차를 타시나요? 빠른 열차와 보통 열차 중에 골라 주세요.',
       step: 3,
       summary: trainSummary(_draft, 3),
+      layout: _draft.layout,
       onVoice: _onVoice,
       onConfirm: kind == null ? null : _goNext,
       bottom: TrainConfirmButton(

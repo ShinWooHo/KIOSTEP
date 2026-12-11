@@ -47,6 +47,7 @@ class TrainTicketScreen extends StatelessWidget {
       guide: '승차권이 나왔어요. $_takeText',
       step: 7,
       summary: '결제가 끝났어요',
+      layout: draft.layout,
       summaryDone: true,
       canGoBack: false,
       onConfirm: () => leaveTrainKiosk(context),

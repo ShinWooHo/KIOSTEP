@@ -1,6 +1,8 @@
 // 서버가 붙기 전까지 쓰는 화면용 데이터 모델.
 // 나중에 서버 응답(JSON)을 받으면 fromJson 생성자만 추가하면 됩니다.
 
+import 'train_kiosk_layout.dart';
+
 enum BusinessType {
   cafe('카페', '☕'),
   train('기차', '🚆'),
@@ -115,6 +117,9 @@ class Train {
 
 /// 기차 예매 진행 중인 선택값. 화면을 넘어가며 하나씩 채워집니다.
 class TrainBookingDraft {
+  /// 이번 연습의 발매기 화면 구성. 승차권 사기를 누를 때 정한다.
+  TrainKioskLayout layout = TrainKioskLayout.standard;
+
   Station? departure;
   Station? arrival;
   DateTime? date;

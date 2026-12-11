@@ -125,7 +125,7 @@ class CafeMissionLine {
 }
 
 /// 기차 미션 정답: 도착역, 날짜, 인원(그리고 필요하면 열차 종류·출발 시각).
-/// 출발역은 연습에서 늘 서울이라 보지 않는다.
+/// 출발역은 발매기가 '지금 계신 곳'으로 정해 두므로 채점하지 않는다.
 class TrainMissionGoal {
   const TrainMissionGoal({
     required this.arrival,
@@ -135,7 +135,12 @@ class TrainMissionGoal {
     this.seniors = 0,
     this.kind,
     this.departBeforeHour,
+    this.departure = '서울',
+    this.departTime,
   });
+
+  /// 출발역 이름(예: 부산). 미션을 하는 동안 발매기의 '지금 계신 곳'이 된다.
+  final String departure;
 
   /// 도착역 이름(예: 대전).
   final String arrival;
@@ -152,6 +157,21 @@ class TrainMissionGoal {
 
   /// 이 시각(시)보다 먼저 떠나는 열차여야 한다. null이면 아무 때나 괜찮다.
   final int? departBeforeHour;
+
+  /// 이 시각("09:12")에 떠나는 열차여야 한다. null이면 시각을 정하지 않은 미션이다.
+  /// 서버가 실제 시간표에서 고른 열차라서 열차 목록에 그대로 있다.
+  final String? departTime;
+
+  /// [departTime]을 읽는 글로. 예) "09:12" → "오전 9시 12분", "14:05" → "오후 2시 5분"
+  String? get departTimeText {
+    final p = departTime?.split(':');
+    if (p == null || p.length != 2) return null;
+    final h = int.tryParse(p[0]);
+    final m = int.tryParse(p[1]);
+    if (h == null || m == null) return null;
+    final hour = h < 12 ? '오전 $h시' : (h == 12 ? '낮 12시' : '오후 ${h - 12}시');
+    return m == 0 ? hour : '$hour $m분';
+  }
 
   /// 예) "경로 2명", "어른 1명 · 어린이 1명"
   String get peopleText => [
@@ -328,6 +348,14 @@ MissionGrade? gradeTrainMission(
       reasons.add('$hour시 전에 떠나는 열차를 골라야 해요. (고른 열차: ${train.departTime})');
       wrongSteps.add('열차');
     }
+  }
+
+  final time = goal.departTime;
+  if (time != null && train != null && train.departTime != time) {
+    reasons.add(
+      '${goal.departTimeText ?? time}에 떠나는 열차를 골라야 해요. (고른 열차: ${train.departTime})',
+    );
+    wrongSteps.add('열차');
   }
 
   final limit = mission.timeLimitSec;

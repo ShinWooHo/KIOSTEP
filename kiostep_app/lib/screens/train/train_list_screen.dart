@@ -4,6 +4,7 @@ import '../../core/tap_voice.dart';
 import '../../core/voice_match.dart';
 import '../../data/mission_tracker.dart';
 import '../../data/models.dart';
+import '../../data/train_kiosk_layout.dart';
 import '../../data/train_repository.dart';
 import 'train_kiosk.dart';
 import 'train_pay_screen.dart';
@@ -14,6 +15,13 @@ const Color _mutedColor = Color(0xFF4A5160);
 const double _rowH = 80;
 const double _gap = 8;
 
+/// 시간표 모양의 머리줄 높이, 한 줄 높이, 열차 칸 너비, 자리 단추 너비.
+const double _headH = 40;
+const double _tableRowH = 68;
+const double _noW = 56;
+const double _seatW = 72;
+const Color _lineColor = Color(0xFFC3CAD5);
+
 /// "10:28" → "10시 28분", "11:00" → "11시"
 String _spokenTime(String hhmm) {
   final p = hhmm.split(':');
@@ -23,6 +31,7 @@ String _spokenTime(String hhmm) {
 }
 
 /// 기차 키오스크 5단계: 열차와 자리(일반실 / 특실) 고르기.
+/// 화면 구성에 따라 열차마다 큰 카드로, 또는 줄로 나눈 시간표로 보여 준다.
 class TrainListScreen extends StatefulWidget {
   const TrainListScreen({super.key, required this.draft});
 
@@ -153,6 +162,7 @@ class _TrainListScreenState extends State<TrainListScreen> {
       guide: '타실 열차와 자리를 골라 주세요. 일반실이나 특실을 누르면 돼요.',
       step: 5,
       summary: trainSummary(_draft, 5),
+      layout: _draft.layout,
       onVoice: _onVoice,
       onConfirm: picked == null ? null : _goNext,
       bottom: TrainConfirmButton(
@@ -173,12 +183,19 @@ class _TrainListScreenState extends State<TrainListScreen> {
     );
   }
 
-  /// 열차 줄 + 쪽 넘기기. 남은 높이에 들어가는 만큼만(최대 4줄) 그린다.
+  /// 열차 줄 + 쪽 넘기기. 남은 높이에 들어가는 만큼만 그린다
+  /// (카드는 최대 4줄, 시간표는 최대 5줄).
   Widget _trainArea(BuildContext context, BoxConstraints box) {
     final trains = _trains!;
     const pagerSpace = 62.0; // 쪽 넘기기 단추 52 + 간격 10
-    final rows =
-    ((box.maxHeight - pagerSpace + _gap) / (_rowH + _gap)).floor().clamp(1, 4);
+    final table = _draft.layout.trainStyle == TrainDisplay.table;
+    final rows = table
+        ? ((box.maxHeight - pagerSpace - _headH - 4) / (_tableRowH + 1))
+            .floor()
+            .clamp(1, 5)
+        : ((box.maxHeight - pagerSpace + _gap) / (_rowH + _gap))
+            .floor()
+            .clamp(1, 4);
     _perPage = rows;
     _pageCount = (trains.length + rows - 1) ~/ rows;
     // 줄 수가 줄어 쪽 수가 줄었으면 마지막 쪽으로 당긴다.
@@ -186,11 +203,14 @@ class _TrainListScreenState extends State<TrainListScreen> {
     final showSpecial = trains.any((t) => t.hasSpecial);
     return Column(
       children: [
-        for (final t in _shown(trains))
-          Padding(
-            padding: const EdgeInsets.only(bottom: _gap),
-            child: _row(t, showSpecial),
-          ),
+        if (table)
+          _table(_shown(trains), showSpecial)
+        else
+          for (final t in _shown(trains))
+            Padding(
+              padding: const EdgeInsets.only(bottom: _gap),
+              child: _row(t, showSpecial),
+            ),
         const Spacer(),
         TrainPager(
           page: _page,
@@ -254,12 +274,138 @@ class _TrainListScreenState extends State<TrainListScreen> {
     );
   }
 
+  /// 시간표 모양: 머리줄 [열차 | 출발 | 도착 | 자리] 아래로 열차마다 한 줄.
+  /// 칸 사이에 세로줄을 긋고, 고른 열차 줄은 연한 바탕색이 깔린다.
+  Widget _table(List<Train> shown, bool showSpecial) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final seatsW = showSpecial ? _seatW * 2 + 6 : _seatW;
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: _lineColor, width: 2),
+      ),
+      child: Column(
+        children: [
+          Container(
+            height: _headH,
+            color: primary.withValues(alpha: 0.10),
+            child: _tableLine(
+              no: _headText('열차'),
+              depart: _headText('출발'),
+              arrive: _headText('도착'),
+              seats: SizedBox(width: seatsW, child: _headText('자리')),
+            ),
+          ),
+          for (final t in shown) ...[
+            Container(height: 1, color: _lineColor),
+            _tableRow(t, showSpecial, primary),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// 시간표 한 줄의 칸 나누기: 열차 | 출발 | 도착 | 자리. 머리줄과 열차 줄이 같이 쓴다.
+  Widget _tableLine({
+    required Widget no,
+    required Widget depart,
+    required Widget arrive,
+    required Widget seats,
+  }) {
+    Widget vline() => Container(width: 1, color: _lineColor);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(width: _noW, child: Center(child: no)),
+        vline(),
+        Expanded(child: Center(child: depart)),
+        vline(),
+        Expanded(child: Center(child: arrive)),
+        vline(),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Center(child: seats),
+        ),
+      ],
+    );
+  }
+
+  Widget _headText(String text) => Text(
+    text,
+    textAlign: TextAlign.center,
+    style: const TextStyle(
+      fontSize: 16,
+      fontWeight: FontWeight.bold,
+      color: _mutedColor,
+    ),
+  );
+
+  /// 시간표 한 줄: 열차(종류 / 번호) · 출발 시각 · 도착 시각 + [일반실] [특실]
+  Widget _tableRow(Train t, bool showSpecial, Color primary) {
+    final pickedRow = t.id == _draft.train?.id;
+    final name = t.type.replaceAll(RegExp(r'\(.*?\)'), '');
+    return Container(
+      height: _tableRowH,
+      color: pickedRow ? primary.withValues(alpha: 0.10) : null,
+      child: _tableLine(
+        no: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(name, style: const TextStyle(fontSize: 15, color: _mutedColor)),
+                Text(
+                  t.label.split(' ').last,
+                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+          ),
+        ),
+        depart: _timeCell(t.departTime, null),
+        arrive: _timeCell(t.arriveTime, t.arrivesNextDay ? '다음 날' : null),
+        seats: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _seatButton(t, SeatClass.normal, pickedRow),
+            if (showSpecial) ...[
+              const SizedBox(width: 6),
+              _seatButton(t, SeatClass.special, pickedRow),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 시각 칸. 다음 날 도착이면 아래에 작게 적는다.
+  Widget _timeCell(String time, String? note) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(time, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+            if (note != null)
+              Text(note, style: const TextStyle(fontSize: 14, color: _mutedColor)),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// [일반실] / [특실] 단추. 매진이면 회색 "매진", 특실이 없는 열차면 "없음".
   Widget _seatButton(Train t, SeatClass seat, bool pickedRow) {
     final can = _canPick(t, seat);
     final hasSeat = seat == SeatClass.normal || t.hasSpecial;
     return SizedBox(
-      width: 72,
+      width: _seatW,
       child: TrainChoiceButton(
         label: !hasSeat ? '없음' : (can ? seat.label : '매진'),
         selected: pickedRow && _draft.seatClass == seat,

@@ -112,6 +112,7 @@ class TrainPayScreen extends StatelessWidget {
       guide: '고른 내용이 맞는지 보고, 카드나 현금을 눌러 주세요.',
       step: 6,
       summary: '고른 내용을 한 번 더 확인하세요',
+      layout: draft.layout,
       onVoice: (heard) => _onVoice(context, heard),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
@@ -301,6 +302,7 @@ class _TrainCardScreenState extends State<TrainCardScreen> {
           : '카드를 끌어서 아래 카드 넣는 곳에 꽂아 주세요.',
       step: 6,
       summary: '낼 돈 ${won(d.totalPrice)} · 카드',
+      layout: d.layout,
       canGoBack: !_paid,
       onVoice: _onVoice,
       onConfirm: _paid ? _takeOut : _insert,
@@ -565,6 +567,7 @@ class _TrainCashScreenState extends State<TrainCashScreen> {
       guide: '지폐를 넣어 주세요. 연습이라 지폐 단추를 누르면 돼요.',
       step: 6,
       summary: '낼 돈 ${won(_price)} · 현금',
+      layout: widget.draft.layout,
       onVoice: _onVoice,
       onConfirm: enough ? _done : null,
       bottom: TrainConfirmButton(

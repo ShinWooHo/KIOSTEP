@@ -110,6 +110,7 @@ class _TrainPeopleScreenState extends State<TrainPeopleScreen> {
       guide: '몇 분이 가시나요? 종류마다 사람 수를 눌러 주세요.',
       step: 4,
       summary: trainSummary(_draft, 4),
+      layout: _draft.layout,
       onVoice: _onVoice,
       onConfirm: total == 0 ? null : _goNext,
       bottom: TrainConfirmButton(
