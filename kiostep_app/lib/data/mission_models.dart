@@ -156,10 +156,11 @@ class TrainMissionGoal {
   final TrainKind? kind;
 
   /// 이 시각(시)보다 먼저 떠나는 열차여야 한다. null이면 아무 때나 괜찮다.
+  /// 지금 기차 미션은 모두 12다(낮 12시 전, 11시 59분 열차까지 된다).
   final int? departBeforeHour;
 
   /// 이 시각("09:12")에 떠나는 열차여야 한다. null이면 시각을 정하지 않은 미션이다.
-  /// 서버가 실제 시간표에서 고른 열차라서 열차 목록에 그대로 있다.
+  /// 지금 서버는 이 값을 보내지 않는다(예전에 만든 미션을 읽을 때만 쓰인다).
   final String? departTime;
 
   /// [departTime]을 읽는 글로. 예) "09:12" → "오전 9시 12분", "14:05" → "오후 2시 5분"
@@ -345,7 +346,8 @@ MissionGrade? gradeTrainMission(
   if (hour != null && train != null) {
     final departHour = int.tryParse(train.departTime.split(':').first) ?? 24;
     if (departHour >= hour) {
-      reasons.add('$hour시 전에 떠나는 열차를 골라야 해요. (고른 열차: ${train.departTime})');
+      final hourText = hour < 12 ? '오전 $hour시' : (hour == 12 ? '낮 12시' : '오후 ${hour - 12}시');
+      reasons.add('$hourText 전에 떠나는 열차를 골라야 해요. (고른 열차: ${train.departTime})');
       wrongSteps.add('열차');
     }
   }
