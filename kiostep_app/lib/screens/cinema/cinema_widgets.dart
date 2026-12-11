@@ -7,6 +7,34 @@ const _gold = Color(0xfff4cd91);
 const _dim = Color(0xffc9c5c4);
 const _paper = Color(0xfffaf7f1);
 
+// 연습 방식 화면처럼 그림자 대신 얇은 테두리와 옅은 색을 쓴다(극장 색은 그대로).
+const _card = Color(0xff302a30); // 어두운 바탕 위 카드(와인빛이 살짝 도는 색)
+const _line = Color(0xff4d443b); // 어두운 바탕 위 얇은 금빛 테두리
+const _ivory = Color(0xfffffdf8); // 밝은 바탕 위 카드
+final _soft = ToneColors.brand(_wine); // 밝은 바탕 위 와인빛 옅은 바탕·테두리
+
+/// 색이 찬 동그라미 안의 아이콘(연습 방식 화면의 동그란 화살표와 같은 모양).
+class _CinemaDot extends StatelessWidget {
+  const _CinemaDot(
+    this.icon, {
+    this.size = 28,
+    this.color = _gold,
+    this.iconColor = _theater,
+  });
+  final IconData icon;
+  final double size;
+  final Color color;
+  final Color iconColor;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    child: Icon(icon, size: size * .62, color: iconColor),
+  );
+}
+
 const _posters = {
   '국제시장': 'market',
   '명량': 'admiral',
@@ -130,7 +158,7 @@ class _MovieTile extends StatelessWidget {
   final String? nextShow;
 
   static const _inset = 12.0;
-  static const _chevron = 18.0;
+  static const _chevron = 28.0;
   static const _titleStyle = TextStyle(
     color: Colors.white,
     fontSize: 20,
@@ -217,7 +245,8 @@ class _MovieTile extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: const Color(0xe61b181a),
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: _line),
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
@@ -267,8 +296,13 @@ class _MovieTile extends StatelessWidget {
     );
     final width = metrics.thumbWidth;
     return Material(
-      color: _panel,
-      borderRadius: BorderRadius.circular(board ? 0 : 10),
+      color: board ? Colors.transparent : _card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(board ? 0 : 16),
+        side: board
+            ? BorderSide.none
+            : const BorderSide(color: _line, width: 1.2),
+      ),
       clipBehavior: Clip.antiAlias,
       child: Semantics(
         button: true,
@@ -291,17 +325,16 @@ class _MovieTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(8),
                         child: SizedBox(width: width, child: poster),
                       ),
                       const SizedBox(width: _inset),
                       Expanded(child: details),
                       if (!board)
                         const Padding(
-                          padding: EdgeInsets.only(left: _inset, top: 3),
-                          child: Icon(
-                            Icons.chevron_right,
-                            color: _gold,
+                          padding: EdgeInsets.only(left: _inset),
+                          child: _CinemaDot(
+                            Icons.arrow_forward_rounded,
                             size: _chevron,
                           ),
                         ),
@@ -338,40 +371,53 @@ class _HallPanel extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(10),
-    child: ColoredBox(
-      color: _panel,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ColoredBox(
-            color: _wine,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  '$hall관',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 19,
-                    fontWeight: FontWeight.bold,
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: _card,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: _line, width: 1.2),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ColoredBox(
+          color: _wine,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Row(
+              children: [
+                const _CinemaDot(
+                  Icons.theaters_outlined,
+                  size: 24,
+                  color: Color(0xffa94a5a),
+                  iconColor: _gold,
+                ),
+                const SizedBox(width: 8),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    '$hall관',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 19,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
           ),
-          for (final movie in movies)
-            _MovieTile(
-              movie: movie,
-              layout: CinemaLayout.hallBoard,
-              metrics: metrics,
-              nextShow: _nextShow(movie),
-              onTap: () => onPick(movie),
-            ),
-        ],
-      ),
+        ),
+        for (final movie in movies)
+          _MovieTile(
+            movie: movie,
+            layout: CinemaLayout.hallBoard,
+            metrics: metrics,
+            nextShow: _nextShow(movie),
+            onTap: () => onPick(movie),
+          ),
+      ],
     ),
   );
 }
@@ -384,15 +430,16 @@ class _ScreeningHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: _panel,
-      borderRadius: BorderRadius.circular(10),
+      color: _card,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: _line, width: 1.2),
     ),
     child: Padding(
       padding: const EdgeInsets.all(12),
       child: Row(
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(8),
             child: SizedBox(width: 54, child: _poster(movie)),
           ),
           const SizedBox(width: 14),
@@ -440,14 +487,14 @@ class _ShowtimeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const small = TextStyle(color: Color(0xff565156), fontSize: 15);
+    const small = TextStyle(color: ToneColors.mutedInk, fontSize: 15);
     final clock = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           show.time,
-          style: const TextStyle(
-            color: _theater,
+          style: TextStyle(
+            color: onTap == null ? ToneColors.mutedInk : _wine,
             fontSize: 28,
             height: 1.1,
             fontWeight: FontWeight.w800,
@@ -463,17 +510,21 @@ class _ShowtimeTile extends StatelessWidget {
       children: [
         Text(
           '${show.priceType} 요금',
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: ToneColors.ink,
+          ),
         ),
         Text(
           '성인 ${won(show.adultPrice)}',
-          style: const TextStyle(fontSize: 16),
+          style: const TextStyle(fontSize: 16, color: ToneColors.ink),
         ),
         const SizedBox(height: 4),
         Text(
           onTap == null ? '예매 마감' : '잔여 $freeSeats석',
-          style: const TextStyle(
-            color: _wine,
+          style: TextStyle(
+            color: onTap == null ? ToneColors.mutedInk : _wine,
             fontSize: 16,
             fontWeight: FontWeight.w700,
           ),
@@ -481,10 +532,13 @@ class _ShowtimeTile extends StatelessWidget {
       ],
     );
     return Material(
-      color: onTap == null ? const Color(0xffeeeae6) : Colors.white,
+      color: onTap == null ? const Color(0xfff1ece5) : _ivory,
       shape: RoundedRectangleBorder(
-        side: const BorderSide(color: Color(0xffd9d2cb)),
-        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(
+          color: onTap == null ? const Color(0xffe0d8ce) : _soft.border,
+          width: 1.2,
+        ),
+        borderRadius: BorderRadius.circular(14),
       ),
       clipBehavior: Clip.antiAlias,
       child: Semantics(
@@ -510,7 +564,14 @@ class _ShowtimeTile extends StatelessWidget {
                 }
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [clock, const Divider(height: 18), fare],
+                  children: [
+                    clock,
+                    Divider(
+                      height: 18,
+                      color: _soft.border.withValues(alpha: .6),
+                    ),
+                    fare,
+                  ],
                 );
               },
             ),
@@ -574,13 +635,17 @@ class _TicketSummary extends StatelessWidget {
             width: MediaQuery.textScalerOf(context).scale(58),
             child: Text(
               label,
-              style: const TextStyle(fontSize: 16, color: Color(0xff665d58)),
+              style: const TextStyle(fontSize: 16, color: ToneColors.mutedInk),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: ToneColors.ink,
+              ),
             ),
           ),
         ],
@@ -588,9 +653,9 @@ class _TicketSummary extends StatelessWidget {
     );
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xffd8cfc6)),
+        color: _ivory,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _soft.border, width: 1.2),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -600,13 +665,24 @@ class _TicketSummary extends StatelessWidget {
             color: _wine,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-              child: Text(
-                ticketNumber != null ? '입장권 (연습)' : '예매 내역 (연습)',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      ticketNumber != null ? '입장권 (연습)' : '예매 내역 (연습)',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const Icon(
+                    Icons.confirmation_number_outlined,
+                    size: 20,
+                    color: _gold,
+                  ),
+                ],
               ),
             ),
           ),
@@ -639,7 +715,7 @@ class _TicketSummary extends StatelessWidget {
               children: [
                 Text(
                   ticketNumber != null ? '카드 결제 완료' : '결제 금액',
-                  style: const TextStyle(fontSize: 17),
+                  style: const TextStyle(fontSize: 17, color: ToneColors.ink),
                 ),
                 Text(
                   won(booking.totalPrice),
@@ -672,7 +748,7 @@ class _TicketSummary extends StatelessWidget {
                           '발권 번호',
                           style: TextStyle(
                             fontSize: 15,
-                            color: Color(0xff665d58),
+                            color: ToneColors.mutedInk,
                           ),
                         ),
                         Text(
@@ -680,6 +756,7 @@ class _TicketSummary extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
+                            color: ToneColors.ink,
                           ),
                         ),
                       ],
@@ -706,7 +783,7 @@ class _TicketPerforation extends StatelessWidget {
         (_) => const SizedBox(
           width: 5,
           height: 1,
-          child: ColoredBox(color: Color(0xffb9afa6)),
+          child: ColoredBox(color: Color(0xffd6c3bd)),
         ),
       ),
     ),
@@ -724,16 +801,16 @@ class _AuditoriumScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(6, 6, 6, 12),
       alignment: Alignment.center,
       decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: Color(0xffeae3d7), width: 3)),
+        border: Border(top: BorderSide(color: _gold, width: 3)),
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xff555054), _theater],
+          colors: [Color(0xff4a4036), _theater],
         ),
       ),
       child: const Text(
         '스크린',
-        style: TextStyle(color: Colors.white, fontSize: 15, letterSpacing: 3),
+        style: TextStyle(color: _gold, fontSize: 15, letterSpacing: 3),
       ),
     ),
   );
@@ -748,7 +825,7 @@ class _SeatButton extends StatelessWidget {
     required this.onTap,
   });
   static const available = Color(0xfff4eee6);
-  static const occupied = Color(0xff48484f);
+  static const occupied = Color(0xff3f3d45);
   final String name;
   final int number;
   final bool sold;
@@ -778,20 +855,20 @@ class _SeatButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: color,
             borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(7),
-              bottom: Radius.circular(3),
+              top: Radius.circular(10),
+              bottom: Radius.circular(6),
             ),
-            border: Border(
-              bottom: BorderSide(
-                color: selected
-                    ? const Color(0xffc28633)
-                    : const Color(0xff77757b),
-                width: 3,
-              ),
+            border: Border.all(
+              color: sold
+                  ? const Color(0xff55525a)
+                  : selected
+                  ? const Color(0xffc28633)
+                  : const Color(0xffd8cbb8),
+              width: selected ? 2.5 : 1.2,
             ),
           ),
           child: sold
-              ? const Icon(Icons.close, size: 18, color: Colors.white)
+              ? const Icon(Icons.close, size: 18, color: Color(0xffb7b3b8))
               : Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -827,17 +904,20 @@ class _SeatKey extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       Container(
-        width: 15,
-        height: 15,
+        width: 16,
+        height: 16,
         decoration: BoxDecoration(
           color: color,
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: BorderRadius.circular(5),
+          border: Border.all(color: _line),
         ),
         child: mark == null
             ? null
             : Icon(
                 mark,
-                color: color == _SeatButton.occupied ? Colors.white : _theater,
+                color: color == _SeatButton.occupied
+                    ? const Color(0xffb7b3b8)
+                    : _theater,
                 size: 13,
               ),
       ),

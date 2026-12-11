@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_theme.dart';
+import 'practice_tone.dart';
 
 /// 키오스크식 큰 숫자 키패드 (1~9, 지우기, 0, 전체 지우기).
 class NumberPad extends StatelessWidget {
@@ -19,6 +20,11 @@ class NumberPad extends StatelessWidget {
   Widget build(BuildContext context) {
     // 화면에 입혀진 색(카페 매장 색 등)을 따른다. 기본값은 AppTheme.primary와 같다.
     final primary = Theme.of(context).colorScheme.primary;
+    // 그 색을 옅게 푼 바탕과 얇은 테두리(그림자 없음).
+    final tone = ToneColors.brand(primary);
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+    );
     Widget key(String label, VoidCallback onTap, {bool muted = false}) {
       return Expanded(
         child: Padding(
@@ -27,6 +33,12 @@ class NumberPad extends StatelessWidget {
             height: AppTheme.buttonHeight,
             child: muted
                 ? OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: const Color(0xFFFFFDF8),
+                      foregroundColor: primary,
+                      side: BorderSide(color: tone.border, width: 1.5),
+                      shape: shape,
+                    ),
                     onPressed: onTap,
                     // 좁은 창 안에서도 '전체 지움'이 두 줄로 꺾이지 않게 한다.
                     child: FittedBox(
@@ -36,9 +48,14 @@ class NumberPad extends StatelessWidget {
                   )
                 : ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
+                      // 흰 바탕에 매장 색을 옅게.
+                      backgroundColor: Color.lerp(Colors.white, primary, .07),
                       foregroundColor: primary,
-                      side: BorderSide(color: primary, width: 2),
+                      elevation: 0,
+                      shadowColor: Colors.transparent,
+                      surfaceTintColor: Colors.transparent,
+                      side: BorderSide(color: tone.border, width: 1.5),
+                      shape: shape,
                       textStyle: const TextStyle(
                         fontSize: 30,
                         fontWeight: FontWeight.bold,

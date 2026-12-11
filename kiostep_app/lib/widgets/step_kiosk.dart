@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_settings.dart';
-import '../core/app_theme.dart';
 import '../core/practice_flow.dart';
 import '../core/voice_match.dart';
 import '../core/voice_service.dart';
@@ -11,6 +10,7 @@ import '../data/mission_tracker.dart';
 import 'credit_result_box.dart';
 import 'kiosk_scaffold.dart';
 import 'mission_result_box.dart';
+import 'practice_tone.dart';
 
 /// 한 화면 안에서 단계가 차례로 바뀌는 키오스크(패스트푸드·영화관·공항)의 공통 틀.
 ///
@@ -90,7 +90,10 @@ mixin StepKiosk<T extends StatefulWidget> on State<T> {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: base.outlinedButtonTheme.style?.copyWith(
           foregroundColor: WidgetStatePropertyAll(color),
-          side: WidgetStatePropertyAll(BorderSide(color: color, width: 2)),
+          side: WidgetStatePropertyAll(
+            BorderSide(color: ToneColors.brand(color).border, width: 1.5),
+          ),
+          backgroundColor: WidgetStatePropertyAll(ToneColors.brand(color).fill),
         ),
       ),
     );
@@ -238,44 +241,55 @@ class CountRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
+    final tone = ToneColors.brand(primary);
     Widget button(IconData icon, String tip, VoidCallback? onTap) => SizedBox(
       width: 56,
       height: 56,
-      child: IconButton.outlined(
+      child: IconButton(
         tooltip: tip,
         iconSize: 30,
         onPressed: onTap,
+        style: IconButton.styleFrom(
+          backgroundColor: tone.fill,
+          foregroundColor: primary,
+          disabledBackgroundColor: const Color(0xFFF1EFEA),
+          side: BorderSide(color: tone.border, width: 1.5),
+        ),
         icon: Icon(icon),
       ),
     );
-    final description = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-            color: AppTheme.heading,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: ToneColors.ink,
+                ),
+              ),
+              if (note != null)
+                Text(
+                  note!,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    color: ToneColors.mutedInk,
+                  ),
+                ),
+            ],
           ),
         ),
-        if (note != null)
-          Text(
-            note!,
-            style: const TextStyle(fontSize: 17, color: AppTheme.body),
-          ),
-      ],
-    );
-    final controls = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
         button(
           Icons.remove,
           '$label 줄이기',
           value > min ? () => onChanged(value - 1) : null,
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+        SizedBox(
+          width: 52,
           child: Text(
             '$value',
             textAlign: TextAlign.center,
@@ -293,32 +307,11 @@ class CountRow extends StatelessWidget {
         ),
       ],
     );
-    return LayoutBuilder(
-      builder: (context, bounds) {
-        final scaled = MediaQuery.textScalerOf(context).scale(22) / 22;
-        if (bounds.maxWidth < 154 + 100 * scaled) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              description,
-              const SizedBox(height: 8),
-              Align(alignment: Alignment.centerRight, child: controls),
-            ],
-          );
-        }
-        return Row(
-          children: [
-            Expanded(child: description),
-            const SizedBox(width: 8),
-            controls,
-          ],
-        );
-      },
-    );
   }
 }
 
 /// 흰 바탕의 둥근 판. 키오스크 화면의 카드 모양을 맞춘다.
+/// 그림자 대신 키오스크 고유색을 옅게 푼 얇은 테두리(연습 방식 화면의 카드와 같은 느낌).
 class KioskCard extends StatelessWidget {
   const KioskCard({
     super.key,
@@ -338,13 +331,14 @@ class KioskCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
+    final tone = ToneColors.brand(primary);
     return Material(
-      color: Colors.white,
+      color: selected ? tone.fill : Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: selected
-            ? BorderSide(color: primary, width: 3)
-            : const BorderSide(color: AppTheme.rule),
+            ? BorderSide(color: primary, width: 2.5)
+            : BorderSide(color: tone.border, width: 1.2),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

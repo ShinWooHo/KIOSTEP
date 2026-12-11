@@ -13,6 +13,7 @@ import '../../data/mission_tracker.dart';
 import '../../widgets/credit_result_box.dart';
 import '../../widgets/mission_result_box.dart';
 import '../../widgets/korean_guide_text.dart';
+import '../../widgets/practice_tone.dart';
 import '../../data/mock/mock_hospital_data.dart';
 import 'hospital_panel.dart';
 import 'hospital_steps.dart';
@@ -141,7 +142,7 @@ class _HospitalDoneScreenState extends State<HospitalDoneScreen> {
         Container(
           height: 12,
           decoration: BoxDecoration(
-            color: const Color(0xff243646),
+            color: HospitalTone.terminal,
             borderRadius: BorderRadius.circular(6),
           ),
         ),
@@ -149,7 +150,7 @@ class _HospitalDoneScreenState extends State<HospitalDoneScreen> {
           Text(
             big,
             textAlign: TextAlign.center,
-            style: theme.textTheme.titleLarge,
+            style: theme.textTheme.titleLarge?.copyWith(color: ToneColors.ink),
           ),
           HospitalChoices(
             minPairWidth:
@@ -185,29 +186,38 @@ class _HospitalDoneScreenState extends State<HospitalDoneScreen> {
             ],
           ),
         ] else
-          Card(
-            color: Colors.white,
+          Container(
             margin: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: HospitalTone.sheet,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: HospitalTone.reception.border),
+            ),
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
                 children: [
-                  const Icon(
+                  HospitalTone.iconDot(
                     Icons.receipt_long,
-                    size: 48,
-                    color: AppTheme.primary,
+                    AppTheme.primary,
+                    size: 72,
                   ),
                   const SizedBox(height: 12),
                   Text(
                     big,
                     textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineMedium,
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      color: ToneColors.ink,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                  const Divider(height: 28),
+                  Divider(height: 28, color: HospitalTone.reception.border),
                   KoreanGuideText(
                     detail,
                     textAlign: TextAlign.center,
-                    style: theme.textTheme.titleLarge,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: ToneColors.ink,
+                    ),
                   ),
                 ],
               ),
@@ -230,12 +240,14 @@ class _Paper extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final date = DateTime.now();
     final today = '${date.year}년 ${date.month}월 ${date.day}일';
+    // 실제 영수증처럼 각진 종이. 그림자 없이 얇은 테두리만.
     return Card(
       color: const Color(0xfffffdf7),
       margin: EdgeInsets.zero,
+      elevation: 0,
       shape: RoundedRectangleBorder(
-        side: const BorderSide(color: Color(0xffc8c9bf)),
-        borderRadius: BorderRadius.circular(4),
+        side: const BorderSide(color: Color(0xffd9d6c8)),
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -246,10 +258,19 @@ class _Paper extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('키오스텝 연습병원', style: text.labelLarge),
-                Text(title, style: text.headlineSmall),
-                Text('발행일  $today'),
-                const Divider(thickness: 2),
+                Text(
+                  '키오스텝 연습병원',
+                  style: text.labelLarge?.copyWith(color: HospitalTone.teal),
+                ),
+                Text(
+                  title,
+                  style: text.headlineSmall?.copyWith(color: ToneColors.ink),
+                ),
+                Text(
+                  '발행일  $today',
+                  style: const TextStyle(color: ToneColors.mutedInk),
+                ),
+                const Divider(thickness: 2, color: Color(0xffd9d6c8)),
                 Table(
                   columnWidths: const {
                     0: FlexColumnWidth(1),

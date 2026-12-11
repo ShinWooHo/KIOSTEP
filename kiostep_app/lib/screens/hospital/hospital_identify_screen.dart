@@ -9,6 +9,7 @@ import '../../data/mission_models.dart';
 import '../../data/mission_tracker.dart';
 import '../../widgets/number_pad.dart';
 import '../../widgets/korean_guide_text.dart';
+import '../../widgets/practice_tone.dart';
 import 'hospital_department_screen.dart';
 import 'hospital_steps.dart';
 import 'hospital_panel.dart';
@@ -147,7 +148,9 @@ class _HospitalIdentifyScreenState extends State<HospitalIdentifyScreen> {
           mine
               ? '가입할 때 적은 $_birthYear년생에 맞게 $_yy로 시작하는 생년월일을 눌러야 미션이 인정돼요.'
               : '연습할 숫자를 자유롭게 입력하세요.',
-          style: Theme.of(context).textTheme.titleLarge,
+          style: Theme.of(
+            context,
+          ).textTheme.titleLarge?.copyWith(color: ToneColors.ink),
         ),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -222,13 +225,14 @@ class _Box extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final tone = ToneColors.brand(AppTheme.primary);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: active ? HospitalTone.tint(tone.accent, .06) : HospitalTone.sheet,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: active ? AppTheme.primary : Colors.grey.shade400,
-          width: active ? 3 : 1,
+          color: active ? tone.accent : tone.border,
+          width: active ? 2.5 : 1,
         ),
       ),
       child: Padding(
@@ -236,7 +240,12 @@ class _Box extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: theme.textTheme.titleLarge),
+            Text(
+              label,
+              style: theme.textTheme.titleLarge?.copyWith(
+                color: active ? tone.accent : ToneColors.mutedInk,
+              ),
+            ),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -251,7 +260,9 @@ class _Box extends StatelessWidget {
                           bottom: BorderSide(
                             color: i == value.length && active
                                 ? AppTheme.accent
-                                : Colors.grey,
+                                : i < value.length
+                                ? tone.accent
+                                : tone.border,
                             width: 3,
                           ),
                         ),
@@ -263,6 +274,7 @@ class _Box extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 30,
                             fontWeight: FontWeight.bold,
+                            color: ToneColors.ink,
                           ),
                         ),
                       ),

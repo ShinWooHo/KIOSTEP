@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/app_theme.dart';
 import '../../core/practice_flow.dart';
 import '../../data/cinema_presets.dart';
 import '../../data/mission_models.dart';
@@ -9,6 +8,7 @@ import '../../data/mock/mock_missions.dart';
 import '../../data/models.dart';
 import '../../widgets/notebook_paper.dart';
 import '../../widgets/notebook_theme.dart';
+import '../../widgets/practice_tone.dart';
 import 'mission_brief.dart';
 import 'selection_page.dart';
 import 'mission_record_list_screen.dart';
@@ -110,19 +110,31 @@ class _MissionSelectScreenState extends State<MissionSelectScreen> {
   Future<void> _makeNew(BuildContext context) async {
     final waiting = _dialog(
       context,
-      (dialogContext) => AlertDialog(
+      (dialogContext) => Dialog(
+        backgroundColor: ToneColors.paper,
+        surfaceTintColor: Colors.transparent,
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-        scrollable: true,
-        content: Semantics(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: NotebookPaper.rule),
+        ),
+        child: Semantics(
           liveRegion: true,
-          child: Row(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
             children: [
+              const ToneSticker.mission(size: 52),
+              const SizedBox(width: 12),
               if (MediaQuery.disableAnimationsOf(dialogContext))
-                const Icon(Icons.hourglass_empty, color: AppTheme.missionBrown)
+                Icon(Icons.hourglass_empty, color: ToneColors.mission.accent)
               else
-                const SizedBox.square(
+                SizedBox.square(
                   dimension: 28,
-                  child: CircularProgressIndicator(strokeWidth: 3),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 3,
+                    color: ToneColors.mission.accent,
+                  ),
                 ),
               const SizedBox(width: 16),
               const Expanded(
@@ -136,6 +148,7 @@ class _MissionSelectScreenState extends State<MissionSelectScreen> {
                 ),
               ),
             ],
+          ),
           ),
         ),
       ),
@@ -173,12 +186,24 @@ class _MissionSelectScreenState extends State<MissionSelectScreen> {
             alignment: Alignment.centerLeft,
             child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                backgroundColor: AppTheme.missionSurface,
-                foregroundColor: AppTheme.missionInk,
-                side: const BorderSide(color: AppTheme.missionBorder),
+                backgroundColor: ToneColors.mission.fill,
+                foregroundColor: ToneColors.mission.accent,
+                side: BorderSide(color: ToneColors.mission.border),
                 minimumSize: const Size(48, 52),
+                padding: const EdgeInsets.fromLTRB(8, 6, 16, 6),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(ToneColors.radius),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-              icon: const Icon(Icons.add_rounded),
+              icon: ToneDot(
+                icon: Icons.add_rounded,
+                color: ToneColors.mission.accent,
+                size: 34,
+              ),
               label: const Text('새 미션 만들기'),
               onPressed: () => _makeNew(context),
             ),
@@ -189,18 +214,85 @@ class _MissionSelectScreenState extends State<MissionSelectScreen> {
               future: _presets,
               builder: (context, snapshot) {
                 if (snapshot.connectionState != ConnectionState.done) {
-                  return const Text('최신 상영표를 불러오는 중이에요.');
+                  // 다른 미션 카드와 같은 느낌의 안내 카드.
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: ToneCard(
+                      tone: ToneColors.mission,
+                      child: Row(
+                        children: [
+                          SizedBox.square(
+                            dimension: 28,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 3,
+                              color: ToneColors.mission.accent,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          const Expanded(
+                            child: Text(
+                              '최신 상영표를 불러오는 중이에요.',
+                              style: TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w700,
+                                color: ToneColors.ink,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
                 }
                 final missions = snapshot.data;
                 if (missions == null || missions.isEmpty) {
-                  return Column(
-                    children: [
-                      const Text('예매 가능한 영화 회차를 찾지 못했어요.'),
-                      TextButton(
-                        onPressed: () => setState(_loadMissions),
-                        child: const Text('다시 불러오기'),
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: ToneCard(
+                      tone: ToneColors.retry,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              ToneDot(
+                                icon: Icons.event_busy_rounded,
+                                color: ToneColors.retry.accent,
+                              ),
+                              const SizedBox(width: 12),
+                              const Expanded(
+                                child: Text(
+                                  '예매 가능한 영화 회차를 찾지 못했어요.',
+                                  style: TextStyle(
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w700,
+                                    color: ToneColors.ink,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              style: TextButton.styleFrom(
+                                foregroundColor: ToneColors.retry.accent,
+                                backgroundColor: Colors.white,
+                                side: BorderSide(color: ToneColors.retry.border),
+                                shape: const StadiumBorder(),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                              ),
+                              onPressed: () => setState(_loadMissions),
+                              icon: const Icon(Icons.refresh_rounded),
+                              label: const Text('다시 불러오기'),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   );
                 }
                 return Column(
@@ -211,8 +303,6 @@ class _MissionSelectScreenState extends State<MissionSelectScreen> {
             )
           else
             ..._rows(_missions),
-          const Divider(height: 1, color: NotebookPaper.rule),
-          const SizedBox(height: 12),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
@@ -230,8 +320,8 @@ class _MissionSelectScreenState extends State<MissionSelectScreen> {
 
   List<Widget> _rows(List<Mission> missions) => [
     for (final mission in missions) ...[
-      const Divider(height: 1, color: NotebookPaper.rule),
       _MissionRow(mission: mission, onTap: () => _open(context, mission)),
+      const SizedBox(height: 12),
     ],
   ];
 }
@@ -246,13 +336,12 @@ class _MissionRow extends StatelessWidget {
     final place = mission.placeName;
     return Semantics(
       button: true,
-      child: Material(
-        color: NotebookPaper.paper,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 18),
-            child: Column(
+      child: ToneCard(
+        tone: ToneColors.mission,
+        fill: Colors.white,
+        onTap: onTap,
+        padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+        child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
@@ -269,10 +358,10 @@ class _MissionRow extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    const Icon(
-                      Icons.chevron_right,
-                      size: 22,
-                      color: AppTheme.missionBrown,
+                    ToneDot(
+                      icon: Icons.arrow_forward_rounded,
+                      color: ToneColors.mission.accent,
+                      size: 32,
                     ),
                   ],
                 ),
@@ -297,8 +386,6 @@ class _MissionRow extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-        ),
       ),
     );
   }

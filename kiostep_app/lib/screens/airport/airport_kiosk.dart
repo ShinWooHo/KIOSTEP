@@ -5,6 +5,7 @@ import '../../core/voice_service.dart';
 import '../../data/extra_missions.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
+import '../../widgets/practice_tone.dart';
 import '../../widgets/step_kiosk.dart';
 
 /// 공항 셀프 체크인 키오스크 연습.
@@ -25,6 +26,21 @@ class AirportKiosk extends StatefulWidget {
   @override
   State<AirportKiosk> createState() => _AirportKioskState();
 }
+
+/// 공항 키오스크 고유색과, 그 색을 옅게 푼 카드 바탕·테두리.
+const _brandColor = Color(0xFF0B4F8A);
+final _tone = ToneColors.brand(_brandColor);
+
+/// 넓은 안내 상자 바탕. 파랑을 크림색에 풀면 회색빛이 돌아, 흰 바탕에 옅게 푼다.
+final _softFill = Color.lerp(Colors.white, _brandColor, .07)!;
+
+/// 잘못됐을 때의 글자·테두리(빨강보다 부드러운 벽돌색).
+const _alert = Color(0xFF9A4A3C);
+
+/// 자리 배치도: 고를 수 있는 자리 테두리, 고를 수 없는 자리(따뜻한 회색).
+final _seatBorder = Color.lerp(_tone.border, _brandColor, .45)!;
+const _takenFill = Color(0xFFEDEAE3);
+const _takenBorder = Color(0xFFDDD8CE);
 
 /// 연습용 승객(여권에서 읽은 것으로 한다).
 const _surname = 'HONG';
@@ -88,8 +104,7 @@ String _airlineOf(Flight f) => f.airline.isNotEmpty
 
 class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
   static const _labels = ['항공사', '본인 확인', '항공편', '좌석', '수하물', '탑승권'];
-  static const _color = Color(0xFF0B4F8A);
-  static const _soft = Color(0xFFE6EEF6);
+  static const _color = _brandColor;
 
   /// 자리 배치: 21~28번 줄, 한 줄은 A B C | 통로 | D E F. 24번 줄 뒤가 비상구다.
   static const _firstRow = 21;
@@ -890,7 +905,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
       color: _color,
       labels: _labels,
       guide: guide,
-      body: body,
+      body: _PaperBody(child: body),
       bottom: bottom,
       onVoice: _onVoice,
     );
@@ -1156,7 +1171,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
               '本日チェックイン可能な仁川空港出発便です（仁川国際空港公社 運航情報）',
               '今日可办理值机的仁川机场出发航班（仁川国际机场公社 航班信息）',
             ),
-            style: const TextStyle(fontSize: 15, color: Colors.black54),
+            style: const TextStyle(fontSize: 15, color: ToneColors.mutedInk),
           ),
         ],
       ],
@@ -1170,7 +1185,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
       children: [
         Text(
           '${_code == null ? '' : _airlineText(_code!)} ${_t('체크인', 'Check-in', 'チェックイン', '值机')}',
-          style: const TextStyle(fontSize: 18, color: Colors.black54),
+          style: const TextStyle(fontSize: 18, color: ToneColors.mutedInk),
         ),
         const SizedBox(height: 8),
         KioskCard(
@@ -1258,7 +1273,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 17,
-                  color: Colors.black54,
+                  color: ToneColors.mutedInk,
                   height: 1.4,
                 ),
               ),
@@ -1306,8 +1321,8 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
     TextStyle mark(bool on) => TextStyle(
       fontSize: 18,
       fontWeight: on ? FontWeight.bold : FontWeight.normal,
-      color: on ? _color : Colors.black54,
-      backgroundColor: on ? const Color(0xFFFFF1B8) : null,
+      color: on ? _color : ToneColors.mutedInk,
+      backgroundColor: on ? ToneColors.credit.fill : null,
     );
     // 키패드까지 한 번에 그려 둔다(ListView는 화면 밖 키를 안 그린다).
     return SingleChildScrollView(
@@ -1317,7 +1332,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
         children: [
           Text(
             '${_code == null ? '' : _airlineText(_code!)} ${_t('체크인', 'Check-in', 'チェックイン', '值机')}',
-            style: const TextStyle(fontSize: 18, color: Colors.black54),
+            style: const TextStyle(fontSize: 18, color: ToneColors.mutedInk),
           ),
           const SizedBox(height: 8),
           // 손님이 들고 온 예약 확인증(e-티켓). 연습에서는 여기 적힌 번호를 보고 누른다.
@@ -1325,8 +1340,8 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: Colors.white,
-              border: Border.all(color: Colors.black26),
-              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: _tone.border, width: 1.2),
+              borderRadius: BorderRadius.circular(14),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1341,7 +1356,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
-                    color: Colors.black54,
+                    color: ToneColors.mutedInk,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -1382,12 +1397,12 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
             key: const ValueKey('lookup-display'),
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
             decoration: BoxDecoration(
-              color: _soft,
+              color: _notFound ? ToneColors.retry.fill : _softFill,
               border: Border.all(
-                color: _notFound ? Colors.red : _color,
+                color: _notFound ? _alert : _color,
                 width: 2,
               ),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(12),
             ),
             alignment: Alignment.center,
             child: FittedBox(
@@ -1413,7 +1428,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
                 'ご予約が見つかりません。番号をご確認ください。',
                 '未找到预订。请确认号码。',
               ),
-              style: const TextStyle(fontSize: 16, color: Colors.red),
+              style: const TextStyle(fontSize: 16, color: _alert),
             ),
           ],
           const SizedBox(height: 12),
@@ -1459,6 +1474,11 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
                           padding: EdgeInsets.zero,
                           minimumSize: Size.zero,
                           backgroundColor: Colors.white,
+                          foregroundColor: ToneColors.ink,
+                          side: BorderSide(color: _tone.border, width: 1.2),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ),
                         onPressed: ch == '<' ? _erase : () => _type(ch),
                         child: FittedBox(
@@ -1505,12 +1525,12 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
             children: [
               Row(
                 children: [
-                  const Icon(
-                    Icons.verified_user,
-                    color: Color(0xFF1E8E3E),
-                    size: 28,
+                  ToneDot(
+                    icon: Icons.verified_user,
+                    color: ToneColors.practice.accent,
+                    size: 34,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       _t(
@@ -1527,7 +1547,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
                   ),
                 ],
               ),
-              const Divider(height: 24),
+              Divider(height: 24, color: _tone.border),
               _row(_t('성', 'Surname', '姓', '姓'), _surname),
               _row(_t('이름', 'Given name', '名', '名'), _givenName),
               _row(
@@ -1543,7 +1563,8 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: _soft,
+            color: _softFill,
+            border: Border.all(color: _tone.border),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Text(
@@ -1573,7 +1594,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
             '$_surname $_givenName 様のご予約 · ${_airlineText(_code ?? '')}',
             '$_surname $_givenName 的预订 · ${_airlineText(_code ?? '')}',
           ),
-          style: const TextStyle(fontSize: 17, color: Colors.black54),
+          style: const TextStyle(fontSize: 17, color: ToneColors.mutedInk),
         ),
         const SizedBox(height: 10),
         for (final f in flights) ...[
@@ -1632,7 +1653,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
                     if (f.terminal.isNotEmpty) f.terminal,
                     _t('탑승객 1명', '1 passenger', '搭乗者 1名', '乘客 1名'),
                   ].join(' · '),
-                  style: const TextStyle(fontSize: 16, color: Colors.black54),
+                  style: const TextStyle(fontSize: 16, color: ToneColors.mutedInk),
                 ),
               ],
             ),
@@ -1697,15 +1718,25 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
             for (final (icon, label) in items)
               Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF4DC),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE8C77A)),
+                  color: ToneColors.credit.fill,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: ToneColors.credit.border),
                 ),
                 padding: const EdgeInsets.all(6),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(icon, size: 34, color: const Color(0xFFB3261E)),
+                    // 옅은 벽돌색 동그라미 안의 경고 그림.
+                    Container(
+                      width: 50,
+                      height: 50,
+                      decoration: BoxDecoration(
+                        color: ToneColors.retry.fill,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: ToneColors.retry.border),
+                      ),
+                      child: Icon(icon, size: 30, color: _alert),
+                    ),
                     const SizedBox(height: 4),
                     FittedBox(
                       fit: BoxFit.scaleDown,
@@ -1727,7 +1758,8 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: _soft,
+            color: _softFill,
+            border: Border.all(color: _tone.border),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Text(
@@ -1766,41 +1798,37 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
               label:
                   '$name ${_kindText(name)}${taken ? ', ${_t('고를 수 없음', 'unavailable', '選択不可', '不可选')}' : ''}',
               selected: picked,
-              button: true,
-              enabled: !taken,
               child: Material(
-                color: taken
-                    ? const Color(0xFFD5DAE1)
-                    : (picked ? _color : Colors.white),
+                color: taken ? _takenFill : (picked ? _color : Colors.white),
                 shape: RoundedRectangleBorder(
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(10),
                     bottom: Radius.circular(4),
                   ),
                   side: BorderSide(
-                    color: taken ? const Color(0xFFD5DAE1) : _color,
-                    width: 1.5,
+                    color: taken
+                        ? _takenBorder
+                        : (picked ? _color : _seatBorder),
+                    width: picked ? 2.5 : 1.5,
                   ),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: taken ? null : () => _pickSeat(name),
                   child: Center(
-                    child: taken || picked
-                        ? Icon(
-                            taken ? Icons.close : Icons.check,
-                            size: 18,
-                            color: taken
-                                ? const Color(0xff455260)
-                                : Colors.white,
+                    child: taken
+                        ? const Icon(
+                            Icons.close,
+                            size: 16,
+                            color: Color(0xFFA9A398),
                           )
                         : Text(
                             name.substring(name.length - 1),
                             textScaler: TextScaler.noScaling,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: _color,
+                              color: picked ? Colors.white : _color,
                             ),
                           ),
                   ),
@@ -1812,35 +1840,24 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
       );
     }
 
-    Widget legend(Color fill, Color border, String text, {IconData? icon}) =>
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 18,
-              height: 18,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: fill,
-                border: Border.all(color: border, width: 1.5),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: icon == null
-                  ? null
-                  : Icon(
-                      icon,
-                      size: 14,
-                      color: fill == _color
-                          ? Colors.white
-                          : const Color(0xff455260),
-                    ),
-            ),
-            const SizedBox(width: 4),
-            Text(text, style: const TextStyle(fontSize: 14)),
-          ],
-        );
+    Widget legend(Color fill, Color border, String text) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 18,
+          height: 18,
+          decoration: BoxDecoration(
+            color: fill,
+            border: Border.all(color: border, width: 1.5),
+            borderRadius: BorderRadius.circular(4),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Text(text, style: const TextStyle(fontSize: 14)),
+      ],
+    );
 
-    const small = TextStyle(fontSize: 13, color: Colors.black54);
+    const small = TextStyle(fontSize: 13, color: ToneColors.mutedInk);
     final f = _c.flight!;
     return ListView(
       padding: const EdgeInsets.all(14),
@@ -1852,7 +1869,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
         if (_assigned != null)
           Text(
             '${_t('배정된 자리', 'Assigned seat', '割当座席', '已分配座位')}: $_assigned (${_kindText(_assigned!)})',
-            style: const TextStyle(fontSize: 16, color: Colors.black54),
+            style: const TextStyle(fontSize: 16, color: ToneColors.mutedInk),
           ),
         const SizedBox(height: 8),
         Wrap(
@@ -1861,20 +1878,14 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
           children: [
             legend(
               Colors.white,
-              _color,
+              _seatBorder,
               _t('고를 수 있음', 'Available', '選択可', '可选'),
             ),
+            legend(_color, _color, _t('고른 자리', 'Selected', '選択中', '已选')),
             legend(
-              _color,
-              _color,
-              _t('고른 자리', 'Selected', '選択中', '已选'),
-              icon: Icons.check,
-            ),
-            legend(
-              const Color(0xFFD5DAE1),
-              const Color(0xFFD5DAE1),
+              _takenFill,
+              _takenBorder,
               _t('고를 수 없음', 'Unavailable', '選択不可', '不可选'),
-              icon: Icons.close,
             ),
           ],
         ),
@@ -1882,12 +1893,12 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
         Container(
           padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
           decoration: BoxDecoration(
-            color: const Color(0xFFF4F7FB),
+            color: _softFill,
             borderRadius: const BorderRadius.vertical(
               top: Radius.circular(60),
               bottom: Radius.circular(16),
             ),
-            border: Border.all(color: const Color(0xFFC9D6E5)),
+            border: Border.all(color: _tone.border),
           ),
           child: Column(
             children: [
@@ -1940,7 +1951,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
                         const Icon(
                           Icons.chevron_left,
                           size: 18,
-                          color: Color(0xFF1E8E3E),
+                          color: Color(0xFF48694D),
                         ),
                         Expanded(
                           child: Text(
@@ -1948,7 +1959,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontSize: 13,
-                              color: Color(0xFF1E8E3E),
+                              color: Color(0xFF48694D),
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -1956,7 +1967,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
                         const Icon(
                           Icons.chevron_right,
                           size: 18,
-                          color: Color(0xFF1E8E3E),
+                          color: Color(0xFF48694D),
                         ),
                       ],
                     ),
@@ -1974,7 +1985,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
             '靠窗: A, F · 靠过道: C, D',
           ),
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 16, color: Colors.black54),
+          style: const TextStyle(fontSize: 16, color: ToneColors.mutedInk),
         ),
       ],
     );
@@ -2005,7 +2016,8 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: _soft,
+            color: _softFill,
+            border: Border.all(color: _tone.border),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Text(
@@ -2046,7 +2058,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              const Divider(height: 22),
+              Divider(height: 22, color: _tone.border),
               _row(
                 _t('탑승객', 'Passenger', '搭乗者', '乘客'),
                 '$_surname $_givenName',
@@ -2128,12 +2140,17 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF4DC),
+                color: ToneColors.credit.fill,
+                border: Border.all(color: ToneColors.credit.border),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.luggage, size: 36, color: Color(0xFF8A5A00)),
+                  ToneDot(
+                    icon: Icons.luggage,
+                    color: ToneColors.credit.accent,
+                    size: 42,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -2183,7 +2200,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
           width: 110,
           child: Text(
             label,
-            style: const TextStyle(fontSize: 18, color: Colors.black54),
+            style: const TextStyle(fontSize: 18, color: ToneColors.mutedInk),
           ),
         ),
         Expanded(
@@ -2195,6 +2212,30 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
       ],
     ),
   );
+}
+
+/// 키오스크 화면 바탕: 크림색 종이와 차분한 먹색 글자(연습 방식 화면과 같은 느낌).
+class _PaperBody extends StatelessWidget {
+  const _PaperBody({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        textTheme: theme.textTheme.apply(
+          bodyColor: ToneColors.ink,
+          displayColor: ToneColors.ink,
+        ),
+      ),
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(color: ToneColors.ink),
+        child: ColoredBox(color: ToneColors.paper, child: child),
+      ),
+    );
+  }
 }
 
 /// 언어 고르기 단추.
@@ -2211,12 +2252,12 @@ class _LangChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const color = Color(0xFF0B4F8A);
+    const color = _brandColor;
     return Material(
-      color: selected ? color : Colors.white,
+      color: selected ? color : _softFill,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
-        side: const BorderSide(color: color, width: 1.5),
+        side: BorderSide(color: selected ? color : _tone.border, width: 1.5),
       ),
       child: InkWell(
         customBorder: const StadiumBorder(),
@@ -2306,7 +2347,7 @@ class _BoardingPass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const color = Color(0xFF0B4F8A);
+    const color = _brandColor;
     // 탑승권은 실제처럼 영어가 함께 적힌다. 앞의 작은 글씨만 화면 언어로 바꾼다.
     String t(String ko, String ja, String zh) => switch (lang) {
       0 => '$ko ',
@@ -2342,7 +2383,7 @@ class _BoardingPass extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(fontSize: 13, color: Colors.black54),
+          style: const TextStyle(fontSize: 13, color: ToneColors.mutedInk),
         ),
         FittedBox(
           fit: BoxFit.scaleDown,
@@ -2352,24 +2393,19 @@ class _BoardingPass extends StatelessWidget {
             style: TextStyle(
               fontSize: size,
               fontWeight: FontWeight.w800,
-              color: valueColor ?? Colors.black87,
+              color: valueColor ?? ToneColors.ink,
             ),
           ),
         ),
       ],
     );
 
+    // 그림자 없이 종이색 바탕과 얇은 테두리(연습 방식 카드와 같은 느낌).
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x22000000),
-            blurRadius: 8,
-            offset: Offset(0, 3),
-          ),
-        ],
+        color: ToneColors.paper,
+        border: Border.all(color: _tone.border, width: 1.2),
+        borderRadius: BorderRadius.circular(16),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -2464,9 +2500,7 @@ class _BoardingPass extends StatelessWidget {
                     horizontal: 2,
                     vertical: 8,
                   ),
-                  color: i.isEven
-                      ? const Color(0xFFC9D6E5)
-                      : Colors.transparent,
+                  color: i.isEven ? _tone.border : Colors.transparent,
                 ),
               ),
             ),
@@ -2540,8 +2574,8 @@ class _BoardingPass extends StatelessWidget {
                           flex: (i * 7 % 3) + 1,
                           child: Container(
                             color: i.isOdd || i % 7 == 0
-                                ? Colors.white
-                                : Colors.black87,
+                                ? ToneColors.paper
+                                : ToneColors.ink,
                           ),
                         ),
                     ],

@@ -8,13 +8,53 @@ import '../../core/voice_service.dart';
 import '../../data/models.dart';
 import '../../data/train_kiosk_layout.dart';
 import '../../widgets/kiosk_scaffold.dart';
+import '../../widgets/notebook_paper.dart';
+import '../../widgets/practice_tone.dart';
 
 /// 기차 키오스크 위 단계 줄에 쓰는 이름.
 const List<String> trainStepLabels = ['도착역', '날짜', '종류', '인원', '열차', '결제'];
 
 const Color _doneColor = Color(0xFF1E6B45);
-const Color _idleColor = Color(0xFF9AA3B0);
-const Color _mutedColor = Color(0xFF4A5160);
+const Color _mutedColor = ToneColors.mutedInk;
+
+/// 기차 발매기 색(진한 파랑)은 그대로 두고, 카드 바탕·테두리만 옅게 푼 톤.
+ToneColors trainTone(BuildContext context) =>
+    ToneColors.brand(Theme.of(context).colorScheme.primary);
+
+/// 고를 수 없는 단추·칸의 바탕, 테두리, 글자색(따뜻한 회색).
+const Color trainOffFill = Color(0xFFF1EEE7);
+const Color trainOffLine = Color(0xFFE0DBD0);
+const Color trainOffInk = Color(0xFF9A9A94);
+
+/// 흰 종이 카드 바탕(종이색보다 살짝 밝게).
+const Color trainCardFill = Color(0xFFFFFEFA);
+
+/// 연습 방식 카드처럼 생긴 동그란 화살표 단추. [light]면 흰 바탕에 색 화살표.
+class TrainArrowDot extends StatelessWidget {
+  const TrainArrowDot({
+    super.key,
+    required this.color,
+    this.icon = Icons.chevron_right,
+    this.size = 26,
+    this.light = false,
+  });
+
+  final Color color;
+  final IconData icon;
+  final double size;
+  final bool light;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: light ? Colors.white : color,
+      shape: BoxShape.circle,
+    ),
+    child: Icon(icon, size: size * .75, color: light ? color : Colors.white),
+  );
+}
 const List<String> _weekdays = ['월', '화', '수', '목', '금', '토', '일'];
 
 /// 화면에 쓰는 짧은 날짜. 예) "11/26 (목)"
@@ -173,7 +213,9 @@ class TrainKioskScaffold extends StatelessWidget {
             ? trainStepLabels[step! - 1]
             : null,
         onVoice: (heard) => _handleVoice(context, heard),
-        body: Column(
+        body: ColoredBox(
+          color: ToneColors.paper,
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (step != null) TrainStepBar(current: step!),
@@ -184,13 +226,15 @@ class TrainKioskScaffold extends StatelessWidget {
               TrainSummaryBar(text: summary!, done: summaryDone, atBottom: true),
           ],
         ),
+        ),
         bottom: bottom,
       ),
     );
   }
 }
 
-/// 단계 줄. 지나온 단계는 초록 체크, 지금 단계는 파랑, 남은 단계는 회색 테두리.
+/// 단계 줄. 지나온 단계는 체크, 지금 단계는 꽉 찬 동그라미, 남은 단계는 옅은 동그라미.
+/// 연습을 돕는 줄이라 다른 키오스크의 단계 줄과 같은 세이지 톤으로 둔다.
 class TrainStepBar extends StatelessWidget {
   const TrainStepBar({super.key, required this.current});
 
@@ -199,29 +243,31 @@ class TrainStepBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
     return Semantics(
       label: current > trainStepLabels.length
           ? '모든 단계를 마쳤어요'
           : '${trainStepLabels.length}단계 중 $current단계, ${trainStepLabels[current - 1]}',
       excludeSemantics: true,
       child: Container(
-        color: Colors.white,
+        decoration: const BoxDecoration(
+          color: ToneColors.paper,
+          border: Border(bottom: BorderSide(color: NotebookPaper.rule)),
+        ),
         padding: const EdgeInsets.fromLTRB(6, 8, 6, 6),
         child: Row(
           children: [
             for (var i = 0; i < trainStepLabels.length; i++)
-              Expanded(child: _stepCell(i + 1, primary)),
+              Expanded(child: _stepCell(i + 1)),
           ],
         ),
       ),
     );
   }
 
-  Widget _stepCell(int n, Color primary) {
+  Widget _stepCell(int n) {
+    const tone = ToneColors.practice;
     final done = n < current;
     final now = n == current;
-    final color = done ? _doneColor : (now ? primary : _mutedColor);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -231,8 +277,8 @@ class TrainStepBar extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: done ? _doneColor : (now ? primary : Colors.white),
-            border: done || now ? null : Border.all(color: _idleColor, width: 2),
+            color: done || now ? tone.accent : tone.fill,
+            border: Border.all(color: done || now ? tone.accent : tone.border),
           ),
           child: done
               ? const Icon(Icons.check, size: 18, color: Colors.white)
@@ -242,7 +288,7 @@ class TrainStepBar extends StatelessWidget {
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.bold,
-              color: now ? Colors.white : _mutedColor,
+              color: now ? Colors.white : tone.accent,
             ),
           ),
         ),
@@ -252,8 +298,8 @@ class TrainStepBar extends StatelessWidget {
           textScaler: TextScaler.noScaling,
           style: TextStyle(
             fontSize: 14,
-            fontWeight: done || now ? FontWeight.bold : FontWeight.normal,
-            color: color,
+            fontWeight: now ? FontWeight.w800 : FontWeight.w500,
+            color: now ? ToneColors.ink : _mutedColor,
           ),
         ),
       ],
@@ -278,13 +324,14 @@ class TrainSummaryBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = done ? _doneColor : Theme.of(context).colorScheme.primary;
+    final tone = done
+        ? ToneColors.brand(_doneColor)
+        : trainTone(context);
+    final line = BorderSide(color: tone.border);
     return Container(
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        border: atBottom
-            ? Border(top: BorderSide(color: color.withValues(alpha: 0.5), width: 2))
-            : null,
+        color: tone.fill,
+        border: atBottom ? Border(top: line) : Border(bottom: line),
       ),
       padding: const EdgeInsets.fromLTRB(16, 2, 4, 2),
       child: Row(
@@ -294,11 +341,12 @@ class TrainSummaryBar extends StatelessWidget {
               text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: color),
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: tone.accent),
             ),
           ),
           TextButton.icon(
             onPressed: () => leaveTrainKiosk(context),
+            style: TextButton.styleFrom(foregroundColor: tone.accent),
             icon: const Icon(Icons.home, size: 24),
             label: const Text(
               '처음으로',
@@ -331,13 +379,25 @@ class TrainPager extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = trainTone(context);
     final style = OutlinedButton.styleFrom(
       minimumSize: const Size(0, 52),
       padding: const EdgeInsets.symmetric(horizontal: 10),
+      backgroundColor: trainCardFill,
+      foregroundColor: tone.accent,
+      disabledBackgroundColor: trainOffFill,
+      disabledForegroundColor: trainOffInk,
+      side: BorderSide(color: tone.border, width: 1.2),
+      shape: const StadiumBorder(),
       textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
     );
     final hasPrev = page > 0;
     final hasNext = page < pageCount - 1;
+    Widget dot(IconData icon, bool on) => TrainArrowDot(
+      icon: icon,
+      color: on ? tone.accent : trainOffLine,
+      size: 26,
+    );
     return Row(
       children: [
         OutlinedButton.icon(
@@ -346,7 +406,7 @@ class TrainPager extends StatelessWidget {
               ? sayAnd(context, '이전 $unit', () => onChanged(page - 1),
               sentence: '이전 쪽으로 넘겼어요. $page쪽이에요.')
               : null,
-          icon: const Icon(Icons.chevron_left, size: 26),
+          icon: dot(Icons.chevron_left, hasPrev),
           label: Text('이전 $unit'),
         ),
         Expanded(
@@ -358,7 +418,11 @@ class TrainPager extends StatelessWidget {
               child: Text(
                 '${page + 1} / $pageCount쪽',
                 maxLines: 1,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: ToneColors.ink,
+                ),
               ),
             ),
           ),
@@ -369,7 +433,7 @@ class TrainPager extends StatelessWidget {
               ? sayAnd(context, '다음 $unit', () => onChanged(page + 1),
               sentence: '다음 쪽으로 넘겼어요. ${page + 2}쪽이에요.')
               : null,
-          icon: const Icon(Icons.chevron_right, size: 26),
+          icon: dot(Icons.chevron_right, hasNext),
           iconAlignment: IconAlignment.end,
           label: Text('다음 $unit'),
         ),
@@ -395,10 +459,32 @@ class TrainConfirmButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final action = onPressed;
     return ElevatedButton(
+      style: trainBottomButton(context),
       onPressed: action == null ? null : sayAnd(context, '확인', action),
       child: Text(action == null ? waitingLabel : label),
     );
   }
+}
+
+/// 아래 큰 단추 모양: 그림자 없이 둥글게, 바탕은 기차 파랑 그대로.
+/// 아직 누를 수 없으면 옅은 파랑 바탕에 테두리.
+ButtonStyle trainBottomButton(BuildContext context) {
+  final tone = trainTone(context);
+  return ElevatedButton.styleFrom(
+    elevation: 0,
+    shadowColor: Colors.transparent,
+    disabledBackgroundColor: tone.fill,
+    disabledForegroundColor: tone.accent.withValues(alpha: .6),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+    ),
+  ).copyWith(
+    side: WidgetStateProperty.resolveWith(
+      (s) => s.contains(WidgetState.disabled)
+          ? BorderSide(color: tone.border, width: 1.2)
+          : BorderSide.none,
+    ),
+  );
 }
 
 
@@ -410,9 +496,9 @@ void sayPageTurn(BuildContext context, int from, int to) {
   sayChoice(context, '', sentence: sentence);
 }
 
-/// 고르는 버튼(역, 날짜, 인원 등). 고른 것은 파랑 바탕, 아니면 흰 바탕에 파랑 테두리.
-/// 고를 수 없는 것([onPressed]가 null)은 회색.
-/// [icon]을 주면 목록 모양(왼쪽 아이콘, 왼쪽 맞춘 글씨, 오른쪽 화살표)이 된다.
+/// 고르는 버튼(역, 날짜, 인원 등). 고른 것은 파랑 바탕, 아니면 밝은 종이 바탕에 옅은 파랑 테두리.
+/// 고를 수 없는 것([onPressed]가 null)은 따뜻한 회색.
+/// [icon]을 주면 목록 모양(왼쪽 아이콘, 왼쪽 맞춘 글씨, 오른쪽 동그란 화살표)이 된다.
 class TrainChoiceButton extends StatelessWidget {
   const TrainChoiceButton({
     super.key,
@@ -433,20 +519,24 @@ class TrainChoiceButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
+    final tone = trainTone(context);
+    final primary = tone.accent;
+    final enabled = onPressed != null;
     return Semantics(
       selected: selected,
       child: OutlinedButton(
         style: OutlinedButton.styleFrom(
           minimumSize: Size(0, height),
           padding: EdgeInsets.symmetric(horizontal: icon == null ? 4 : 10),
-          backgroundColor: selected ? primary : Colors.white,
+          backgroundColor: selected ? primary : trainCardFill,
           foregroundColor: selected ? Colors.white : primary,
-          disabledBackgroundColor: const Color(0xFFECEEF2),
-          disabledForegroundColor: const Color(0xFF8A93A0),
+          disabledBackgroundColor: trainOffFill,
+          disabledForegroundColor: trainOffInk,
           side: BorderSide(
-            color: onPressed == null ? const Color(0xFFD5DAE1) : primary,
-            width: 2,
+            color: !enabled
+                ? trainOffLine
+                : (selected ? primary : tone.border),
+            width: selected ? 2.5 : 1.5,
           ),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           textStyle: TextStyle(fontSize: fontSize, fontWeight: FontWeight.bold),
@@ -459,7 +549,18 @@ class TrainChoiceButton extends StatelessWidget {
               )
             : Row(
                 children: [
-                  Icon(icon, size: 24),
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: selected
+                          ? Colors.white.withValues(alpha: .2)
+                          : tone.fill,
+                      border: selected ? null : Border.all(color: tone.border),
+                    ),
+                    child: Icon(icon, size: 20),
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: FittedBox(
@@ -468,7 +569,10 @@ class TrainChoiceButton extends StatelessWidget {
                       child: Text(label, maxLines: 1),
                     ),
                   ),
-                  const Icon(Icons.chevron_right, size: 24),
+                  TrainArrowDot(
+                    color: enabled ? primary : trainOffLine,
+                    light: selected,
+                  ),
                 ],
               ),
       ),

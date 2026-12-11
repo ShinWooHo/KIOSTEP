@@ -10,6 +10,7 @@ import '../../data/mission_repository.dart';
 import '../../widgets/credit_result_box.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import '../../widgets/mission_result_box.dart';
+import '../../widgets/practice_tone.dart';
 import 'cafe_dining_screen.dart';
 import 'cafe_widgets.dart';
 
@@ -50,6 +51,7 @@ class CafeDoneScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final grade = result.grade;
     final color = order.layout.color;
+    final tone = cafeLayoutTone(order.layout);
     return CafeKioskTheme(
       layout: order.layout,
       // 결제가 끝났으므로 뒤로 가도 결제 화면이 아니라 연습 밖으로 나간다.
@@ -76,74 +78,89 @@ class CafeDoneScreen extends StatelessWidget {
             exitPracticeFlow(Navigator.of(context));
             return true;
           },
-          body: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              // 미션 중에는 주문이 됐다는 말보다 미션 성공/실패가 먼저 보여야 한다.
-              if (grade != null) ...[
-                MissionResultBox(
-                  grade: grade,
-                  okText: '미션대로 주문했어요.',
-                  failText: '미션과 다르게 주문했어요.',
-                ),
-                const SizedBox(height: 16),
-                if (result.credit != MissionCredit.none) ...[
-                  CreditResultBox(
-                    credit: result.credit,
-                    amount: result.creditAmount,
+          body: ColoredBox(
+            color: Color.lerp(ToneColors.paper, tone.fill, .25)!,
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                // 미션 중에는 주문이 됐다는 말보다 미션 성공/실패가 먼저 보여야 한다.
+                if (grade != null) ...[
+                  MissionResultBox(
+                    grade: grade,
+                    okText: '미션대로 주문했어요.',
+                    failText: '미션과 다르게 주문했어요.',
                   ),
                   const SizedBox(height: 16),
-                ],
-              ],
-              KioskPanel(
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-                child: Column(
-                  children: [
-                    Icon(Icons.check_circle, size: 56, color: color),
-                    const SizedBox(height: 6),
-                    const Text(
-                      '주문 완료!',
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                      ),
+                  if (result.credit != MissionCredit.none) ...[
+                    CreditResultBox(
+                      credit: result.credit,
+                      amount: result.creditAmount,
                     ),
                     const SizedBox(height: 16),
-                    const Text('주문 번호', style: TextStyle(fontSize: 22)),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        result.orderNo,
+                  ],
+                ],
+                KioskPanel(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+                  child: Column(
+                    children: [
+                      ToneDot(
+                        icon: Icons.check_rounded,
+                        color: color,
+                        size: 56,
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        '주문 완료!',
                         style: TextStyle(
-                          fontSize: 72,
+                          fontSize: 28,
                           fontWeight: FontWeight.bold,
-                          color: color,
-                          height: 1.1,
+                          color: ToneColors.ink,
                         ),
                       ),
-                    ),
-                    const Text(
-                      '번호가 불리면 받아 가세요.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 20),
-                    ),
-                    const Divider(height: 32),
-                    _row('주문 방법', order.dining?.label ?? ''),
-                    for (final c in order.cart)
-                      _row(
-                        '${c.item.name} ${c.quantity}개',
-                        won(c.total),
-                        note: c.optionText.isEmpty ? null : c.optionText,
+                      const SizedBox(height: 16),
+                      const Text(
+                        '주문 번호',
+                        style: TextStyle(
+                          fontSize: 22,
+                          color: ToneColors.mutedInk,
+                        ),
                       ),
-                    const Divider(height: 24),
-                    _row('결제 수단', result.payLabel),
-                    _row('결제 금액', won(order.totalPrice), strong: true),
-                  ],
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          result.orderNo,
+                          style: TextStyle(
+                            fontSize: 72,
+                            fontWeight: FontWeight.bold,
+                            color: color,
+                            height: 1.1,
+                          ),
+                        ),
+                      ),
+                      const Text(
+                        '번호가 불리면 받아 가세요.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 20, color: ToneColors.ink),
+                      ),
+                      Divider(height: 32, color: tone.border),
+                      _row('주문 방법', order.dining?.label ?? ''),
+                      for (final c in order.cart)
+                        _row(
+                          '${c.item.name} ${c.quantity}개',
+                          won(c.total),
+                          note: c.optionText.isEmpty ? null : c.optionText,
+                        ),
+                      Divider(height: 24, color: tone.border),
+                      _row('결제 수단', result.payLabel),
+                      _row('결제 금액', won(order.totalPrice), strong: true),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           bottom: ElevatedButton(
+            style: cafeFilledStyle(),
             onPressed: () {
               sayTap(context, '확인');
               exitPracticeFlow(Navigator.of(context));
@@ -172,12 +189,16 @@ class CafeDoneScreen extends StatelessWidget {
                   style: TextStyle(
                     fontSize: strong ? 22 : 20,
                     fontWeight: weight,
+                    color: ToneColors.ink,
                   ),
                 ),
                 if (note != null)
                   Text(
                     note,
-                    style: const TextStyle(fontSize: 17, color: Colors.black54),
+                    style: const TextStyle(
+                      fontSize: 17,
+                      color: ToneColors.mutedInk,
+                    ),
                   ),
               ],
             ),
@@ -188,6 +209,7 @@ class CafeDoneScreen extends StatelessWidget {
             style: TextStyle(
               fontSize: strong ? 24 : 20,
               fontWeight: FontWeight.bold,
+              color: ToneColors.ink,
             ),
           ),
         ],

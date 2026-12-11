@@ -4,6 +4,7 @@ import '../../core/tap_voice.dart';
 import '../../core/voice_match.dart';
 import '../../data/mission_tracker.dart';
 import '../../data/models.dart';
+import '../../widgets/practice_tone.dart';
 import 'train_kiosk.dart';
 import 'train_list_screen.dart';
 
@@ -129,7 +130,7 @@ class _TrainPeopleScreenState extends State<TrainPeopleScreen> {
             ],
             const Text(
               '경로는 요금이 할인돼요. 열차 안에서 신분증을 보여 달라고 할 수 있어요.',
-              style: TextStyle(fontSize: 17, height: 1.5, color: Color(0xFF2E3440)),
+              style: TextStyle(fontSize: 17, height: 1.5, color: ToneColors.mutedInk),
             ),
           ],
         ),
@@ -149,12 +150,16 @@ class _TrainPeopleScreenState extends State<TrainPeopleScreen> {
           children: [
             Text(
               g.label,
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: ToneColors.ink,
+              ),
             ),
             const SizedBox(width: 8),
             Text(
               g.age,
-              style: const TextStyle(fontSize: 16, color: Color(0xFF4A5160)),
+              style: const TextStyle(fontSize: 16, color: ToneColors.mutedInk),
             ),
           ],
         ),

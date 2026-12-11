@@ -7,6 +7,7 @@ import '../../data/extra_missions.dart';
 import '../../data/fastfood_kiosk_layout.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_tracker.dart';
+import '../../widgets/practice_tone.dart';
 import '../../widgets/step_kiosk.dart';
 import 'fastfood_photo.dart';
 
@@ -54,6 +55,24 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
   }
 
   FastfoodBrand get _brand => _order?.brand ?? FastfoodBrand.burgerking;
+
+  /// 가게 고유색. 가게를 고르기 전에는 버거킹 색과 같은 갈색이다.
+  Color get _color => _brand.color;
+
+  /// 가게 색을 옅게 푼 카드 바탕·테두리(연습 방식 화면과 같은 느낌).
+  ToneColors get _tone => ToneColors.brand(_color);
+
+  /// 아래 큰 단추: 그림자 없이 둥글게. 색은 [frame]이 가게 색으로 정한다.
+  ButtonStyle get _bottomStyle => ElevatedButton.styleFrom(
+    elevation: 0,
+    shadowColor: Colors.transparent,
+    disabledBackgroundColor: _tone.fill,
+    disabledForegroundColor: ToneColors.mutedInk,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+      side: BorderSide(color: _tone.border),
+    ),
+  );
 
   void _pickBrand(FastfoodBrand brand) {
     say('${brand.name}을 선택했어요.');
@@ -121,20 +140,34 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: ToneColors.paper,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: _dialogShape(_color),
         title: const Text(
           '라지 세트로 바꾸시겠어요?',
-          style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.bold,
+            color: ToneColors.ink,
+          ),
         ),
         content: Text(
           '감자튀김과 음료가 커져요.\n${won(fastfoodLargeExtra)}이 더 붙어요.',
-          style: const TextStyle(fontSize: 20, height: 1.4),
+          style: const TextStyle(
+            fontSize: 20,
+            height: 1.4,
+            color: ToneColors.mutedInk,
+          ),
         ),
         actions: [
           TextButton(
+            style: _dialogButton(_color),
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('아니요, 그대로', style: TextStyle(fontSize: 20)),
           ),
           TextButton(
+            style: _dialogButton(_color),
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text('네, 크게', style: TextStyle(fontSize: 20)),
           ),
@@ -289,7 +322,8 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
       onColor: _order == null ? Colors.white : brand.onColor,
       labels: _labels,
       guide: guide,
-      body: body,
+      // 회색 바탕 대신 따뜻한 종이색.
+      body: ColoredBox(color: ToneColors.paper, child: body),
       bottom: bottom,
       onVoice: _onVoice,
     );
@@ -307,6 +341,7 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
       '주문하신 내용이 맞는지 확인해 주세요.',
       _confirmBody(),
       ElevatedButton(
+        style: _bottomStyle,
         onPressed: _order!.cart.isEmpty ? null : () => goTo(4),
         child: Text('${won(_order!.totalPrice)} 결제하기'),
       ),
@@ -325,7 +360,11 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
         for (final b in FastfoodBrand.all) ...[
           Material(
             color: b.color,
-            borderRadius: BorderRadius.circular(20),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(color: ToneColors.brand(b.color).border, width: 1.5),
+            ),
+            clipBehavior: Clip.antiAlias,
             child: InkWell(
               borderRadius: BorderRadius.circular(20),
               onTap: () => _pickBrand(b),
@@ -363,7 +402,20 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
                         ],
                       ),
                     ),
-                    Icon(Icons.chevron_right, size: 36, color: b.onColor),
+                    // 연습 방식 카드처럼 동그란 화살표 단추.
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: b.onColor,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 26,
+                        color: b.color,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -383,10 +435,21 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              emoji,
-              textScaler: TextScaler.noScaling,
-              style: const TextStyle(fontSize: 60),
+            // 그림은 가게 색을 옅게 푼 동그라미 안에.
+            Container(
+              width: 96,
+              height: 96,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: _tone.fill,
+                shape: BoxShape.circle,
+                border: Border.all(color: _tone.border),
+              ),
+              child: Text(
+                emoji,
+                textScaler: TextScaler.noScaling,
+                style: const TextStyle(fontSize: 52),
+              ),
             ),
             const SizedBox(height: 10),
             Text(
@@ -395,7 +458,7 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
-                color: Theme.of(context).colorScheme.primary,
+                color: _color,
               ),
             ),
           ],
@@ -408,7 +471,11 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
         const Text(
           '식사 방법을 선택해 주세요',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.bold,
+            color: ToneColors.ink,
+          ),
         ),
         const SizedBox(height: 14),
         IntrinsicHeight(
@@ -458,13 +525,16 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
 
   /// 분류(버거·사이드·음료) 단추 하나.
   Widget _tabButton(int i, {required double height}) {
-    final primary = Theme.of(context).colorScheme.primary;
+    final on = i == _tab;
     return OutlinedButton(
       style: OutlinedButton.styleFrom(
         minimumSize: Size(0, height),
         padding: EdgeInsets.zero,
-        backgroundColor: i == _tab ? primary : Colors.white,
-        foregroundColor: i == _tab ? Colors.white : primary,
+        // 고른 분류는 가게 색, 나머지는 옅은 바탕에 얇은 테두리.
+        backgroundColor: on ? _color : _tone.fill,
+        foregroundColor: on ? _brand.onColor : _color,
+        side: BorderSide(color: on ? _color : _tone.border, width: 1.5),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
       ),
       onPressed: () {
@@ -484,7 +554,10 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
     if (vertical) {
       return Container(
         width: _sideWidth,
-        color: Colors.white,
+        decoration: BoxDecoration(
+          color: ToneColors.paper,
+          border: Border(right: BorderSide(color: _tone.border)),
+        ),
         child: ListView.separated(
           padding: const EdgeInsets.all(6),
           itemCount: _tabs.length,
@@ -494,7 +567,10 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
       );
     }
     return Container(
-      color: Colors.white,
+      decoration: BoxDecoration(
+        color: ToneColors.paper,
+        border: Border(bottom: BorderSide(color: _tone.border)),
+      ),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       child: Row(
         children: [
@@ -561,7 +637,6 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
 
   /// 목록용 메뉴 한 줄: 왼쪽 사진, 오른쪽 이름과 값.
   Widget _menuRow(FoodItem item, {required bool narrow}) {
-    final primary = Theme.of(context).colorScheme.primary;
     return KioskCard(
       onTap: () => _pickItem(item),
       padding: EdgeInsets.all(narrow ? 12 : 16),
@@ -578,17 +653,21 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
                   style: const TextStyle(
                     fontSize: 23,
                     fontWeight: FontWeight.bold,
+                    color: ToneColors.ink,
                   ),
                 ),
                 Text(
                   _priceText(item, twoLines: narrow),
-                  style: const TextStyle(fontSize: 18, color: Colors.black54),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    color: ToneColors.mutedInk,
+                  ),
                 ),
               ],
             ),
           ),
           // 좁을 때는 이름 자리를 넓히려고 담기 표시를 뺀다(줄 전체가 버튼이다).
-          if (!narrow) Icon(Icons.add_circle, size: 36, color: primary),
+          if (!narrow) Icon(Icons.add_circle, size: 40, color: _color),
         ],
       ),
     );
@@ -610,13 +689,14 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
               fontSize: 23,
               fontWeight: FontWeight.bold,
               height: 1.2,
+              color: ToneColors.ink,
             ),
           ),
           const SizedBox(height: 4),
           Text(
             _priceText(item, twoLines: true),
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 18, color: Colors.black54),
+            style: const TextStyle(fontSize: 18, color: ToneColors.mutedInk),
           ),
         ],
       ),
@@ -627,6 +707,7 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
   Widget _cartTray() {
     final order = _order!;
     return ElevatedButton(
+      style: _bottomStyle,
       onPressed: order.cart.isEmpty
           ? null
           : () {
@@ -643,13 +724,31 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
 
   Widget _confirmBody() {
     final order = _order!;
-    final primary = Theme.of(context).colorScheme.primary;
+    final primary = _color;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(
-          order.takeOut == true ? '🛍️ 포장' : '🍽️ 매장에서 식사',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: primary),
+        // 식사 방법은 옅은 이름표로.
+        Align(
+          alignment: Alignment.centerLeft,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: _tone.fill,
+              border: Border.all(color: _tone.border),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Text(
+                order.takeOut == true ? '🛍️ 포장' : '🍽️ 매장에서 식사',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: primary,
+                ),
+              ),
+            ),
+          ),
         ),
         const SizedBox(height: 10),
         for (final l in order.cart) ...[
@@ -665,12 +764,16 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
                         style: const TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.bold,
+                          color: ToneColors.ink,
                         ),
                       ),
                       if (l.detail.isNotEmpty)
                         Text(
                           l.detail,
-                          style: const TextStyle(fontSize: 18, color: Colors.black54),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            color: ToneColors.mutedInk,
+                          ),
                         ),
                       Text(
                         won(l.total),
@@ -686,6 +789,12 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
                 IconButton(
                   tooltip: '${l.title} 빼기',
                   iconSize: 32,
+                  // 지우기 단추도 옅은 동그라미로.
+                  style: IconButton.styleFrom(
+                    backgroundColor: _tone.fill,
+                    foregroundColor: primary,
+                    side: BorderSide(color: _tone.border),
+                  ),
                   onPressed: () {
                     say('${l.title}를 뺐어요.');
                     // 담은 것을 빼면 메뉴를 잘못 고른 것으로 센다.
@@ -705,7 +814,7 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
             child: Text(
               '담은 메뉴가 없어요.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 20),
+              style: TextStyle(fontSize: 20, color: ToneColors.mutedInk),
             ),
           ),
         OutlinedButton(
@@ -720,30 +829,32 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
   }
 
   Widget _payBody() {
-    final primary = Theme.of(context).colorScheme.primary;
+    final primary = _color;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        // 결제 금액: 가게 색을 옅게 푼 카드에 금액만 가게 색으로 크게.
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
           decoration: BoxDecoration(
-            color: primary,
-            borderRadius: BorderRadius.circular(18),
+            color: _tone.fill,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: _tone.border, width: 1.5),
           ),
           child: Row(
             children: [
               const Expanded(
                 child: Text(
                   '결제 금액',
-                  style: TextStyle(fontSize: 22, color: Colors.white),
+                  style: TextStyle(fontSize: 22, color: ToneColors.mutedInk),
                 ),
               ),
               Text(
                 won(_order!.totalPrice),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 30,
                   fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                  color: primary,
                 ),
               ),
             ],
@@ -751,16 +862,16 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
         ),
         const SizedBox(height: 18),
         if (_paying)
-          const Padding(
-            padding: EdgeInsets.all(30),
-            child: Center(child: CircularProgressIndicator()),
+          Padding(
+            padding: const EdgeInsets.all(30),
+            child: Center(child: CircularProgressIndicator(color: primary)),
           )
         else
           KioskCard(
             onTap: _pay,
             child: Row(
               children: [
-                Icon(Icons.credit_card, size: 44, color: primary),
+                ToneDot(icon: Icons.credit_card, color: primary, size: 52),
                 const SizedBox(width: 14),
                 const Expanded(
                   child: Column(
@@ -768,15 +879,24 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
                     children: [
                       Text(
                         '카드 결제',
-                        style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: ToneColors.ink,
+                        ),
                       ),
                       Text(
                         '누르면 카드를 꽂은 것으로 해요 (연습)',
-                        style: TextStyle(fontSize: 18, color: Colors.black54),
+                        style: TextStyle(
+                          fontSize: 18,
+                          color: ToneColors.mutedInk,
+                        ),
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
+                ToneDot(icon: Icons.arrow_forward_rounded, color: primary),
               ],
             ),
           ),
@@ -786,7 +906,8 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
 
   (String, Widget, Widget?) _doneStep() {
     final order = _order!;
-    final primary = Theme.of(context).colorScheme.primary;
+    final primary = _color;
+    final rule = Divider(height: 24, color: _tone.border);
     return (
       '주문이 끝났어요. 번호가 화면에 뜨면 받아 가세요.',
       ListView(
@@ -798,10 +919,16 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
             okText: '미션대로 주문했어요.',
             failText: '미션과 다르게 주문했어요.',
           ),
-          KioskCard(
+          // 영수증: 종이색 카드에 얇은 테두리.
+          ToneCard(
+            tone: _tone,
+            fill: ToneColors.paper,
             child: Column(
               children: [
-                const Text('주문 번호', style: TextStyle(fontSize: 20)),
+                const Text(
+                  '주문 번호',
+                  style: TextStyle(fontSize: 20, color: ToneColors.mutedInk),
+                ),
                 Text(
                   '${300 + order.totalPrice % 97}',
                   style: TextStyle(
@@ -810,7 +937,7 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
                     color: primary,
                   ),
                 ),
-                const Divider(height: 24),
+                rule,
                 for (final l in order.cart)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 3),
@@ -820,7 +947,10 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
                           child: Text(
                             '${l.title} ${l.quantity}개'
                             '${l.detail.isEmpty ? '' : '\n${l.detail}'}',
-                            style: const TextStyle(fontSize: 19),
+                            style: const TextStyle(
+                              fontSize: 19,
+                              color: ToneColors.ink,
+                            ),
                           ),
                         ),
                         Text(
@@ -828,25 +958,50 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
                           style: const TextStyle(
                             fontSize: 19,
                             fontWeight: FontWeight.bold,
+                            color: ToneColors.ink,
                           ),
                         ),
                       ],
                     ),
                   ),
-                const Divider(height: 24),
+                rule,
                 Text(
                   '${order.takeOut == true ? '포장' : '매장에서 식사'} · 카드 ${won(order.totalPrice)}',
-                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold,
+                    color: primary,
+                  ),
                 ),
               ],
             ),
           ),
         ],
       ),
-      ElevatedButton(onPressed: leave, child: const Text('확인')),
+      ElevatedButton(
+        style: _bottomStyle,
+        onPressed: leave,
+        child: const Text('확인'),
+      ),
     );
   }
 }
+
+/// 안내창 모양: 종이색 바탕, 둥근 모서리, 가게 색을 옅게 푼 얇은 테두리.
+ShapeBorder _dialogShape(Color color) => RoundedRectangleBorder(
+  borderRadius: BorderRadius.circular(20),
+  side: BorderSide(color: ToneColors.brand(color).border),
+);
+
+/// 안내창 아래 글자 단추. [filled]면 가게 색으로 채운다.
+ButtonStyle _dialogButton(Color color, {bool filled = false}) =>
+    TextButton.styleFrom(
+      foregroundColor: filled ? Colors.white : color,
+      backgroundColor: filled ? color : null,
+      minimumSize: const Size(0, 52),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    );
 
 /// 버거를 눌렀을 때: 단품으로 살지 세트로 살지.
 class _SetOrSingleDialog extends StatelessWidget {
@@ -862,8 +1017,12 @@ class _SetOrSingleDialog extends StatelessWidget {
       child: OutlinedButton(
         style: OutlinedButton.styleFrom(
           foregroundColor: color,
+          backgroundColor: ToneColors.brand(color).fill,
           side: BorderSide(color: color, width: 2),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
         ),
         onPressed: () => Navigator.of(context).pop(set),
         child: Row(
@@ -881,7 +1040,7 @@ class _SetOrSingleDialog extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.normal,
-                      color: Colors.black54,
+                      color: ToneColors.mutedInk,
                     ),
                   ),
                 ],
@@ -889,7 +1048,11 @@ class _SetOrSingleDialog extends StatelessWidget {
             ),
             Text(
               won(price),
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: ToneColors.ink,
+              ),
             ),
           ],
         ),
@@ -897,21 +1060,33 @@ class _SetOrSingleDialog extends StatelessWidget {
     );
     return AlertDialog(
       scrollable: true,
+      backgroundColor: ToneColors.paper,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: _dialogShape(color),
       title: Text(
         burger.name,
-        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+        style: const TextStyle(
+          fontSize: 26,
+          fontWeight: FontWeight.bold,
+          color: ToneColors.ink,
+        ),
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('단품과 세트 중에 골라 주세요', style: TextStyle(fontSize: 20)),
+          const Text(
+            '단품과 세트 중에 골라 주세요',
+            style: TextStyle(fontSize: 20, color: ToneColors.mutedInk),
+          ),
           choice('단품', '버거만', burger.price, false),
           choice('세트', '버거 + 사이드 + 음료', burger.price + fastfoodSetExtra, true),
         ],
       ),
       actions: [
         TextButton(
+          style: _dialogButton(ToneColors.mutedInk),
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('취소', style: TextStyle(fontSize: 20)),
         ),
@@ -960,7 +1135,14 @@ class _SetOptionsDialogState extends State<_SetOptionsDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: ToneColors.ink,
+          ),
+        ),
         const SizedBox(height: 6),
         Wrap(
           spacing: 8,
@@ -971,9 +1153,18 @@ class _SetOptionsDialogState extends State<_SetOptionsDialog> {
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(0, 52),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
-                  backgroundColor: item.id == picked.id ? widget.color : Colors.white,
+                  // 고른 것은 가게 색, 나머지는 옅은 바탕에 얇은 테두리.
+                  backgroundColor: item.id == picked.id
+                      ? widget.color
+                      : ToneColors.brand(widget.color).fill,
                   foregroundColor: item.id == picked.id ? Colors.white : widget.color,
-                  side: BorderSide(color: widget.color, width: 2),
+                  side: BorderSide(
+                    color: item.id == picked.id
+                        ? widget.color
+                        : ToneColors.brand(widget.color).border,
+                    width: 1.5,
+                  ),
+                  shape: const StadiumBorder(),
                   textStyle: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
                 ),
                 onPressed: () => onPick(item),
@@ -992,9 +1183,17 @@ class _SetOptionsDialogState extends State<_SetOptionsDialog> {
     final price = widget.burger.price + fastfoodSetExtra + _side.extra + _drink.extra;
     return AlertDialog(
       scrollable: true,
+      backgroundColor: ToneColors.paper,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: _dialogShape(widget.color),
       title: Text(
         '${widget.burger.name} 세트',
-        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+        style: const TextStyle(
+          fontSize: 26,
+          fontWeight: FontWeight.bold,
+          color: ToneColors.ink,
+        ),
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1007,10 +1206,12 @@ class _SetOptionsDialogState extends State<_SetOptionsDialog> {
       ),
       actions: [
         TextButton(
+          style: _dialogButton(ToneColors.mutedInk),
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('취소', style: TextStyle(fontSize: 20)),
         ),
         TextButton(
+          style: _dialogButton(widget.color, filled: true),
           onPressed: () => Navigator.of(context).pop((_side, _drink)),
           child: Text('${won(price)} 담기', style: const TextStyle(fontSize: 20)),
         ),

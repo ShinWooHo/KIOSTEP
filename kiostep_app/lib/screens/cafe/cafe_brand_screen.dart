@@ -4,6 +4,7 @@ import '../../core/app_theme.dart';
 import '../../core/voice_match.dart';
 import '../../data/cafe_kiosk_layout.dart';
 import '../../widgets/kiosk_scaffold.dart';
+import '../../widgets/practice_tone.dart';
 import 'cafe_dining_screen.dart';
 import 'cafe_widgets.dart';
 
@@ -21,9 +22,9 @@ class CafeBrandScreen extends StatelessWidget {
 
   static void _open(BuildContext context, CafeBrand brand) {
     sayTap(context, brand.name);
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => CafeDiningScreen(brand: brand)),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => CafeDiningScreen(brand: brand)));
   }
 
   static Future<bool> _onVoice(BuildContext context, String heard) async {
@@ -44,14 +45,17 @@ class CafeBrandScreen extends StatelessWidget {
       guide: '어느 카페에서 주문해 볼까요?',
       showMic: true,
       onVoice: (heard) => _onVoice(context, heard),
-      body: ListView.separated(
-        padding: const EdgeInsets.all(AppTheme.pagePadding),
-        itemCount: CafeBrand.all.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 16),
-        itemBuilder: (context, i) {
-          final brand = CafeBrand.all[i];
-          return _BrandTile(brand: brand, onTap: () => _open(context, brand));
-        },
+      body: ColoredBox(
+        color: ToneColors.paper,
+        child: ListView.separated(
+          padding: const EdgeInsets.all(AppTheme.pagePadding),
+          itemCount: CafeBrand.all.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 16),
+          itemBuilder: (context, i) {
+            final brand = CafeBrand.all[i];
+            return _BrandTile(brand: brand, onTap: () => _open(context, brand));
+          },
+        ),
       ),
     );
   }
@@ -66,11 +70,16 @@ class _BrandTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 간판 색은 그대로, 그림자 대신 얇은 테두리.
+    final edge = Color.lerp(brand.brandColor, Colors.black, .12)!;
     return Material(
       color: brand.brandColor,
-      borderRadius: BorderRadius.circular(20),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: edge, width: 1.2),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 26),
@@ -102,7 +111,20 @@ class _BrandTile extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right, size: 40, color: brand.onBrand),
+              // 연습 방식 카드와 같은 동그란 화살표 단추(간판 글자색).
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: brand.onBrand,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 24,
+                  color: brand.brandColor,
+                ),
+              ),
             ],
           ),
         ),

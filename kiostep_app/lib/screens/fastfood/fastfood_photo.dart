@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/extra_missions.dart';
+import '../../widgets/practice_tone.dart';
 
 /// 패스트푸드 메뉴 사진 자리.
 ///
@@ -44,9 +45,9 @@ class FoodPhoto extends StatelessWidget {
           child: Image.asset(
             path(brand, item),
             fit: fit,
-            // 사진이 없을 때만 이모지를 보여 준다.
+            // 사진이 없을 때만 이모지를 보여 준다(가게 색을 옅게 푼 바탕).
             errorBuilder: (_, _, _) => ColoredBox(
-              color: const Color(0xFFF6F1EA),
+              color: ToneColors.brand(brand.color).fill,
               child: Center(
                 child: Text(
                   item.emoji,

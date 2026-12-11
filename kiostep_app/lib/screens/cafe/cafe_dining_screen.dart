@@ -4,6 +4,7 @@ import '../../core/voice_match.dart';
 import '../../data/cafe_kiosk_layout.dart';
 import '../../data/cafe_models.dart';
 import '../../widgets/kiosk_scaffold.dart';
+import '../../widgets/practice_tone.dart';
 import 'cafe_menu_screen.dart';
 import 'cafe_widgets.dart';
 
@@ -65,36 +66,43 @@ class _CafeDiningScreenState extends State<CafeDiningScreen> {
         body: LayoutBuilder(
           builder: (context, box) {
             final tight = box.maxHeight < _roomyHeight;
-            return ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                _WelcomeBanner(layout: _layout, compact: tight),
-                SizedBox(height: tight ? 12 : 20),
-                const Text(
-                  '주문 방법을 선택해 주세요',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                ),
-                SizedBox(height: tight ? 10 : 14),
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final d in _layout.diningOptions) ...[
-                        Expanded(
-                          child: _DiningTile(
-                            option: d,
-                            compact: tight,
-                            onTap: () => _choose(d),
-                          ),
-                        ),
-                        if (d != _layout.diningOptions.last)
-                          const SizedBox(width: 14),
-                      ],
-                    ],
+            return ColoredBox(
+              color: cafePaper(context),
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  _WelcomeBanner(layout: _layout, compact: tight),
+                  SizedBox(height: tight ? 12 : 20),
+                  const Text(
+                    '주문 방법을 선택해 주세요',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: ToneColors.ink,
+                    ),
                   ),
-                ),
-              ],
+                  SizedBox(height: tight ? 10 : 14),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final d in _layout.diningOptions) ...[
+                          Expanded(
+                            child: _DiningTile(
+                              option: d,
+                              compact: tight,
+                              onTap: () => _choose(d),
+                            ),
+                          ),
+                          if (d != _layout.diningOptions.last)
+                            const SizedBox(width: 14),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             );
           },
         ),
@@ -120,14 +128,15 @@ class _WelcomeBanner extends StatelessWidget {
     final color = layout.brandColor;
     final ink = layout.onBrand;
     // 밝은 간판 색(노랑)은 조금만, 진한 색은 더 어둡게 내려 그러데이션을 만든다.
-    final shade = color.computeLuminance() > 0.5 ? 0.10 : 0.35;
+    final shade = color.computeLuminance() > 0.5 ? 0.06 : 0.22;
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: 20,
         vertical: compact ? 12 : 24,
       ),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Color.lerp(color, Colors.black, .12)!),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,

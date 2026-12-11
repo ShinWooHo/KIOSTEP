@@ -6,9 +6,10 @@ import '../../data/mission_repository.dart';
 import '../../data/models.dart';
 import '../../widgets/credit_result_box.dart';
 import '../../widgets/mission_result_box.dart';
+import '../../widgets/practice_tone.dart';
 import 'train_kiosk.dart';
 
-const Color _mutedColor = Color(0xFF4A5160);
+const Color _mutedColor = ToneColors.mutedInk;
 const Color _doneColor = Color(0xFF1E6B45);
 
 /// 기차 키오스크 마지막: 종이 승차권(연습). 결제가 끝나서 뒤로 갈 수 없다.
@@ -41,7 +42,8 @@ class TrainTicketScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = draft.train!;
-    final primary = Theme.of(context).colorScheme.primary;
+    final tone = trainTone(context);
+    final primary = tone.accent;
     final grade = this.grade;
     return TrainKioskScaffold(
       guide: '승차권이 나왔어요. $_takeText',
@@ -52,6 +54,7 @@ class TrainTicketScreen extends StatelessWidget {
       canGoBack: false,
       onConfirm: () => leaveTrainKiosk(context),
       bottom: ElevatedButton(
+        style: trainBottomButton(context),
         onPressed: () => leaveTrainKiosk(context),
         child: const Text('처음으로'),
       ),
@@ -88,19 +91,20 @@ class TrainTicketScreen extends StatelessWidget {
               style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: _doneColor),
             ),
             const SizedBox(height: 4),
-            Text(_takeText, style: const TextStyle(fontSize: 19)),
+            Text(_takeText, style: const TextStyle(fontSize: 19, color: ToneColors.ink)),
             const SizedBox(height: 12),
-            _ticket(t, primary),
+            _ticket(t, primary, tone),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF4DC),
+                color: ToneColors.credit.fill,
                 borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: ToneColors.credit.border),
               ),
               child: const Text(
                 '타는 곳 번호는 역 안 전광판에서 볼 수 있어요. 출발 10분 전까지 가 계세요.',
-                style: TextStyle(fontSize: 18, height: 1.5, color: Color(0xFF3D2E00)),
+                style: TextStyle(fontSize: 18, height: 1.5, color: ToneColors.ink),
               ),
             ),
           ],
@@ -109,15 +113,15 @@ class TrainTicketScreen extends StatelessWidget {
     );
   }
 
-  /// 종이 승차권 모양.
-  Widget _ticket(Train t, Color primary) {
+  /// 종이 승차권 모양(따뜻한 종이 바탕, 옅은 파랑 테두리).
+  Widget _ticket(Train t, Color primary, ToneColors tone) {
     final d = draft.date!;
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF9AA3B0), width: 2),
+        color: Color.lerp(trainCardFill, primary, .03),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: tone.border, width: 1.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -125,10 +129,7 @@ class TrainTicketScreen extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                '승차권 (연습)',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _mutedColor),
-              ),
+              TonePill('승차권 (연습)', tone: tone),
               Flexible(
                 child: Text(
                   '${d.year}년 ${dateText(d)}',
@@ -142,7 +143,7 @@ class TrainTicketScreen extends StatelessWidget {
           Row(
             children: [
               Expanded(child: _stop(draft.departure!.name, t.departTime, primary)),
-              Icon(Icons.arrow_forward, size: 34, color: primary),
+              TrainArrowDot(icon: Icons.arrow_forward, color: primary, size: 34),
               Expanded(
                 child: _stop(
                   draft.arrival!.name,
@@ -152,7 +153,7 @@ class TrainTicketScreen extends StatelessWidget {
               ),
             ],
           ),
-          const Divider(height: 22),
+          _dashes(tone.border),
           _infoRow('열차', '${t.label} · ${draft.seatClass.label}'),
           _infoRow('자리', seatText(draft)),
           _infoRow('인원', '${draft.peopleText} · ${won(draft.totalPrice)}'),
@@ -169,7 +170,11 @@ class TrainTicketScreen extends StatelessWidget {
           fit: BoxFit.scaleDown,
           child: Text(
             name,
-            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.bold,
+              color: ToneColors.ink,
+            ),
           ),
         ),
         Text(
@@ -179,6 +184,23 @@ class TrainTicketScreen extends StatelessWidget {
       ],
     );
   }
+
+  /// 승차권을 자르는 점선(높이 22, 구분선 자리).
+  Widget _dashes(Color color) => SizedBox(
+    height: 22,
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final n = (box.maxWidth / 10).floor();
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            for (var i = 0; i < n; i++)
+              Container(width: 5, height: 1.5, color: color),
+          ],
+        );
+      },
+    ),
+  );
 
   Widget _infoRow(String label, String value) {
     return Padding(
@@ -193,7 +215,11 @@ class TrainTicketScreen extends StatelessWidget {
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: ToneColors.ink,
+              ),
             ),
           ),
         ],

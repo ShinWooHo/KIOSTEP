@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_theme.dart';
+import 'practice_tone.dart';
 
 /// 큰 선택 버튼(업종, 모드, 역 등). 선택되면 색이 바뀝니다.
 class BigChoiceButton extends StatelessWidget {
@@ -24,55 +25,76 @@ class BigChoiceButton extends StatelessWidget {
     final theme = Theme.of(context);
     // 화면에 입혀진 색(카페 매장 색 등)을 따른다. 기본값은 AppTheme.primary와 같다.
     final primary = theme.colorScheme.primary;
-    final fg = selected ? Colors.white : primary;
-    return Semantics(
-      button: true,
-      selected: selected,
-      enabled: onTap != null,
-      child: Material(
-        color: selected ? primary : AppTheme.background,
+    // 옅은 바탕·얇은 테두리 카드. 고르면 매장 색 테두리와 체크 동그라미.
+    final tone = ToneColors.brand(primary);
+    return Material(
+      // 흰 바탕에 매장 색을 옅게(크림색과 섞으면 파랑이 잿빛이 된다).
+      color: Color.lerp(Colors.white, primary, selected ? .16 : .06),
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: AppTheme.buttonHeight),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: primary, width: 2),
-            ),
-            child: Row(
-              children: [
-                if (leading != null) ...[
-                  Text(leading!, style: const TextStyle(fontSize: 36)),
-                  const SizedBox(width: 16),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        label,
-                        style: theme.textTheme.titleLarge?.copyWith(color: fg),
+        side: BorderSide(
+          color: selected ? primary : tone.border,
+          width: selected ? 2.5 : 1.5,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: AppTheme.buttonHeight),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Row(
+            children: [
+              if (leading != null) ...[
+                Container(
+                  width: 52,
+                  height: 52,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFDF8),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: tone.border),
+                  ),
+                  child: Text(leading!, style: const TextStyle(fontSize: 30)),
+                ),
+                const SizedBox(width: 16),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: selected ? primary : ToneColors.ink,
                       ),
-                      if (subtitle != null)
-                        Text(
-                          subtitle!,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: selected ? fg : AppTheme.body,
-                          ),
+                    ),
+                    if (subtitle != null)
+                      Text(
+                        subtitle!,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: ToneColors.mutedInk,
                         ),
-                    ],
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              // 고르기 전에는 빈 동그라미(자리는 같게 둔다).
+              if (selected)
+                ToneDot(icon: Icons.check_rounded, color: primary, size: 32)
+              else
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFFFFFDF8),
+                    border: Border.all(color: tone.border, width: 2),
                   ),
                 ),
-                if (selected) ...[
-                  const SizedBox(width: 8),
-                  Icon(Icons.check_circle, color: fg),
-                ],
-              ],
-            ),
+            ],
           ),
         ),
       ),

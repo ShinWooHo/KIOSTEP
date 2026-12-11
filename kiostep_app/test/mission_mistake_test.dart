@@ -94,7 +94,7 @@ void main() {
     await tap(tester, find.text('카드 결제'));
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
-    expect(find.text('🎉 미션 성공!'), findsOneWidget);
+    expect(find.text('미션 성공!'), findsOneWidget);
   });
 
   testWidgets('영화관: 인원 +/−는 실수가 아니고, 고른 자리를 풀거나 바꾸면 실수', (tester) async {

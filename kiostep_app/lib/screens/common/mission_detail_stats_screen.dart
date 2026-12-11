@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/app_theme.dart';
 import '../../widgets/notebook_paper.dart';
 import '../../data/auth_repository.dart';
 import '../../data/mission_models.dart';
@@ -30,7 +29,7 @@ class MissionDetailStatsScreen extends StatefulWidget {
 }
 
 class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
-  static const _voiceColor = NotebookPaper.pen;
+  static const _voiceColor = statGreen;
   static const _touchColor = statOrange;
 
   final Member? _member = AuthRepository.current;
@@ -136,13 +135,13 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: AppTheme.missionSurface,
+        color: const Color(0xFFF7EBDF),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.info_outline, size: 26, color: AppTheme.missionBrown),
+          const Icon(Icons.info_outline, size: 26, color: Color(0xFF704125)),
           const SizedBox(width: 10),
           Expanded(
             child: RecordText(
@@ -151,7 +150,7 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
                 fontSize: 19,
                 fontWeight: FontWeight.bold,
                 height: 1.45,
-                color: AppTheme.missionInk,
+                color: Color(0xFF704125),
               ),
             ),
           ),
@@ -290,7 +289,7 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
                       : '${weeks[i].successRate}% (${weeks[i].success}/${weeks[i].total})',
                   color: i == weeks.length - 1
                       ? statGreen
-                      : const Color(0xFF7DB394),
+                      : statSoft,
                   strong: i == weeks.length - 1,
                 ),
             ],
@@ -396,8 +395,8 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
                 fraction: st.avgSec / maxSec,
                 value: '${st.avgSec.toStringAsFixed(1)}초',
                 color: st == slowest
-                    ? NotebookPaper.pen
-                    : const Color(0xFF8FA9D3),
+                    ? statGreen
+                    : statSoft,
                 strong: st == slowest,
                 valueWidth: 70,
               ),
@@ -730,7 +729,7 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
 
     return _list([
       StatSection(
-        color: AppTheme.practiceSurface,
+        color: const Color(0xFFE6EFE6),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -739,7 +738,7 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
               style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
-                color: NotebookPaper.pen,
+                color: statGreen,
               ),
             ),
             RecordText(
@@ -800,7 +799,7 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
               TableRow(
                 decoration: const BoxDecoration(
                   border: Border(
-                    bottom: BorderSide(color: AppTheme.rule, width: 2),
+                    bottom: BorderSide(color: Color(0xFFDAB99D), width: 2),
                   ),
                 ),
                 children: [
@@ -828,7 +827,7 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
                 TableRow(
                   decoration: BoxDecoration(
                     color: r == biggest && gap(r) > 0
-                        ? AppTheme.practiceSurface
+                        ? const Color(0xFFE6EFE6)
                         : null,
                   ),
                   children: [
@@ -861,9 +860,9 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
         final compact =
             box.maxWidth < MediaQuery.textScalerOf(context).scale(340);
         return TabBar(
-          labelColor: NotebookPaper.pen,
+          labelColor: NotebookPaper.ink,
           unselectedLabelColor: statMuted,
-          indicatorColor: NotebookPaper.pen,
+          indicatorColor: statOrange,
           indicatorWeight: 3,
           labelPadding: const EdgeInsets.symmetric(horizontal: 3),
           labelStyle: const TextStyle(

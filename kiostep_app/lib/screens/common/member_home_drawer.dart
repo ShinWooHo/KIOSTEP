@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/app_theme.dart';
 import '../../core/format.dart';
 import '../../data/auth_repository.dart';
 import '../../widgets/notebook_paper.dart';
@@ -100,7 +99,7 @@ class _MemberHomeDrawerState extends State<MemberHomeDrawer> {
             slivers: [
               SliverToBoxAdapter(
                 child: ColoredBox(
-                  color: AppTheme.practiceSurface,
+                  color: const Color(0xFFE6EFE6),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(24, 12, 12, 22),
                     child: Column(
@@ -111,7 +110,7 @@ class _MemberHomeDrawerState extends State<MemberHomeDrawer> {
                           children: [
                             const CircleAvatar(
                               radius: 24,
-                              backgroundColor: AppTheme.practiceBorder,
+                              backgroundColor: Color(0xFFD4E3D5),
                               child: Icon(
                                 Icons.person_outline_rounded,
                                 size: 29,

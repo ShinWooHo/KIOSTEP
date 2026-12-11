@@ -149,7 +149,7 @@ void main() {
         await tap(tester, find.text('카드 결제'));
         await tester.pump(const Duration(seconds: 2));
         await tester.pumpAndSettle();
-        expect(find.text('🎉 미션 성공!'), findsOneWidget);
+        expect(find.text('미션 성공!'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }

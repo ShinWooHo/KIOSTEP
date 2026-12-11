@@ -10,6 +10,7 @@ import '../../data/cafe_models.dart';
 import '../../data/cafe_repository.dart';
 import '../../data/mission_tracker.dart';
 import '../../widgets/kiosk_scaffold.dart';
+import '../../widgets/practice_tone.dart';
 import 'cafe_cart_screen.dart';
 import 'cafe_dining_screen.dart';
 import 'cafe_menu_art.dart';
@@ -188,9 +189,20 @@ class _CafeMenuScreenState extends State<CafeMenuScreen> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: ToneColors.paper,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: cafeLayoutTone(_layout).border),
+        ),
         title: const Text(
           '담은 메뉴를 모두 지울까요?',
-          style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.bold,
+            color: ToneColors.ink,
+          ),
         ),
         actions: [
           TextButton(
@@ -213,7 +225,10 @@ class _CafeMenuScreenState extends State<CafeMenuScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return CafeKioskTheme(layout: _layout, child: _buildScreen(context));
+    return CafeKioskTheme(
+      layout: _layout,
+      child: Builder(builder: _buildScreen),
+    );
   }
 
   Widget _buildScreen(BuildContext context) {
@@ -257,20 +272,23 @@ class _CafeMenuScreenState extends State<CafeMenuScreen> {
       stepLabels: cafeStepLabels,
       showMic: true,
       onVoice: _onVoice,
-      body: side
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                categories,
-                Expanded(child: menu),
-              ],
-            )
-          : Column(
-              children: [
-                categories,
-                Expanded(child: menu),
-              ],
-            ),
+      body: ColoredBox(
+        color: cafePaper(context),
+        child: side
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  categories,
+                  Expanded(child: menu),
+                ],
+              )
+            : Column(
+                children: [
+                  categories,
+                  Expanded(child: menu),
+                ],
+              ),
+      ),
       bottom: _CartTray(
         order: order,
         onChanged: () => setState(() {}),
@@ -298,12 +316,17 @@ class _CategoryBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
+    final tone = cafeTone(context);
 
     Widget tab(MenuCategory c) {
       final selected = c.id == selectedId;
+      // 고른 분류는 매장 색으로 꽉 채우고, 나머지는 옅은 바탕에 얇은 테두리.
       return Material(
-        color: selected ? primary : Colors.grey.shade200,
-        borderRadius: BorderRadius.circular(28),
+        color: selected ? primary : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(28),
+          side: BorderSide(color: selected ? primary : tone.border, width: 1.3),
+        ),
         child: InkWell(
           borderRadius: BorderRadius.circular(28),
           onTap: () => onSelect(c.id),
@@ -321,7 +344,7 @@ class _CategoryBar extends StatelessWidget {
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
-                color: selected ? Colors.white : Colors.black87,
+                color: selected ? Colors.white : ToneColors.ink,
               ),
             ),
           ),
@@ -332,7 +355,10 @@ class _CategoryBar extends StatelessWidget {
     if (vertical) {
       return Container(
         width: 124,
-        color: Colors.white,
+        decoration: BoxDecoration(
+          color: tone.fill,
+          border: Border(right: BorderSide(color: tone.border)),
+        ),
         child: ListView.separated(
           padding: const EdgeInsets.all(8),
           itemCount: categories.length,
@@ -342,7 +368,10 @@ class _CategoryBar extends StatelessWidget {
       );
     }
     return Container(
-      color: Colors.white,
+      decoration: BoxDecoration(
+        color: tone.fill,
+        border: Border(bottom: BorderSide(color: tone.border)),
+      ),
       width: double.infinity,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -413,7 +442,7 @@ class _PopularBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: const BoxDecoration(
-        color: Color(0xFFD93025),
+        color: Color(0xFFC4473A),
         borderRadius: BorderRadius.only(bottomRight: Radius.circular(12)),
       ),
       child: const Text(
@@ -439,14 +468,14 @@ class _SoldOutCover extends StatelessWidget {
   Widget build(BuildContext context) {
     return Positioned.fill(
       child: Container(
-        color: Colors.white.withValues(alpha: 0.72),
+        color: ToneColors.paper.withValues(alpha: 0.75),
         alignment: alignment,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           decoration: BoxDecoration(
-            color: Colors.black87,
-            borderRadius: BorderRadius.circular(10),
+            color: ToneColors.mutedInk,
+            borderRadius: BorderRadius.circular(999),
           ),
           child: const Text(
             '품절',
@@ -498,6 +527,7 @@ class _MenuCard extends StatelessWidget {
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
                     height: 1.2,
+                    color: ToneColors.ink,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -555,6 +585,7 @@ class _MenuRow extends StatelessWidget {
                           fontSize: 22,
                           fontWeight: FontWeight.bold,
                           height: 1.2,
+                          color: ToneColors.ink,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -570,7 +601,7 @@ class _MenuRow extends StatelessWidget {
                   ),
                 ),
                 if (!item.soldOut)
-                  Icon(Icons.add_circle, color: primary, size: 36),
+                  ToneDot(icon: Icons.add_rounded, color: primary, size: 36),
               ],
             ),
           ),
@@ -618,6 +649,7 @@ class _CartTray extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 19,
                     fontWeight: FontWeight.bold,
+                    color: ToneColors.ink,
                   ),
                 ),
               ),
@@ -665,6 +697,7 @@ class _CartTray extends StatelessWidget {
           const SizedBox(height: 10),
         ],
         ElevatedButton.icon(
+          style: cafeFilledStyle(),
           onPressed: onOrder,
           icon: const Icon(Icons.shopping_cart, size: 30),
           label: Text(
@@ -694,12 +727,13 @@ class _TrayItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = cafeTone(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 6, 2, 6),
       decoration: BoxDecoration(
-        color: Colors.grey.shade100,
+        color: tone.fill,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: tone.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -717,6 +751,7 @@ class _TrayItem extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
+                    color: ToneColors.ink,
                   ),
                 ),
                 if (item.optionText.isNotEmpty)
@@ -724,7 +759,10 @@ class _TrayItem extends StatelessWidget {
                     item.optionText,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15, color: Colors.black54),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      color: ToneColors.mutedInk,
+                    ),
                   ),
               ],
             ),
@@ -739,6 +777,7 @@ class _TrayItem extends StatelessWidget {
           IconButton(
             tooltip: '빼기',
             iconSize: 26,
+            color: ToneColors.mutedInk,
             icon: const Icon(Icons.close),
             onPressed: onRemove,
           ),

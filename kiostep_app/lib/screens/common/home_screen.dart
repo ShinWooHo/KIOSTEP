@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/app_theme.dart';
 import '../../core/format.dart';
 import '../../core/practice_flow.dart';
 import '../../data/auth_repository.dart';
@@ -17,6 +16,7 @@ import '../../widgets/kiosk_scaffold.dart';
 import '../../widgets/mission_steps.dart';
 import '../../widgets/notebook_paper.dart';
 import '../../widgets/notebook_theme.dart';
+import '../../widgets/practice_tone.dart';
 import 'credit_shop_screen.dart';
 import 'login_screen.dart';
 import 'member_home_drawer.dart';
@@ -36,6 +36,9 @@ class HomeScreen extends StatefulWidget {
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
+
+/// 오늘의 미션 카드 강조색(연습 방식 화면의 미션하기 카드와 같은 갈색).
+const Color _missionInk = Color(0xFF995C34);
 
 class _HomeScreenState extends State<HomeScreen> {
   Member? _member = AuthRepository.current;
@@ -222,10 +225,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final guest = _member == null;
     switch (item) {
       case MemberMenuItem.shop:
-        guest ? _askLogin('크레딧샵', '🎁') : _openShop();
+        guest ? _askLogin('크레딧샵', Icons.storefront_rounded, ToneColors.credit) : _openShop();
       case MemberMenuItem.history:
         if (guest) {
-          _askLogin('내 미션 기록', '📋');
+          _askLogin('내 미션 기록', Icons.assignment_rounded, ToneColors.practice);
         } else {
           Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const MissionRecordListScreen()),
@@ -250,28 +253,47 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// 로그인 없이 둘러보는 사람이 회원 전용 기능([feature])을 누르면 로그인하러 갈지 묻는다.
-  Future<void> _askLogin(String feature, String emoji) async {
+  Future<void> _askLogin(String feature, IconData icon, ToneColors tone) async {
     final go = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        icon: Text(emoji, style: const TextStyle(fontSize: 44)),
-        title: Text('$feature은 로그인하면 볼 수 있어요', textAlign: TextAlign.center),
-        content: const Text(
-          '로그인 없이 둘러보는 중이에요.\n로그인하면 미션 기록이 남고, 크레딧도 모을 수 있어요.',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 18, height: 1.45),
-        ),
-        actionsAlignment: MainAxisAlignment.center,
+      builder: (dialogContext) => ToneDialog(
+        title: '$feature은 로그인하면 볼 수 있어요',
+        sticker: ToneDot(icon: icon, color: tone.accent, size: 52),
         actions: [
-          OutlinedButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('나중에 할게요'),
-          ),
-          ElevatedButton(
+          FilledButton(
+            style: toneFilledButton(ToneColors.practice),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('로그인하러 가기'),
           ),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: ToneColors.mutedInk,
+              minimumSize: const Size.fromHeight(48),
+            ),
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('나중에 할게요'),
+          ),
         ],
+        child: ToneCard(
+          tone: tone,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.info_outline_rounded, color: tone.accent, size: 26),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  '로그인 없이 둘러보는 중이에요.\n로그인하면 미션 기록이 남고, 크레딧도 모을 수 있어요.',
+                  style: TextStyle(
+                    fontSize: 18,
+                    height: 1.45,
+                    color: ToneColors.ink,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
     if (go == true && mounted) _goLogin();
@@ -349,7 +371,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     NotebookPaper(
                       pageId: _today?.id,
                       loadingNextPage: _loadingMission,
-                      color: AppTheme.missionSurface,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -404,7 +425,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 20),
                     TornMenuPaper(
-                      color: AppTheme.practiceSurface,
+                      color: const Color(0xFFE6EFE6),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -493,7 +514,11 @@ class _TodayMission extends StatelessWidget {
   Widget build(BuildContext context) {
     final mission = this.mission;
     if (mission == null) {
-      return const LinearProgressIndicator(semanticsLabel: '오늘의 미션을 만들고 있어요');
+      return const LinearProgressIndicator(
+        semanticsLabel: '오늘의 미션을 만들고 있어요',
+        color: _missionInk,
+        backgroundColor: Color(0xFFF7E9D9),
+      );
     }
     final limit = mission.timeLimitSec;
     return Column(
@@ -505,7 +530,7 @@ class _TodayMission extends StatelessWidget {
           style: const TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w700,
-            color: AppTheme.missionInk,
+            color: _missionInk,
           ),
         ),
         const SizedBox(height: 6),
@@ -552,7 +577,7 @@ class _TodayMission extends StatelessWidget {
             style: const TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w600,
-              color: AppTheme.missionInk,
+              color: _missionInk,
             ),
           ),
         ],
@@ -563,7 +588,7 @@ class _TodayMission extends StatelessWidget {
             style: TextStyle(
               fontSize: 19,
               fontWeight: FontWeight.w700,
-              color: AppTheme.practiceGreen,
+              color: Color(0xFF29624E),
             ),
           ),
         ],
@@ -576,7 +601,7 @@ class _TodayMission extends StatelessWidget {
             FilledButton.icon(
               style: FilledButton.styleFrom(
                 minimumSize: const Size(138, 54),
-                backgroundColor: AppTheme.missionBrown,
+                backgroundColor: _missionInk,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -593,7 +618,7 @@ class _TodayMission extends StatelessWidget {
             TextButton.icon(
               style: TextButton.styleFrom(
                 minimumSize: const Size(0, 50),
-                foregroundColor: AppTheme.missionInk,
+                foregroundColor: _missionInk,
                 textStyle: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
@@ -605,6 +630,7 @@ class _TodayMission extends StatelessWidget {
                   : const SizedBox.square(
                       dimension: 20,
                       child: CircularProgressIndicator(
+                        color: _missionInk,
                         strokeWidth: 2,
                         semanticsLabel: '다음 미션을 불러오는 중',
                       ),
@@ -707,7 +733,7 @@ class _PracticeRules extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final pen = Paint()
-      ..color = AppTheme.practiceBorder
+      ..color = const Color(0xFFB4C8B5)
       ..strokeWidth = 1
       ..strokeCap = StrokeCap.round;
     final rows = (BusinessType.values.length / columns).ceil();

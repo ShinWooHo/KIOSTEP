@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/app_theme.dart';
 import '../../core/format.dart';
 import '../../data/credit_repository.dart';
 import '../../widgets/notebook_paper.dart';
@@ -33,7 +32,7 @@ const _detail = TextStyle(
 const _demo = '연습용 교환권으로 실제 매장에서는 사용할 수 없어요.';
 const _ageNotice = '나이 확인 후 교환할 수 있어요.';
 const _buttonStyle = ButtonStyle(visualDensity: VisualDensity.standard);
-const _mint = AppTheme.practiceSurface;
+const _mint = Color(0xFFE6EFE6);
 
 class CreditShopScreen extends StatefulWidget {
   const CreditShopScreen({
@@ -370,7 +369,7 @@ class _ProductRow extends StatelessWidget {
       'gs25' || 'cu' || '세븐일레븐' || '이마트24' => (
         Icons.storefront_outlined,
         NotebookPaper.pen,
-        AppTheme.missionSurface,
+        const Color(0xFFE6EBF5),
       ),
       _ => (
         Icons.confirmation_number_outlined,

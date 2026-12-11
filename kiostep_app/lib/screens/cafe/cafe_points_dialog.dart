@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/mission_tracker.dart';
 import '../../widgets/number_pad.dart';
+import '../../widgets/practice_tone.dart';
 import 'cafe_widgets.dart';
 
 /// 결제 직전에 뜨는 포인트 적립 창. 실제 매장에서 자주 막히는 단계라 연습에 넣었다.
@@ -45,14 +46,22 @@ class _PointsDialogState extends State<_PointsDialog> {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
+    final tone = cafeTone(context);
+    final soft = cafeSoftOutlinedStyle(context);
+    final filled = cafeFilledStyle();
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      backgroundColor: ToneColors.paper,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: tone.border),
+      ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -60,20 +69,22 @@ class _PointsDialogState extends State<_PointsDialog> {
               Row(
                 children: [
                   const SizedBox(width: 4),
-                  Icon(Icons.card_giftcard, color: primary, size: 30),
-                  const SizedBox(width: 8),
+                  ToneDot(icon: Icons.card_giftcard, color: primary, size: 38),
+                  const SizedBox(width: 10),
                   const Expanded(
                     child: Text(
                       '포인트 적립',
                       style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
+                        color: ToneColors.ink,
                       ),
                     ),
                   ),
                   IconButton(
                     tooltip: '닫기',
                     iconSize: 32,
+                    color: ToneColors.mutedInk,
                     icon: const Icon(Icons.close),
                     onPressed: () => Navigator.of(context).pop(false),
                   ),
@@ -84,16 +95,17 @@ class _PointsDialogState extends State<_PointsDialog> {
                 const Text(
                   '포인트를 적립하시겠어요?',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 22),
+                  style: TextStyle(fontSize: 22, color: ToneColors.ink),
                 ),
                 const SizedBox(height: 6),
                 const Text(
                   '적립하지 않아도 주문할 수 있어요.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 18, color: Colors.black54),
+                  style: TextStyle(fontSize: 18, color: ToneColors.mutedInk),
                 ),
                 const SizedBox(height: 20),
                 ElevatedButton(
+                  style: filled,
                   onPressed: () {
                     sayTap(context, '전화번호로 적립');
                     setState(() => _entering = true);
@@ -102,6 +114,7 @@ class _PointsDialogState extends State<_PointsDialog> {
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton(
+                  style: soft,
                   onPressed: () {
                     sayTap(context, '적립 안 함');
                     Navigator.of(context).pop(true);
@@ -112,13 +125,13 @@ class _PointsDialogState extends State<_PointsDialog> {
                 const Text(
                   '휴대폰 번호를 눌러 주세요.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 20),
+                  style: TextStyle(fontSize: 20, color: ToneColors.ink),
                 ),
                 const SizedBox(height: 10),
                 Container(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade100,
+                    color: Colors.white,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: primary, width: 2),
                   ),
@@ -130,6 +143,7 @@ class _PointsDialogState extends State<_PointsDialog> {
                         fontSize: 30,
                         fontWeight: FontWeight.bold,
                         letterSpacing: 2,
+                        color: ToneColors.ink,
                       ),
                     ),
                   ),
@@ -162,6 +176,7 @@ class _PointsDialogState extends State<_PointsDialog> {
                   children: [
                     Expanded(
                       child: OutlinedButton(
+                        style: soft,
                         onPressed: () {
                           sayTap(context, '적립 안 함');
                           Navigator.of(context).pop(true);
@@ -172,6 +187,7 @@ class _PointsDialogState extends State<_PointsDialog> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: ElevatedButton(
+                        style: filled,
                         onPressed: _digits.length == _length
                             ? () {
                                 sayTap(context, '적립하기');

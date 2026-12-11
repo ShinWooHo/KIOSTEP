@@ -143,7 +143,7 @@ void main() {
     await choose(tester, '처방전 출력');
     expect(
       find.text(
-        goal.service == HospitalService.certificate ? '🎉 미션 성공!' : '😢 미션 실패',
+        goal.service == HospitalService.certificate ? '미션 성공!' : '미션 실패',
       ),
       findsOneWidget,
     );

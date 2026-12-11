@@ -4,13 +4,13 @@ import '../../core/tap_voice.dart';
 import '../../core/voice_match.dart';
 import '../../data/mission_tracker.dart';
 import '../../data/models.dart';
+import '../../widgets/practice_tone.dart';
 import 'train_kind_screen.dart';
 import 'train_kiosk.dart';
 
 const Color _sundayColor = Color(0xFFB3261E);
-const Color _inkColor = Color(0xFF1A1D23);
-const Color _offColor = Color(0xFFA0A7B3);
-const Color _lineColor = Color(0xFFC3CAD5);
+const Color _inkColor = ToneColors.ink;
+const Color _offColor = trainOffInk;
 const double _rowGap = 4;
 const double _bodyPadding = 12;
 
@@ -206,14 +206,16 @@ class _TrainDateScreenState extends State<TrainDateScreen> {
     return ((offset + count) / 7).ceil();
   }
 
-  /// 흰 달력 판: 달 넘기기 줄, 요일 줄, 날짜 칸([cellH] 높이).
+  /// 밝은 종이 달력 판: 달 넘기기 줄, 요일 줄, 날짜 칸([cellH] 높이).
   Widget _calendar(DateTime selected, double cellH) {
-    final primary = Theme.of(context).colorScheme.primary;
+    final tone = trainTone(context);
+    final primary = tone.accent;
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: trainCardFill,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: tone.border, width: 1.2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -226,7 +228,11 @@ class _TrainDateScreenState extends State<TrainDateScreen> {
                 child: Text(
                   '${_month.year}년 ${_month.month}월',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.bold,
+                    color: ToneColors.ink,
+                  ),
                 ),
               ),
               _monthButton(Icons.chevron_right, '다음 달',
@@ -246,7 +252,7 @@ class _TrainDateScreenState extends State<TrainDateScreen> {
                       fontWeight: FontWeight.bold,
                       color: i == 0
                           ? _sundayColor
-                          : (i == 6 ? primary : const Color(0xFF4A5160)),
+                          : (i == 6 ? primary : ToneColors.mutedInk),
                     ),
                   ),
                 ),
@@ -259,8 +265,10 @@ class _TrainDateScreenState extends State<TrainDateScreen> {
     );
   }
 
+  /// 달 넘기기: 옅은 둥근 단추 안에 동그란 화살표.
   Widget _monthButton(IconData icon, String label, VoidCallback? onPressed) {
-    final primary = Theme.of(context).colorScheme.primary;
+    final tone = trainTone(context);
+    final on = onPressed != null;
     return SizedBox(
       width: 52,
       height: 44,
@@ -268,14 +276,21 @@ class _TrainDateScreenState extends State<TrainDateScreen> {
         style: OutlinedButton.styleFrom(
           minimumSize: Size.zero,
           padding: EdgeInsets.zero,
-          side: BorderSide(
-            color: onPressed == null ? const Color(0xFFD5DAE1) : primary,
-            width: 2,
-          ),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          backgroundColor: tone.fill,
+          disabledBackgroundColor: trainOffFill,
+          side: BorderSide(color: on ? tone.border : trainOffLine, width: 1.2),
+          shape: const StadiumBorder(),
         ),
         onPressed: onPressed,
-        child: Icon(icon, size: 26, semanticLabel: label),
+        child: Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: on ? tone.accent : trainOffLine,
+          ),
+          child: Icon(icon, size: 24, color: Colors.white, semanticLabel: label),
+        ),
       ),
     );
   }
@@ -339,13 +354,18 @@ class _QuickDay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
+    final tone = trainTone(context);
+    final primary = tone.accent;
     return OutlinedButton(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(0, 60),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        backgroundColor: selected ? primary : Colors.white,
+        backgroundColor: selected ? primary : tone.fill,
         foregroundColor: selected ? Colors.white : primary,
+        side: BorderSide(
+          color: selected ? primary : tone.border,
+          width: selected ? 2.5 : 1.5,
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       onPressed: onPressed,
@@ -387,7 +407,8 @@ class _DayCell extends StatelessWidget {
         ),
       );
     }
-    final primary = Theme.of(context).colorScheme.primary;
+    final tone = trainTone(context);
+    final primary = tone.accent;
     final dayColor = date.weekday == DateTime.sunday
         ? _sundayColor
         : (date.weekday == DateTime.saturday ? primary : _inkColor);
@@ -400,7 +421,10 @@ class _DayCell extends StatelessWidget {
           padding: EdgeInsets.zero,
           backgroundColor: selected ? primary : Colors.white,
           foregroundColor: selected ? Colors.white : dayColor,
-          side: BorderSide(color: selected ? primary : _lineColor, width: 2),
+          side: BorderSide(
+            color: selected ? primary : tone.border,
+            width: selected ? 2.5 : 1.2,
+          ),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
         onPressed: onPressed,

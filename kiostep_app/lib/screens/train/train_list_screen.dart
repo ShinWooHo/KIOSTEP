@@ -6,10 +6,12 @@ import '../../data/mission_tracker.dart';
 import '../../data/models.dart';
 import '../../data/train_kiosk_layout.dart';
 import '../../data/train_repository.dart';
+import '../../widgets/practice_tone.dart';
 import 'train_kiosk.dart';
 import 'train_pay_screen.dart';
 
-const Color _mutedColor = Color(0xFF4A5160);
+const Color _mutedColor = ToneColors.mutedInk;
+const TextStyle _bold = TextStyle(fontWeight: FontWeight.bold, color: ToneColors.ink);
 
 /// 열차 한 줄 높이와 간격.
 const double _rowH = 80;
@@ -20,7 +22,6 @@ const double _headH = 40;
 const double _tableRowH = 68;
 const double _noW = 56;
 const double _seatW = 72;
-const Color _lineColor = Color(0xFFC3CAD5);
 
 /// "10:28" → "10시 28분", "11:00" → "11시"
 String _spokenTime(String hhmm) {
@@ -224,17 +225,18 @@ class _TrainListScreenState extends State<TrainListScreen> {
 
   /// 열차 한 줄: 번호·시각·걸리는 시간 + [일반실] [특실]
   Widget _row(Train t, bool showSpecial) {
-    final primary = Theme.of(context).colorScheme.primary;
+    final tone = trainTone(context);
+    final primary = tone.accent;
     final pickedRow = t.id == _draft.train?.id;
     return Container(
       height: _rowH,
       padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: pickedRow ? tone.fill : trainCardFill,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: pickedRow ? primary : const Color(0xFFC3CAD5),
-          width: pickedRow ? 3 : 2,
+          color: pickedRow ? primary : tone.border,
+          width: pickedRow ? 2.5 : 1.2,
         ),
       ),
       child: Row(
@@ -253,7 +255,7 @@ class _TrainListScreenState extends State<TrainListScreen> {
                   Text(
                     '${t.departTime} → ${t.arriveTime}'
                         '${t.arrivesNextDay ? ' (다음 날)' : ''}',
-                    style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
+                    style: _bold.copyWith(fontSize: 23),
                   ),
                   Text(
                     '${durationText(t.minutes)} 걸려요',
@@ -277,21 +279,24 @@ class _TrainListScreenState extends State<TrainListScreen> {
   /// 시간표 모양: 머리줄 [열차 | 출발 | 도착 | 자리] 아래로 열차마다 한 줄.
   /// 칸 사이에 세로줄을 긋고, 고른 열차 줄은 연한 바탕색이 깔린다.
   Widget _table(List<Train> shown, bool showSpecial) {
-    final primary = Theme.of(context).colorScheme.primary;
+    final tone = trainTone(context);
+    final primary = tone.accent;
+    final line = tone.border;
     final seatsW = showSpecial ? _seatW * 2 + 6 : _seatW;
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: _lineColor, width: 2),
+        color: trainCardFill,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: line, width: 1.2),
       ),
       child: Column(
         children: [
           Container(
             height: _headH,
-            color: primary.withValues(alpha: 0.10),
+            color: tone.fill,
             child: _tableLine(
+              line: line,
               no: _headText('열차'),
               depart: _headText('출발'),
               arrive: _headText('도착'),
@@ -299,8 +304,8 @@ class _TrainListScreenState extends State<TrainListScreen> {
             ),
           ),
           for (final t in shown) ...[
-            Container(height: 1, color: _lineColor),
-            _tableRow(t, showSpecial, primary),
+            Container(height: 1, color: line),
+            _tableRow(t, showSpecial, primary, tone),
           ],
         ],
       ),
@@ -309,12 +314,13 @@ class _TrainListScreenState extends State<TrainListScreen> {
 
   /// 시간표 한 줄의 칸 나누기: 열차 | 출발 | 도착 | 자리. 머리줄과 열차 줄이 같이 쓴다.
   Widget _tableLine({
+    required Color line,
     required Widget no,
     required Widget depart,
     required Widget arrive,
     required Widget seats,
   }) {
-    Widget vline() => Container(width: 1, color: _lineColor);
+    Widget vline() => Container(width: 1, color: line);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -343,13 +349,14 @@ class _TrainListScreenState extends State<TrainListScreen> {
   );
 
   /// 시간표 한 줄: 열차(종류 / 번호) · 출발 시각 · 도착 시각 + [일반실] [특실]
-  Widget _tableRow(Train t, bool showSpecial, Color primary) {
+  Widget _tableRow(Train t, bool showSpecial, Color primary, ToneColors tone) {
     final pickedRow = t.id == _draft.train?.id;
     final name = t.type.replaceAll(RegExp(r'\(.*?\)'), '');
     return Container(
       height: _tableRowH,
-      color: pickedRow ? primary.withValues(alpha: 0.10) : null,
+      color: pickedRow ? Color.lerp(tone.fill, primary, .10) : null,
       child: _tableLine(
+        line: tone.border,
         no: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: FittedBox(
@@ -360,7 +367,7 @@ class _TrainListScreenState extends State<TrainListScreen> {
                 Text(name, style: const TextStyle(fontSize: 15, color: _mutedColor)),
                 Text(
                   t.label.split(' ').last,
-                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+                  style: _bold.copyWith(fontSize: 19),
                 ),
               ],
             ),
@@ -391,7 +398,7 @@ class _TrainListScreenState extends State<TrainListScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(time, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+            Text(time, style: _bold.copyWith(fontSize: 22)),
             if (note != null)
               Text(note, style: const TextStyle(fontSize: 14, color: _mutedColor)),
           ],
@@ -427,7 +434,7 @@ class _TrainListScreenState extends State<TrainListScreen> {
           const Text(
             '이날은 더 탈 수 있는 열차가 없어요.\n다른 날짜를 골라 주세요.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 22, height: 1.5),
+            style: TextStyle(fontSize: 22, height: 1.5, color: ToneColors.ink),
           ),
           const SizedBox(height: 20),
           OutlinedButton(

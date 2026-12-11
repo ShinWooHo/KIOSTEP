@@ -6,6 +6,7 @@ import '../../core/voice_match.dart';
 import '../../data/mission_tracker.dart';
 import '../../data/models.dart';
 import '../../data/train_repository.dart';
+import '../../widgets/practice_tone.dart';
 import 'train_people_screen.dart';
 import 'train_kiosk.dart';
 
@@ -134,7 +135,7 @@ class _TrainKindScreenState extends State<TrainKindScreen> {
             ],
             const Text(
               '빠른 열차는 빨리 가는 대신 요금이 비싸요. 보통 열차는 오래 걸리지만 요금이 싸요.',
-              style: TextStyle(fontSize: 17, height: 1.5, color: Color(0xFF2E3440)),
+              style: TextStyle(fontSize: 17, height: 1.5, color: ToneColors.mutedInk),
             ),
           ],
         ),
@@ -143,7 +144,7 @@ class _TrainKindScreenState extends State<TrainKindScreen> {
   }
 }
 
-/// 열차 종류 큰 카드. 고르면 연한 파랑 바탕에 "선택함".
+/// 열차 종류 큰 카드. 고르면 옅은 파랑 바탕, 파랑 테두리에 "선택함".
 class _KindCard extends StatelessWidget {
   const _KindCard({
     required this.kind,
@@ -159,7 +160,8 @@ class _KindCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
+    final tone = trainTone(context);
+    final primary = tone.accent;
     final fast = kind == TrainKind.fast;
     final enabled = onPressed != null;
     return Semantics(
@@ -168,13 +170,15 @@ class _KindCard extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.all(16),
           alignment: Alignment.topLeft,
-          backgroundColor: selected ? const Color(0xFFE6EDF8) : Colors.white,
-          foregroundColor: const Color(0xFF1A1D23),
-          disabledForegroundColor: const Color(0xFF8A93A0),
-          disabledBackgroundColor: const Color(0xFFECEEF2),
+          backgroundColor: selected ? tone.fill : trainCardFill,
+          foregroundColor: ToneColors.ink,
+          disabledForegroundColor: trainOffInk,
+          disabledBackgroundColor: trainOffFill,
           side: BorderSide(
-            color: selected ? primary : const Color(0xFFC3CAD5),
-            width: 3,
+            color: !enabled
+                ? trainOffLine
+                : (selected ? primary : tone.border),
+            width: selected ? 2.5 : 1.2,
           ),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         ),
@@ -191,7 +195,7 @@ class _KindCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: !enabled
-                        ? const Color(0xFFA0A7B3)
+                        ? trainOffLine
                         : (fast ? primary : const Color(0xFFA65800)),
                   ),
                   child: Icon(
@@ -214,7 +218,7 @@ class _KindCard extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.normal,
-                          color: Color(0xFF4A5160),
+                          color: ToneColors.mutedInk,
                         ),
                       ),
                     ],
@@ -222,10 +226,10 @@ class _KindCard extends StatelessWidget {
                 ),
                 if (selected)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                     decoration: BoxDecoration(
                       color: primary,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(999),
                     ),
                     child: const Text(
                       '선택함',

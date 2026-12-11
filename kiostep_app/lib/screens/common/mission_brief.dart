@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/app_theme.dart';
 import '../../data/mission_models.dart';
 import '../../widgets/input_mode_buttons.dart';
 import '../../widgets/notebook_paper.dart';
+import '../../widgets/practice_tone.dart';
 import '../../widgets/stat_widgets.dart' show tookText;
 import 'selection_page.dart';
 
@@ -21,10 +21,11 @@ class MissionFacts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final level = mission.level;
-    final (fill, ink) = switch (level) {
-      MissionLevel.easy => (AppTheme.practiceSurface, AppTheme.practiceGreen),
-      MissionLevel.normal => (const Color(0xFFE8ECF5), NotebookPaper.pen),
-      MissionLevel.hard => (AppTheme.missionSurface, AppTheme.missionInk),
+    // 쉬움은 세이지, 보통은 꿀색, 어려움은 피치(연습 방식 화면과 같은 색들).
+    final tone = switch (level) {
+      MissionLevel.easy => ToneColors.practice,
+      MissionLevel.normal => ToneColors.credit,
+      MissionLevel.hard => ToneColors.mission,
     };
     const secondary = TextStyle(fontSize: 16, color: NotebookPaper.mutedInk);
     return Wrap(
@@ -34,16 +35,17 @@ class MissionFacts extends StatelessWidget {
       children: [
         DecoratedBox(
           decoration: BoxDecoration(
-            color: fill,
-            borderRadius: BorderRadius.circular(6),
+            color: tone.fill,
+            border: Border.all(color: tone.border),
+            borderRadius: BorderRadius.circular(999),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
             child: Text(
               '${level.label} ${'★' * level.stars}',
               semanticsLabel: '난이도 ${level.label}, 별 ${level.stars}개',
               style: TextStyle(
-                color: ink,
+                color: tone.accent,
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
               ),
@@ -70,10 +72,10 @@ class MissionBrief extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const body = TextStyle(fontSize: 18, height: 1.4, color: NotebookPaper.ink);
-    const label = TextStyle(
+    final label = TextStyle(
       fontSize: 17,
-      fontWeight: FontWeight.w700,
-      color: AppTheme.missionInk,
+      fontWeight: FontWeight.w800,
+      color: ToneColors.mission.accent,
     );
     final story = mission.story?.trim();
     final narrow =
@@ -85,9 +87,14 @@ class MissionBrief extends StatelessWidget {
         .toList();
     return Dialog(
       backgroundColor: NotebookPaper.paper,
+      surfaceTintColor: Colors.transparent,
       elevation: 0,
       insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
       constraints: const BoxConstraints(maxWidth: 540),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: NotebookPaper.rule),
+      ),
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           narrow ? 14 : 20,
@@ -101,7 +108,9 @@ class MissionBrief extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Expanded(child: Text('미션 안내', style: label)),
+                const ToneSticker.mission(size: 36),
+                const SizedBox(width: 6),
+                Expanded(child: Text('미션 안내', style: label)),
                 IconButton(
                   tooltip: '미션 안내 닫기',
                   onPressed: () => Navigator.of(context).pop(),
@@ -139,12 +148,12 @@ class MissionBrief extends StatelessWidget {
             MissionFacts(mission, showHints: true),
             const Divider(height: 30, thickness: 1, color: NotebookPaper.rule),
             if (story != null && story.isNotEmpty) ...[
-              const Text('상황', style: label),
+              Text('상황', style: label),
               const SizedBox(height: 4),
               SelectionText(story, style: body),
               const SizedBox(height: 16),
             ],
-            const Text('미션 목표', style: label),
+            Text('미션 목표', style: label),
             const SizedBox(height: 6),
             if (steps.isNotEmpty && !steps.contains(mission.goal)) ...[
               SelectionText(mission.goal, style: body),
@@ -156,12 +165,12 @@ class MissionBrief extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Padding(
-                      padding: EdgeInsets.only(top: 3),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
                       child: Icon(
-                        Icons.check_circle_outline,
+                        Icons.check_circle_rounded,
                         size: 22,
-                        color: AppTheme.missionBrown,
+                        color: ToneColors.mission.accent,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -219,6 +228,10 @@ class MissionBrief extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: ToneColors.mutedInk,
+                minimumSize: const Size(0, 48),
+              ),
               onPressed: () => Navigator.of(context).pop(),
               child: const Text('다른 미션'),
             ),

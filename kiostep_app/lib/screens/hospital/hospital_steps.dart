@@ -8,6 +8,7 @@ import '../../data/mock/mock_hospital_data.dart';
 
 import '../../widgets/kiosk_scaffold.dart';
 import '../../widgets/korean_guide_text.dart';
+import '../../widgets/practice_tone.dart';
 import 'hospital_done_screen.dart';
 
 import 'hospital_panel.dart';
@@ -70,7 +71,10 @@ class HospitalConfirmScreen extends StatelessWidget {
     final details = [
       if (service == HospitalService.reception) ...[
         ListTile(
-          leading: const Icon(Icons.calendar_month),
+          leading: HospitalTone.iconDot(
+            Icons.calendar_month,
+            HospitalTone.navy,
+          ),
           title: Text('${MockHospitalData.reservedDepartment.name} · 재진'),
           subtitle: const Text('예약 상태  ·  도착 확인 전'),
         ),
@@ -124,7 +128,8 @@ class HospitalConfirmScreen extends StatelessWidget {
       children: [
         if (visit.layout == HospitalLayout.grouped || details.isEmpty) ...[
           ...summary,
-          if (details.isNotEmpty) const Divider(),
+          if (details.isNotEmpty)
+            Divider(color: HospitalTone.reception.border),
           ...details,
         ] else
           HospitalChoices(
@@ -151,15 +156,20 @@ class _PaymentSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: const Color(0xffe8f4f0),
+    final tone = HospitalTone.payment;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: tone.fill,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: tone.border),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const _DetailRow(label: '환자', value: '연습 환자'),
-            const Divider(),
+            Divider(color: tone.border),
             _DetailRow(
               label: '납부할 금액',
               value: won(MockHospitalData.patientAmount),
@@ -192,8 +202,17 @@ class _DetailRow extends StatelessWidget {
       spacing: 14,
       runSpacing: 4,
       children: [
-        Text(label, style: theme.bodyLarge),
-        Text(value, style: emphasis ? theme.headlineSmall : theme.titleMedium),
+        Text(
+          label,
+          style: theme.bodyLarge?.copyWith(color: ToneColors.mutedInk),
+        ),
+        Text(
+          value,
+          style: (emphasis ? theme.headlineSmall : theme.titleMedium)?.copyWith(
+            color: emphasis ? HospitalTone.teal : ToneColors.ink,
+            fontWeight: emphasis ? FontWeight.w700 : null,
+          ),
+        ),
       ],
     );
   }
@@ -321,7 +340,7 @@ class _HospitalCardScreenState extends State<_HospitalCardScreen> {
                         height: 102,
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xff11594f),
+                          color: HospitalTone.teal,
                           image: const DecorationImage(
                             image: AssetImage(
                               'assets/hospital/practice_card.jpg',
@@ -351,8 +370,8 @@ class _HospitalCardScreenState extends State<_HospitalCardScreen> {
                       width: 220,
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xff243646),
-                        borderRadius: BorderRadius.circular(12),
+                        color: HospitalTone.terminal,
+                        borderRadius: BorderRadius.circular(14),
                       ),
                       child: Column(
                         children: [
@@ -423,13 +442,20 @@ class HospitalStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
     final progress = Text(
       '외래 무인창구 · $step/${service.totalSteps}단계',
-      style: Theme.of(context).textTheme.labelLarge,
+      style: text.labelLarge?.copyWith(color: HospitalTone.navy),
     );
     final heading = Semantics(
       header: true,
-      child: Text(title, style: Theme.of(context).textTheme.headlineSmall),
+      child: Text(
+        title,
+        style: text.headlineSmall?.copyWith(
+          color: ToneColors.ink,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
     final header = switch (layout) {
       HospitalLayout.grouped => Column(
@@ -463,7 +489,7 @@ class HospitalStep extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             header,
-            const Divider(height: 24),
+            Divider(height: 24, color: HospitalTone.reception.border),
             for (var index = 0; index < children.length; index++) ...[
               if (index > 0) const SizedBox(height: 12),
               children[index],

@@ -13,6 +13,7 @@ import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
 import '../../data/mission_tracker.dart';
 import '../../widgets/kiosk_scaffold.dart';
+import '../../widgets/practice_tone.dart';
 import 'cafe_dining_screen.dart';
 import 'cafe_done_screen.dart';
 import 'cafe_widgets.dart';
@@ -177,42 +178,52 @@ class CafePaymentScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = order.layout.color;
     return CafeKioskTheme(
       layout: order.layout,
-      child: KioskScaffold(
-        title: '결제',
-        guide: '${won(order.totalPrice)}을 어떻게 내시겠어요?',
-        step: 4,
-        totalSteps: CafeDiningScreen.totalSteps,
-        brand: order.layout.storeName,
-        brandLogo: BrandLogo(brand: order.layout.brand, size: 34),
-        stepLabels: cafeStepLabels,
-        showMic: true,
-        onVoice: (heard) => _onVoice(context, heard),
-        body: ListView(
+      child: Builder(builder: _buildScreen),
+    );
+  }
+
+  Widget _buildScreen(BuildContext context) {
+    final color = order.layout.color;
+    final tone = cafeTone(context);
+    return KioskScaffold(
+      title: '결제',
+      guide: '${won(order.totalPrice)}을 어떻게 내시겠어요?',
+      step: 4,
+      totalSteps: CafeDiningScreen.totalSteps,
+      brand: order.layout.storeName,
+      brandLogo: BrandLogo(brand: order.layout.brand, size: 34),
+      stepLabels: cafeStepLabels,
+      showMic: true,
+      onVoice: (heard) => _onVoice(context, heard),
+      body: ColoredBox(
+        color: cafePaper(context),
+        child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // 결제 금액: 진한 덩어리 대신 매장 색을 옅게 푼 판에 금액만 매장 색으로.
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
               decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(18),
+                color: tone.fill,
+                border: Border.all(color: tone.border, width: 1.3),
+                borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
                 children: [
                   const Expanded(
                     child: Text(
                       '결제 금액',
-                      style: TextStyle(fontSize: 22, color: Colors.white),
+                      style: TextStyle(fontSize: 22, color: ToneColors.ink),
                     ),
                   ),
                   Text(
                     won(order.totalPrice),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 32,
                       fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                      color: color,
                     ),
                   ),
                 ],
@@ -221,7 +232,11 @@ class CafePaymentScreen extends StatelessWidget {
             const SizedBox(height: 20),
             const Text(
               '결제 수단을 선택해 주세요',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: ToneColors.ink,
+              ),
             ),
             const SizedBox(height: 12),
             for (final m in _methods) ...[
@@ -234,7 +249,8 @@ class CafePaymentScreen extends StatelessWidget {
                       height: 64,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: color.withValues(alpha: 0.10),
+                        color: tone.fill,
+                        border: Border.all(color: tone.border, width: 1.3),
                       ),
                       child: Icon(m.icon, size: 36, color: color),
                     ),
@@ -248,19 +264,24 @@ class CafePaymentScreen extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.bold,
+                              color: ToneColors.ink,
                             ),
                           ),
                           Text(
                             m.subtitle,
                             style: const TextStyle(
                               fontSize: 18,
-                              color: Colors.black54,
+                              color: ToneColors.mutedInk,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    Icon(Icons.chevron_right, size: 36, color: color),
+                    ToneDot(
+                      icon: Icons.arrow_forward_rounded,
+                      color: color,
+                      size: 36,
+                    ),
                   ],
                 ),
               ),
@@ -365,8 +386,13 @@ class _PayTerminalDialogState extends State<_PayTerminalDialog> {
     final hint = _hint;
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      backgroundColor: ToneColors.paper,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: cafeTone(context).border),
+      ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
         child: SingleChildScrollView(
@@ -392,6 +418,7 @@ class _PayTerminalDialogState extends State<_PayTerminalDialog> {
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
                   height: 1.3,
+                  color: ToneColors.ink,
                 ),
               ),
               const SizedBox(height: 16),
@@ -413,7 +440,11 @@ class _PayTerminalDialogState extends State<_PayTerminalDialog> {
                   },
                   builder: (_, value, _) => ClipRRect(
                     borderRadius: BorderRadius.circular(8),
-                    child: LinearProgressIndicator(value: value, minHeight: 12),
+                    child: LinearProgressIndicator(
+                      value: value,
+                      minHeight: 12,
+                      backgroundColor: cafeTone(context).fill,
+                    ),
                   ),
                 )
               else if (hint != null)
@@ -429,6 +460,7 @@ class _PayTerminalDialogState extends State<_PayTerminalDialog> {
               if (_phase == _PayPhase.ready) ...[
                 const SizedBox(height: 16),
                 OutlinedButton(
+                  style: cafeSoftOutlinedStyle(context),
                   onPressed: () => Navigator.of(context).pop(),
                   child: const Text('결제 취소'),
                 ),
@@ -536,7 +568,6 @@ class _CardSlotDevice extends StatelessWidget {
             top: inserted ? 62 : 0,
             child: Material(
               color: Colors.white,
-              elevation: inserted ? 0 : 6,
               borderRadius: BorderRadius.circular(14),
               child: Container(
                 width: 132,
@@ -730,7 +761,6 @@ class _HoldDeviceState extends State<_HoldDevice>
     // 손에 든 스마트폰. 쿠폰이면 화면에 바코드가 떠 있다.
     final phone = Material(
       color: Colors.white,
-      elevation: placed ? 2 : 8,
       borderRadius: BorderRadius.circular(16),
       child: Container(
         width: 92,

@@ -69,13 +69,13 @@ void main() {
     }
     Color primary(String title) =>
         Theme.of(tester.element(find.text(title))).colorScheme.primary;
-    expect(primary('☕ 카페 고르기'), AppTheme.primary);
+    expect(primary('카페 고르기'), AppTheme.primary);
     await tester.tap(find.byTooltip('환경설정'));
     await tester.pumpAndSettle();
     expect(primary('환경설정'), NotebookPaper.pen);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(primary('☕ 카페 고르기'), AppTheme.primary);
+    expect(primary('카페 고르기'), AppTheme.primary);
     expect(tester.takeException(), isNull);
   });
 

@@ -106,7 +106,7 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     expect(find.text('입장권 (연습)'), findsOneWidget);
-    expect(find.text('🎉 미션 성공!'), findsOneWidget);
+    expect(find.text('미션 성공!'), findsOneWidget);
     expect(find.text('36,000원'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

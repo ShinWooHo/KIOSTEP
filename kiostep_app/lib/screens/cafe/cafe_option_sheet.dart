@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/format.dart';
 import '../../data/cafe_models.dart';
 import '../../data/mission_tracker.dart';
+import '../../widgets/practice_tone.dart';
 import 'cafe_menu_art.dart';
 import 'cafe_widgets.dart';
 
@@ -33,8 +34,8 @@ class _OptionDialog extends StatefulWidget {
 }
 
 class _OptionDialogState extends State<_OptionDialog> {
-  static const _hotColor = Color(0xFFD93025);
-  static const _icedColor = Color(0xFF1A73E8);
+  static const _hotColor = Color(0xFFC4473A);
+  static const _icedColor = Color(0xFF2F6CB5);
 
   late final CartItem _draft = CartItem(item: widget.item);
 
@@ -61,12 +62,18 @@ class _OptionDialogState extends State<_OptionDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final primary = theme.colorScheme.primary;
+    final tone = cafeTone(context);
     final item = widget.item;
     final needTemp = item.hasTemperature && _draft.temperature == null;
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      backgroundColor: ToneColors.paper,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: tone.border),
+      ),
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
@@ -76,7 +83,10 @@ class _OptionDialogState extends State<_OptionDialog> {
           children: [
             // 고른 메뉴
             Container(
-              color: primary.withValues(alpha: 0.08),
+              decoration: BoxDecoration(
+                color: tone.fill,
+                border: Border(bottom: BorderSide(color: tone.border)),
+              ),
               padding: const EdgeInsets.fromLTRB(16, 14, 6, 14),
               child: Row(
                 children: [
@@ -96,6 +106,7 @@ class _OptionDialogState extends State<_OptionDialog> {
                             fontSize: 24,
                             fontWeight: FontWeight.bold,
                             height: 1.2,
+                            color: ToneColors.ink,
                           ),
                         ),
                         Text(
@@ -113,6 +124,7 @@ class _OptionDialogState extends State<_OptionDialog> {
                   IconButton(
                     tooltip: '닫기',
                     iconSize: 32,
+                    color: ToneColors.mutedInk,
                     icon: const Icon(Icons.close),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
@@ -224,6 +236,7 @@ class _OptionDialogState extends State<_OptionDialog> {
                       Expanded(
                         flex: 2,
                         child: OutlinedButton(
+                          style: cafeSoftOutlinedStyle(context),
                           onPressed: () {
                             sayTap(context, '취소');
                             Navigator.of(context).pop();
@@ -235,6 +248,7 @@ class _OptionDialogState extends State<_OptionDialog> {
                       Expanded(
                         flex: 4,
                         child: ElevatedButton(
+                          style: cafeFilledStyle(),
                           onPressed: needTemp
                               ? null
                               : () {
@@ -273,22 +287,27 @@ class _SectionTitle extends StatelessWidget {
         children: [
           Text(
             text,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: ToneColors.ink,
+            ),
           ),
           if (mustPick) ...[
             const SizedBox(width: 8),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
               decoration: BoxDecoration(
-                color: const Color(0xFFD93025),
-                borderRadius: BorderRadius.circular(8),
+                color: ToneColors.retry.fill,
+                border: Border.all(color: ToneColors.retry.border),
+                borderRadius: BorderRadius.circular(999),
               ),
-              child: const Text(
+              child: Text(
                 '필수',
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                  color: ToneColors.retry.accent,
                 ),
               ),
             ),
@@ -323,9 +342,10 @@ class _OptionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? color : Colors.black87;
+    final fg = selected ? color : ToneColors.ink;
+    final soft = ToneColors.brand(color);
     return Material(
-      color: selected ? color.withValues(alpha: 0.10) : Colors.white,
+      color: selected ? soft.fill : Colors.white,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -336,8 +356,8 @@ class _OptionTile extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: selected ? color : Colors.grey.shade400,
-              width: selected ? 3 : 1.5,
+              color: selected ? color : cafeTone(context).border,
+              width: selected ? 2.5 : 1.3,
             ),
           ),
           child: Column(
@@ -347,10 +367,21 @@ class _OptionTile extends StatelessWidget {
                 height: 44,
                 child: Center(
                   child: emoji != null
-                      ? Text(
-                          emoji!,
-                          textScaler: TextScaler.noScaling,
-                          style: const TextStyle(fontSize: 34),
+                      // 이모지를 옅은 동그라미 안에 올린다.
+                      ? Container(
+                          width: 44,
+                          height: 44,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: soft.fill,
+                            border: Border.all(color: soft.border),
+                          ),
+                          child: Text(
+                            emoji!,
+                            textScaler: TextScaler.noScaling,
+                            style: const TextStyle(fontSize: 26),
+                          ),
                         )
                       : Icon(icon, size: iconSize, color: fg),
                 ),
@@ -380,7 +411,10 @@ class _OptionTile extends StatelessWidget {
                 Text(
                   note!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 16, color: Colors.black54),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    color: ToneColors.mutedInk,
+                  ),
                 ),
             ],
           ),

@@ -490,7 +490,7 @@ void main() {
         ),
       );
 
-      expect(find.text('🎉 미션 성공!'), findsOneWidget);
+      expect(find.text('미션 성공!'), findsOneWidget);
       expect(find.text(text), findsOneWidget);
       if (credit == MissionCredit.notVerified) {
         expect(find.textContaining('나이 확인이 되지 않아서예요'), findsOneWidget);

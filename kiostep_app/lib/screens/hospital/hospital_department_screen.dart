@@ -6,6 +6,7 @@ import '../../data/hospital_models.dart';
 import '../../data/mission_tracker.dart';
 import '../../data/mock/mock_hospital_data.dart';
 import '../../widgets/big_choice_button.dart';
+import '../../widgets/practice_tone.dart';
 import 'hospital_done_screen.dart';
 import 'hospital_steps.dart';
 import 'hospital_panel.dart';
@@ -111,11 +112,14 @@ class _DepartmentChoice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final primary = Theme.of(context).colorScheme.primary;
+    final tone = ToneColors.brand(primary);
     final name = Text(
       department.name,
       textAlign: tile ? TextAlign.center : TextAlign.start,
-      style: Theme.of(context).textTheme.titleLarge,
+      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+        color: selected ? primary : ToneColors.ink,
+      ),
     );
     final hint = department.hint;
     final description = Column(
@@ -126,26 +130,47 @@ class _DepartmentChoice extends StatelessWidget {
         name,
         if (hint != null) ...[
           const SizedBox(height: 4),
-          Text(hint, textAlign: tile ? TextAlign.center : TextAlign.start),
+          Text(
+            hint,
+            textAlign: tile ? TextAlign.center : TextAlign.start,
+            style: const TextStyle(color: ToneColors.mutedInk),
+          ),
         ],
       ],
     );
-    final icon = Text(department.emoji, style: const TextStyle(fontSize: 28));
-    final selection = Icon(
-      selected ? Icons.check_circle : Icons.radio_button_unchecked,
-      color: selected ? colors.primary : colors.outline,
-      size: 24,
+    // 이모지는 옅은 동그라미 안에.
+    final icon = Container(
+      width: 44,
+      height: 44,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: HospitalTone.sheet,
+        shape: BoxShape.circle,
+        border: Border.all(color: tone.border),
+      ),
+      child: Text(department.emoji, style: const TextStyle(fontSize: 26)),
     );
+    final selection = selected
+        ? ToneDot(icon: Icons.check_rounded, color: primary, size: 26)
+        : Container(
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: HospitalTone.sheet,
+              border: Border.all(color: tone.border, width: 2),
+            ),
+          );
     return Semantics(
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? colors.primaryContainer : Colors.white,
+        color: HospitalTone.tint(primary, selected ? .16 : .06),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           side: BorderSide(
-            color: selected ? colors.primary : colors.outline,
-            width: selected ? 2 : 1,
+            color: selected ? primary : tone.border,
+            width: selected ? 2.5 : 1,
           ),
         ),
         clipBehavior: Clip.antiAlias,

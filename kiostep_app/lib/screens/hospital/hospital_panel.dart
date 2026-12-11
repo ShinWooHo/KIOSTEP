@@ -1,7 +1,49 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/app_theme.dart';
 import '../../widgets/kiosk_card_grid.dart';
+import '../../widgets/practice_tone.dart';
+
+/// 병원 창구 고유색(접수 남색, 수납 청록, 단말기 먹색)과 그 색을 옅게 푼 카드 톤.
+abstract final class HospitalTone {
+  static const navy = Color(0xff163e61);
+  static const teal = Color(0xff11594f);
+  static const slate = Color(0xff364753);
+  static const terminal = Color(0xff243646);
+  // 바탕은 원래 창구 색(옅은 하늘·옅은 민트)을 그대로 쓰고 테두리만 고유색에서 만든다.
+  static final reception = ToneColors(
+    navy,
+    const Color(0xffeef4f9),
+    ToneColors.brand(navy).border,
+  );
+  static final payment = ToneColors(
+    teal,
+    const Color(0xffebf5f1),
+    ToneColors.brand(teal).border,
+  );
+
+  /// 매장 색을 흰 바탕에 옅게 푼 색(크림색과 섞으면 파랑이 잿빛이 된다).
+  static Color tint(Color color, [double t = .08]) =>
+      Color.lerp(Colors.white, color, t)!;
+
+  /// 바깥 바탕: 크림색 종이에 병원의 차가운 하늘색을 살짝 섞는다.
+  static final page = Color.lerp(ToneColors.paper, const Color(0xffe9f0f2), .55)!;
+
+  /// 안쪽 판: 거의 흰 크림색.
+  static const sheet = Color(0xFFFFFDF8);
+
+  /// 아이콘을 담는 옅은 동그라미.
+  static Widget iconDot(IconData icon, Color color, {double size = 44}) =>
+      Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: sheet,
+          shape: BoxShape.circle,
+          border: Border.all(color: ToneColors.brand(color).border),
+        ),
+        child: Icon(icon, color: color, size: size * .6),
+      );
+}
 
 /// 짧은 업무는 화면 중앙에, 긴 입력 양식은 스크롤 가능한 한 장에 배치한다.
 class HospitalPanel extends StatelessWidget {
@@ -12,7 +54,7 @@ class HospitalPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: AppTheme.background,
+      color: HospitalTone.page,
       child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
@@ -20,9 +62,9 @@ class HospitalPanel extends StatelessWidget {
             width: 720,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: HospitalTone.sheet,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xffccdadd)),
+              border: Border.all(color: HospitalTone.reception.border),
             ),
             child: child,
           ),

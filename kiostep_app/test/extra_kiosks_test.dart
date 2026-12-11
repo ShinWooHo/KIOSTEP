@@ -171,7 +171,7 @@ void main() {
     testWidgets('세트를 그대로 담고 라지 권유를 거절하면 미션 성공', (tester) async {
       await open(tester, const FastfoodKiosk(), mission: _mock('fast2'));
       await orderBigMacSet(tester, large: false);
-      expect(find.text('🎉 미션 성공!'), findsOneWidget);
+      expect(find.text('미션 성공!'), findsOneWidget);
       expect(find.text('주문 번호'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -179,7 +179,7 @@ void main() {
     testWidgets('권하는 대로 라지 세트로 키우면 미션 실패로 알려 준다', (tester) async {
       await open(tester, const FastfoodKiosk(), mission: _mock('fast2'));
       await orderBigMacSet(tester, large: true);
-      expect(find.text('🎉 미션 성공!'), findsNothing);
+      expect(find.text('미션 성공!'), findsNothing);
       expect(find.textContaining('라지 세트로 키우지 말고'), findsOneWidget);
     });
 
@@ -513,7 +513,7 @@ void main() {
       await tap(tester, find.text('카드 결제'));
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
-      expect(find.text('🎉 미션 성공!'), findsOneWidget);
+      expect(find.text('미션 성공!'), findsOneWidget);
       expect(find.text('입장권 (연습)'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -567,7 +567,7 @@ void main() {
       await tap(tester, find.text('탑승권 출력'));
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
-      expect(find.text('🎉 미션 성공!'), findsOneWidget);
+      expect(find.text('미션 성공!'), findsOneWidget);
       expect(find.text('탑승권 (연습)'), findsOneWidget);
       expect(
         find.textContaining('수하물 태그 1장', skipOffstage: false),
@@ -649,7 +649,7 @@ void main() {
       await say(tester, 'print');
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
-      expect(find.text('🎉 미션 성공!'), findsOneWidget);
+      expect(find.text('미션 성공!'), findsOneWidget);
       await say(tester, 'done');
       expect(voice.language, 'ko');
       expect(tester.takeException(), isNull);
@@ -704,7 +704,7 @@ void main() {
       await tap(tester, find.text('탑승권 출력'));
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
-      expect(find.text('🎉 미션 성공!'), findsOneWidget);
+      expect(find.text('미션 성공!'), findsOneWidget);
       expect(find.text('27', skipOffstage: false), findsOneWidget); // 탑승구
       expect(tester.takeException(), isNull);
     });
@@ -786,7 +786,7 @@ void main() {
       await tap(tester, find.text('탑승권 출력'));
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
-      expect(find.text('🎉 미션 성공!'), findsOneWidget);
+      expect(find.text('미션 성공!'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

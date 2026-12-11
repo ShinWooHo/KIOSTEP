@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../core/app_theme.dart';
 import '../core/tap_voice.dart';
 import '../data/models.dart';
 import '../data/mission_stats.dart';
@@ -10,11 +9,14 @@ import 'kiosk_scaffold.dart';
 import 'notebook_theme.dart';
 import 'notebook_paper.dart';
 
-/// 통계 화면에서 함께 쓰는 색.
-const Color statGreen = AppTheme.practiceGreen;
-const Color statOrange = AppTheme.missionBrown;
+/// 통계 화면에서 함께 쓰는 색. 연습 방식 화면의 세이지(성공)·피치(실패·미션) 톤과 같다.
+const Color statGreen = Color(0xFF48694D);
+const Color statOrange = Color(0xFF995C34);
 const Color statMuted = NotebookPaper.mutedInk;
-const Color statTrack = AppTheme.practiceSurface;
+const Color statTrack = Color(0xFFEEE8DD);
+
+/// 막대·선에서 '이전·보조' 값을 나타내는 옅은 세이지.
+const Color statSoft = Color(0xFF9DB59F);
 
 /// 걸린 시간 글자. 예) "1분 27초", "2분", "45초"
 String tookText(int sec) {
@@ -117,7 +119,7 @@ class SuccessTimeSection extends StatelessWidget {
                 label: entry.$1,
                 value: tookText(entry.$2),
                 fraction: longest == 0 ? 0 : entry.$2 / longest,
-                color: i == 0 ? const Color(0xFF74839C) : statGreen,
+                color: i == 0 ? statSoft : statGreen,
                 strong: i == 1,
                 labelWidth: 88,
               )
@@ -224,8 +226,9 @@ class RecordFilter extends StatelessWidget {
     String label(BusinessType? t) => t?.label ?? '전체 업종';
     return DecoratedBox(
       decoration: BoxDecoration(
-        border: Border.all(color: NotebookPaper.rule),
-        borderRadius: BorderRadius.circular(9),
+        color: Colors.white,
+        border: Border.all(color: const Color(0xFFDAB99D)),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -249,7 +252,7 @@ class RecordFilter extends StatelessWidget {
                   const SizedBox.shrink(),
             ],
             dropdownColor: NotebookPaper.paper,
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: BorderRadius.circular(12),
             style: const TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w700,
@@ -308,7 +311,14 @@ class StatSection extends StatelessWidget {
           ? null
           : BoxDecoration(
               color: color,
-              borderRadius: BorderRadius.circular(10),
+              // 연습 방식 카드처럼 바탕보다 조금 진한 얇은 테두리를 두른다.
+              border: Border.all(
+                color: Color.alphaBlend(
+                  Colors.black.withValues(alpha: .10),
+                  color!,
+                ),
+              ),
+              borderRadius: BorderRadius.circular(12),
             ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -323,7 +333,8 @@ class StatSection extends StatelessWidget {
                   title,
                   style: const TextStyle(
                     fontSize: 21,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w800,
+                    color: NotebookPaper.ink,
                   ),
                 ),
                 if (note != null)
@@ -590,7 +601,7 @@ class _TimePlot extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..color = NotebookPaper.pen
+        ..color = statSoft
         ..strokeWidth = 2.5
         ..style = PaintingStyle.stroke
         ..strokeJoin = StrokeJoin.round,

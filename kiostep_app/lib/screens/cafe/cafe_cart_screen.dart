@@ -8,6 +8,7 @@ import '../../data/cafe_kiosk_layout.dart';
 import '../../data/cafe_models.dart';
 import '../../data/mission_tracker.dart';
 import '../../widgets/kiosk_scaffold.dart';
+import '../../widgets/practice_tone.dart';
 import 'cafe_dining_screen.dart';
 import 'cafe_menu_art.dart';
 import 'cafe_payment_screen.dart';
@@ -66,17 +67,26 @@ class _CafeCartScreenState extends State<CafeCartScreen> {
     final order = widget.order;
     return CafeKioskTheme(
       layout: order.layout,
-      child: KioskScaffold(
-        title: '주문 확인',
-        guide: '주문하신 내용이 맞는지 확인해 주세요.',
-        step: 3,
-        totalSteps: CafeDiningScreen.totalSteps,
-        brand: order.layout.storeName,
-        brandLogo: BrandLogo(brand: order.layout.brand, size: 34),
-        stepLabels: cafeStepLabels,
-        showMic: true,
-        onVoice: _onVoice,
-        body: ListView(
+      child: Builder(builder: (context) => _build(context, order)),
+    );
+  }
+
+  Widget _build(BuildContext context, CafeOrder order) {
+    final tone = cafeTone(context);
+    final divider = Divider(height: 1, color: tone.border);
+    return KioskScaffold(
+      title: '주문 확인',
+      guide: '주문하신 내용이 맞는지 확인해 주세요.',
+      step: 3,
+      totalSteps: CafeDiningScreen.totalSteps,
+      brand: order.layout.storeName,
+      brandLogo: BrandLogo(brand: order.layout.brand, size: 34),
+      stepLabels: cafeStepLabels,
+      showMic: true,
+      onVoice: _onVoice,
+      body: ColoredBox(
+        color: cafePaper(context),
+        child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             Align(
@@ -87,7 +97,8 @@ class _CafeCartScreenState extends State<CafeCartScreen> {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: order.layout.color.withValues(alpha: 0.10),
+                  color: tone.fill,
+                  border: Border.all(color: tone.border),
                   borderRadius: BorderRadius.circular(24),
                 ),
                 child: Text(
@@ -107,7 +118,11 @@ class _CafeCartScreenState extends State<CafeCartScreen> {
                 child: Text(
                   '담긴 메뉴가 없어요.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: ToneColors.ink,
+                  ),
                 ),
               )
             else
@@ -116,7 +131,7 @@ class _CafeCartScreenState extends State<CafeCartScreen> {
                 child: Column(
                   children: [
                     for (final c in order.cart) ...[
-                      if (c != order.cart.first) const Divider(height: 1),
+                      if (c != order.cart.first) divider,
                       _CartLine(
                         item: c,
                         onMinus: c.quantity > 1
@@ -142,23 +157,31 @@ class _CafeCartScreenState extends State<CafeCartScreen> {
               ),
             const SizedBox(height: 16),
             KioskPanel(
+              tinted: true,
               child: Column(
                 children: [
                   Row(
                     children: [
                       const Expanded(
-                        child: Text('총 수량', style: TextStyle(fontSize: 20)),
+                        child: Text(
+                          '총 수량',
+                          style: TextStyle(
+                            fontSize: 20,
+                            color: ToneColors.mutedInk,
+                          ),
+                        ),
                       ),
                       Text(
                         '${order.totalCount}개',
                         style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
+                          color: ToneColors.ink,
                         ),
                       ),
                     ],
                   ),
-                  const Divider(height: 24),
+                  Divider(height: 24, color: tone.border),
                   Row(
                     children: [
                       const Expanded(
@@ -167,6 +190,7 @@ class _CafeCartScreenState extends State<CafeCartScreen> {
                           style: TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.bold,
+                            color: ToneColors.ink,
                           ),
                         ),
                       ),
@@ -185,28 +209,30 @@ class _CafeCartScreenState extends State<CafeCartScreen> {
             ),
           ],
         ),
-        bottom: Row(
-          children: [
-            Expanded(
-              flex: 4,
-              child: OutlinedButton(
-                onPressed: () {
-                  sayTap(context, '추가 주문');
-                  Navigator.of(context).pop();
-                },
-                child: const Text('추가 주문'),
-              ),
+      ),
+      bottom: Row(
+        children: [
+          Expanded(
+            flex: 4,
+            child: OutlinedButton(
+              style: cafeSoftOutlinedStyle(context),
+              onPressed: () {
+                sayTap(context, '추가 주문');
+                Navigator.of(context).pop();
+              },
+              child: const Text('추가 주문'),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 5,
-              child: ElevatedButton(
-                onPressed: order.cart.isEmpty ? null : _toPayment,
-                child: const Text('결제하기'),
-              ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 5,
+            child: ElevatedButton(
+              style: cafeFilledStyle(),
+              onPressed: order.cart.isEmpty ? null : _toPayment,
+              child: const Text('결제하기'),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -252,6 +278,7 @@ class _CartLine extends StatelessWidget {
                               fontSize: 22,
                               fontWeight: FontWeight.bold,
                               height: 1.2,
+                              color: ToneColors.ink,
                             ),
                           ),
                           if (item.optionText.isNotEmpty)
@@ -259,7 +286,7 @@ class _CartLine extends StatelessWidget {
                               item.optionText,
                               style: const TextStyle(
                                 fontSize: 18,
-                                color: Colors.black54,
+                                color: ToneColors.mutedInk,
                               ),
                             ),
                         ],
@@ -268,6 +295,7 @@ class _CartLine extends StatelessWidget {
                     IconButton(
                       tooltip: '이 메뉴 빼기',
                       iconSize: 28,
+                      color: ToneColors.mutedInk,
                       icon: const Icon(Icons.close),
                       onPressed: onRemove,
                     ),
@@ -289,6 +317,7 @@ class _CartLine extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.bold,
+                          color: ToneColors.ink,
                         ),
                       ),
                     ),

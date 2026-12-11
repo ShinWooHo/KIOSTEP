@@ -132,7 +132,7 @@ void main() {
       await tester.pumpAndSettle();
       await tap(tester, '카드 뺐어요 · 승차권 받기');
 
-      expect(find.text('🎉 미션 성공!'), findsOneWidget);
+      expect(find.text('미션 성공!'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

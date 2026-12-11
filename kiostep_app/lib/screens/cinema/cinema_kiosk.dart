@@ -12,6 +12,7 @@ import '../../data/extra_missions.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
 import '../../widgets/kiosk_card_grid.dart';
+import '../../widgets/practice_tone.dart';
 import '../../widgets/step_kiosk.dart';
 import 'cinema_voice_title.dart';
 
@@ -512,61 +513,64 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
     return _CinemaPage(
       dark: true,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: Image.asset(
-                  'assets/cinema/auditorium.jpg',
-                  fit: BoxFit.cover,
-                  alignment: const Alignment(0, .4),
-                  excludeFromSemantics: true,
+        Container(
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: _line, width: 1.2),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Image.asset(
+                    'assets/cinema/auditorium.jpg',
+                    fit: BoxFit.cover,
+                    alignment: const Alignment(0, .4),
+                    excludeFromSemantics: true,
+                  ),
                 ),
-              ),
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        const Color(0xff231519),
-                        Colors.black.withValues(alpha: .08),
-                      ],
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          const Color(0xff231519),
+                          Colors.black.withValues(alpha: .08),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _date,
-                      style: const TextStyle(
-                        color: _gold,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
+                Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _date,
+                        style: const TextStyle(
+                          color: _gold,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 5),
-                    const _CinemaHeading('상영작 선택', dark: true),
-                    const SizedBox(height: 5),
-                    const Text(
-                      '연습용 시간표와 요금',
-                      style: TextStyle(color: Colors.white, fontSize: 16),
-                    ),
-                  ],
+                      const SizedBox(height: 5),
+                      const _CinemaHeading('상영작 선택', dark: true),
+                      const SizedBox(height: 5),
+                      const Text(
+                        '연습용 시간표와 요금',
+                        style: TextStyle(color: Colors.white, fontSize: 16),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 16),
-        KeyedSubtree(
-          key: ValueKey(_layout),
-          child: _movieChoices(movies),
-        ),
+        KeyedSubtree(key: ValueKey(_layout), child: _movieChoices(movies)),
         const SizedBox(height: 16),
         if (movies.any((m) => m.fromPublicData)) ...[
           const Text(
@@ -630,18 +634,24 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
 
   Widget _screening() => _ScreeningHeader(
     movie: _b.movie!,
-    detail: '$_date  ${_b.time} ~ ${_b.screening!.endLabel}\n'
+    detail:
+        '$_date  ${_b.time} ~ ${_b.screening!.endLabel}\n'
         '$_hall · 2D · ${_b.screening!.priceType} 요금',
   );
 
   Widget _timeBody() => _CinemaPage(
     children: [
-      _ScreeningHeader(movie: _b.movie!, detail: '$_date · $_hall · 2D · $_runtime'),
+      _ScreeningHeader(
+        movie: _b.movie!,
+        detail: '$_date · $_hall · 2D · $_runtime',
+      ),
       const SizedBox(height: 20),
       const _CinemaHeading('상영시간표'),
       const SizedBox(height: 6),
       const Text('연습용 시간표예요. 실제 결제는 진행되지 않아요.'),
-      if (!_b.movie!.screenings.any((show) => _b.movie!.canBook(show, _now))) ...[
+      if (!_b.movie!.screenings.any(
+        (show) => _b.movie!.canBook(show, _now),
+      )) ...[
         const Padding(
           padding: EdgeInsets.only(top: 12),
           child: Text('이 영화의 모든 회차가 마감됐어요. 다른 영화나 새 시간표를 확인해 주세요.'),
@@ -690,14 +700,30 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
       spacing: 8,
       children: [
         for (final period in periods.entries) ...[
-          Semantics(
-            header: true,
-            child: Text(
-              period.key,
-              style: const TextStyle(
-                color: _wine,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
+          Align(
+            alignment: Alignment.centerLeft,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: _soft.fill,
+                border: Border.all(color: _soft.border),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 2,
+                ),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    period.key,
+                    style: const TextStyle(
+                      color: _wine,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -759,7 +785,7 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
         const SizedBox(height: 8),
         const Text(
           '경로 요금은 입장할 때 신분증을 확인할 수 있어요.',
-          style: TextStyle(fontSize: 16, color: Color(0xff635b59)),
+          style: TextStyle(fontSize: 16, color: ToneColors.mutedInk),
         ),
       ],
     );
@@ -856,8 +882,10 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
     OutlinedButton.icon(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.fromHeight(52),
-        foregroundColor: Colors.white,
-        side: const BorderSide(color: _dim),
+        foregroundColor: _gold,
+        backgroundColor: _card,
+        side: const BorderSide(color: _line, width: 1.5),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       onPressed: _autoSeats,
       icon: const Icon(Icons.event_seat_outlined),
@@ -871,8 +899,11 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
       _TicketSummary(booking: _b, date: _date, hall: _hall),
       const SizedBox(height: 16),
       Material(
-        color: _panel,
-        borderRadius: BorderRadius.circular(12),
+        color: _theater,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: _line, width: 1.2),
+        ),
         clipBehavior: Clip.antiAlias,
         child: Semantics(
           button: true,
@@ -885,11 +916,14 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
                 children: [
                   if (_paying)
                     const SizedBox.square(
-                      dimension: 40,
-                      child: CircularProgressIndicator(color: _gold),
+                      dimension: 52,
+                      child: Padding(
+                        padding: EdgeInsets.all(6),
+                        child: CircularProgressIndicator(color: _gold),
+                      ),
                     )
                   else
-                    const Icon(Icons.credit_card, size: 44, color: _gold),
+                    const _CinemaDot(Icons.credit_card, size: 52),
                   const SizedBox(height: 6),
                   Text(
                     _paying ? '카드 승인 중' : '카드 결제',
@@ -911,8 +945,8 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
                     height: 8,
                     decoration: BoxDecoration(
                       color: Colors.black,
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: _gold),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: _gold.withValues(alpha: .7)),
                     ),
                   ),
                 ],
