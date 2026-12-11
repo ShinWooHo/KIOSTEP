@@ -12,7 +12,7 @@ import 'selection_page.dart';
 import 'mission_record_list_screen.dart';
 
 /// 미션하기: 업종별 미션 목록 → 미션 설명 → 시작하면 연습 화면 위에 미션 배너가 붙습니다.
-class MissionSelectScreen extends StatelessWidget {
+class MissionSelectScreen extends StatefulWidget {
   const MissionSelectScreen({
     super.key,
     required this.type,
@@ -23,6 +23,14 @@ class MissionSelectScreen extends StatelessWidget {
 
   /// 미션을 시작할 때 열 첫 화면 (업종별 연습 화면).
   final WidgetBuilder startFlow;
+
+  @override
+  State<MissionSelectScreen> createState() => _MissionSelectScreenState();
+}
+
+class _MissionSelectScreenState extends State<MissionSelectScreen> {
+  /// 이 화면에 보여 줄 미션. 기차 미션은 화면을 열 때와 미션을 하고 돌아올 때 출발역이 바뀐다.
+  late List<Mission> _missions = MockMissions.of(widget.type);
 
   DialogRoute<void> _dialog(
     BuildContext context,
@@ -53,8 +61,12 @@ class MissionSelectScreen extends StatelessWidget {
           Navigator.of(dialogContext).pop();
           startMission(m, inputMode: mode);
           Navigator.of(context)
-              .push(practiceFlowRoute(startFlow))
-              .then((_) => endMission());
+              .push(practiceFlowRoute(widget.startFlow))
+              .then((_) {
+                endMission();
+                if (!mounted) return;
+                setState(() => _missions = MockMissions.of(widget.type));
+              });
         },
       ),
     );
@@ -95,7 +107,7 @@ class MissionSelectScreen extends StatelessWidget {
       dismissible: false,
     );
     final repository = MissionRepository();
-    final mission = await repository.generateMission(type);
+    final mission = await repository.generateMission(widget.type);
     // 기다림 창에서 이미 뒤로 갔다면 늦은 응답이 목록이나 새 요청을 닫지 않는다.
     if (!context.mounted || !waiting.isCurrent) return;
     waiting.navigator!.pop();
@@ -115,9 +127,9 @@ class MissionSelectScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final missions = MockMissions.of(type);
+    final missions = _missions;
     return SelectionPage(
-      type: type,
+      type: widget.type,
       title: '미션 선택',
       guide: '도전할 미션을 골라\u00a0주세요.',
       child: Column(

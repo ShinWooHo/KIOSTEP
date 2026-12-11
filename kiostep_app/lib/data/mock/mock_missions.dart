@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../cafe_models.dart';
 import '../extra_missions.dart';
 import '../hospital_models.dart';
@@ -68,13 +70,13 @@ class MockMissions {
         ],
       ),
     ),
-    // 기차 (연습에서는 늘 서울역에서 출발한다)
+    // 기차 (여기 적힌 서울은 기본 출발역이다. 목록을 만들 때 [of]가 출발역을 바꾼다)
     Mission(
       id: 'train1',
       type: BusinessType.train,
       level: MissionLevel.easy,
       title: '서울에서 대전까지',
-      goal: '내일 대전 가는 기차표를 어른 1명으로 사세요.',
+      goal: '내일 서울에서 대전 가는 기차표를 어른 1명으로 사세요.',
       hints: ['처음 화면에서 "승차권 사기"를 누르세요.', '날짜 화면에서 "내일"을 누르세요.'],
       trainGoal: TrainMissionGoal(arrival: '대전', dayOffset: 1, adults: 1),
     ),
@@ -83,7 +85,7 @@ class MockMissions {
       type: BusinessType.train,
       level: MissionLevel.normal,
       title: '부부 여행',
-      goal: '내일 동대구 가는 기차표를 경로 2명으로 사세요.',
+      goal: '내일 서울에서 동대구 가는 기차표를 경로 2명으로 사세요.',
       timeLimitSec: 240,
       hints: ['인원 화면에서 어른은 0명, 경로는 2명으로 바꾸세요.'],
       trainGoal: TrainMissionGoal(arrival: '동대구', dayOffset: 1, seniors: 2),
@@ -93,7 +95,7 @@ class MockMissions {
       type: BusinessType.train,
       level: MissionLevel.hard,
       title: '오전 KTX 타기',
-      goal: '모레 부산 가는 오전 11시 전 빠른 열차를 어른 1명·어린이 1명으로 사세요.',
+      goal: '모레 서울에서 부산 가는 오전 11시 전 빠른 열차를 어른 1명·어린이 1명으로 사세요.',
       timeLimitSec: 300,
       trainGoal: TrainMissionGoal(
         arrival: '부산',
@@ -242,6 +244,62 @@ class MockMissions {
     ),
   ];
 
-  static List<Mission> of(BusinessType type) =>
-      all.where((m) => m.type == type).toList();
+  /// 정해 둔 기차 미션마다 출발역으로 쓸 수 있는 역. 서버 시간표에서 그 도착역으로 가는
+  /// 열차가 날마다 넉넉한 구간만 넣었다(train3는 오전 11시 전 빠른 열차가 여러 편 있는 역만).
+  static const Map<String, List<String>> trainDepartures = {
+    'train1': ['서울', '수원', '동대구', '부산'],
+    'train2': ['서울', '수원', '대전', '부산'],
+    'train3': ['서울', '대전', '동대구'],
+  };
+
+  /// 시험에서 기차 미션의 출발역을 고정할 때 쓴다. null이면 [of]를 부를 때마다 새로 뽑는다.
+  static String? pinnedTrainDeparture;
+
+  static final Random _random = Random();
+  static final Map<String, String> _lastDeparture = {};
+
+  /// [type] 미션 목록. 기차 미션은 부를 때마다 출발역이 바뀐다(미션마다 바로 전과 다른 역).
+  static List<Mission> of(BusinessType type) => [
+    for (final m in all)
+      if (m.type == type) m.trainGoal == null ? m : _fromAnotherStation(m),
+  ];
+
+  static Mission _fromAnotherStation(Mission m) {
+    final goal = m.trainGoal!;
+    final stations = trainDepartures[m.id];
+    if (stations == null) return m;
+    var departure = pinnedTrainDeparture;
+    if (departure == null) {
+      do {
+        departure = stations[_random.nextInt(stations.length)];
+      } while (departure == _lastDeparture[m.id]);
+      _lastDeparture[m.id] = departure;
+    }
+    if (departure == goal.departure) return m;
+    final from = '${goal.departure}에서';
+    final to = '$departure에서';
+    return Mission(
+      id: m.id,
+      type: m.type,
+      title: m.title.replaceFirst(from, to),
+      goal: m.goal.replaceFirst(from, to),
+      level: m.level,
+      timeLimitSec: m.timeLimitSec,
+      hints: m.hints,
+      story: m.story,
+      steps: m.steps,
+      credit: m.credit,
+      trainGoal: TrainMissionGoal(
+        departure: departure,
+        arrival: goal.arrival,
+        dayOffset: goal.dayOffset,
+        adults: goal.adults,
+        children: goal.children,
+        seniors: goal.seniors,
+        kind: goal.kind,
+        departBeforeHour: goal.departBeforeHour,
+        departTime: goal.departTime,
+      ),
+    );
+  }
 }
