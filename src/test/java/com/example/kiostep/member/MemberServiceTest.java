@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.example.kiostep.face.dto.AgeVerifyResponse;
 import com.example.kiostep.face.service.FaceAgeService;
+import com.example.kiostep.member.controller.AuthController;
 import com.example.kiostep.member.domain.Member;
 import com.example.kiostep.member.dto.LoginRequest;
 import com.example.kiostep.member.dto.MemberResponse;
@@ -31,6 +32,18 @@ class MemberServiceTest {
 
     @Autowired
     MemberService memberService;
+
+    @Autowired
+    AuthController authController;
+
+    @Test
+    void loginIdCheckMatchesSignupAndDoesNotReserveTheId() {
+        assertThat(authController.checkLoginId("  free123  ")).containsEntry("available", true);
+        memberService.signup(new SignupRequest(" free123 ", "pw1234", "김영희", 1955));
+        assertThat(authController.checkLoginId("free123")).containsEntry("available", false);
+        assertThatThrownBy(() -> authController.checkLoginId("  ab "))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 
     @Autowired
     MemberRepository memberRepository;

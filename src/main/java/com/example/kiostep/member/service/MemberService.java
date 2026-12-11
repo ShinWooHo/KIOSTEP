@@ -9,6 +9,8 @@ import com.example.kiostep.member.dto.MemberResponse;
 import com.example.kiostep.member.dto.SignupRequest;
 import com.example.kiostep.member.repository.MemberRepository;
 import java.time.LocalDateTime;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -39,20 +41,42 @@ public class MemberService {
         this.verifyValidDays = verifyValidDays;
     }
 
+    @Transactional(readOnly = true)
+    public boolean isLoginIdAvailable(String loginId) {
+        String id = loginId.trim();
+        if (id.length() < 4 || id.length() > 30 || id.isBlank()) {
+            throw new IllegalArgumentException("아이디는 4~30자로 정해 주세요.");
+        }
+        return !memberRepository.existsByLoginId(id);
+    }
+
+    private ResponseStatusException duplicateLoginId() {
+        return new ResponseStatusException(
+                HttpStatus.CONFLICT, "이미 쓰고 있는 아이디예요. 다른 아이디로 정해 주세요.");
+    }
+
     /** F-M01 회원가입. 아이디가 겹치면 409. */
     @Transactional
     public MemberResponse signup(SignupRequest request) {
         String loginId = request.loginId().trim();
-        if (memberRepository.existsByLoginId(loginId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "이미 쓰고 있는 아이디예요. 다른 아이디로 정해 주세요.");
+        if (!isLoginIdAvailable(loginId)) {
+            throw duplicateLoginId();
         }
         Member member = new Member(
                 loginId,
                 passwordEncoder.encode(request.password()),
                 request.name().trim(),
                 request.birthYear());
-        return toResponse(memberRepository.save(member));
+        try {
+            memberRepository.saveAndFlush(member);
+        } catch (DataIntegrityViolationException e) {
+            if (e.getCause() instanceof ConstraintViolationException violation
+                    && violation.getKind() == ConstraintViolationException.ConstraintKind.UNIQUE) {
+                throw duplicateLoginId();
+            }
+            throw e;
+        }
+        return toResponse(member);
     }
 
     /** F-M02 로그인. 아이디가 없거나 비밀번호가 다르면 401(어느 쪽인지 알려주지 않는다). */

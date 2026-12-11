@@ -24,4 +24,8 @@ public record SignupRequest(
         @Min(value = 1900, message = "출생연도를 다시 확인해 주세요.")
         @Max(value = 2100, message = "출생연도를 다시 확인해 주세요.")
         Integer birthYear
-) {}
+) {
+    public SignupRequest {
+        if (loginId != null) loginId = loginId.trim();
+    }
+}
