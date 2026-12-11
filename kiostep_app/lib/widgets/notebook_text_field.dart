@@ -14,6 +14,7 @@ class NotebookTextField extends StatefulWidget {
     this.keyboardType,
     this.textInputAction = TextInputAction.next,
     this.onSubmitted,
+    this.onChanged,
   });
 
   final String label;
@@ -23,6 +24,7 @@ class NotebookTextField extends StatefulWidget {
   final TextInputType? keyboardType;
   final TextInputAction textInputAction;
   final ValueChanged<String>? onSubmitted;
+  final ValueChanged<String>? onChanged;
 
   @override
   State<NotebookTextField> createState() => _NotebookTextFieldState();
@@ -63,6 +65,7 @@ class _NotebookTextFieldState extends State<NotebookTextField> {
             keyboardType: widget.keyboardType,
             textInputAction: widget.textInputAction,
             onSubmitted: widget.onSubmitted,
+            onChanged: widget.onChanged,
             style: const TextStyle(
               fontSize: 20,
               color: NotebookSheet.navy,

@@ -40,6 +40,53 @@ class _SignupScreenState extends State<SignupScreen> {
 
   bool _busy = false;
   String? _error;
+  int _checkVersion = 0;
+  bool _checking = false;
+  bool? _available;
+  String? _idMessage;
+
+  void _idChanged(String _) {
+    setState(() {
+      _checkVersion++;
+      _checking = false;
+      _available = null;
+      _idMessage = null;
+      _error = null;
+    });
+  }
+
+  Future<void> _checkId() async {
+    if (_busy || _checking) return;
+    final id = _id.text.trim();
+    if (id.length < 4 || id.length > 30) {
+      setState(() => _idMessage = '아이디는 4~30자로 정해 주세요.');
+      return;
+    }
+    final version = ++_checkVersion;
+    setState(() {
+      _checking = true;
+      _idMessage = null;
+      _error = null;
+    });
+    try {
+      final available = await _repository.isLoginIdAvailable(id);
+      if (!mounted || version != _checkVersion) return;
+      setState(() {
+        _available = available;
+        _idMessage = available ? '사용할 수 있는 아이디예요.' : '이미 사용 중인 아이디예요.';
+      });
+    } on AuthException catch (e) {
+      if (!mounted || version != _checkVersion) return;
+      setState(() {
+        _available = null;
+        _idMessage = e.message;
+      });
+    } finally {
+      if (mounted && version == _checkVersion) {
+        setState(() => _checking = false);
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -53,7 +100,8 @@ class _SignupScreenState extends State<SignupScreen> {
   /// 입력값 확인. 문제가 있으면 안내문, 없으면 null. (서버 규칙과 같게 맞춤)
   String? _validate(String name, String id, String pw, String birthYear) {
     if (name.isEmpty) return '이름을 입력해 주세요.';
-    if (id.length < 4) return '아이디는 4자 이상으로 정해 주세요.';
+    if (id.length < 4 || id.length > 30) return '아이디는 4~30자로 정해 주세요.';
+    if (_available == false) return '이미 사용 중인 아이디예요. 다른 아이디를 입력해 주세요.';
     if (pw.length < 4) return '비밀번호는 4자 이상으로 정해 주세요.';
     if (birthYear.isEmpty) return '출생연도를 입력해 주세요. (예: 1955)';
     final year = int.tryParse(birthYear);
@@ -64,6 +112,7 @@ class _SignupScreenState extends State<SignupScreen> {
   }
 
   Future<void> _signup() async {
+    if (_busy || _checking) return;
     final name = _name.text.trim();
     final id = _id.text.trim();
     final pw = _pw.text;
@@ -127,6 +176,10 @@ class _SignupScreenState extends State<SignupScreen> {
       setState(() {
         _busy = false;
         _error = e.message;
+        if (e.statusCode == 409) {
+          _available = false;
+          _idMessage = '이미 사용 중인 아이디예요.';
+        }
       });
     }
   }
@@ -146,10 +199,20 @@ class _SignupScreenState extends State<SignupScreen> {
             NotebookTextField(label: '이름', controller: _name, enabled: !_busy),
             const SizedBox(height: 16),
             NotebookTextField(
-              label: '아이디 (4자 이상)',
+              label: '아이디 (4~30자)',
               controller: _id,
               enabled: !_busy,
+              onChanged: _idChanged,
             ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: OutlinedButton(
+                onPressed: _checking || _busy ? null : _checkId,
+                child: Text(_checking ? '확인 중…' : '아이디 중복확인'),
+              ),
+            ),
+            if (_idMessage != null)
+              Semantics(liveRegion: true, child: Text(_idMessage!)),
             const SizedBox(height: 16),
             NotebookTextField(
               label: '비밀번호 (4자 이상)',
@@ -179,7 +242,7 @@ class _SignupScreenState extends State<SignupScreen> {
           ],
         ),
         bottom: ElevatedButton(
-          onPressed: _busy ? null : _signup,
+          onPressed: _busy || _checking ? null : _signup,
           child: Text(_busy ? '가입하는 중…' : '가입하기'),
         ),
       ),
