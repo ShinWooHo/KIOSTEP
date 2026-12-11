@@ -10,13 +10,18 @@ import '../models.dart';
 class MockMissions {
   MockMissions._();
 
-  /// 정해 둔 기차 미션은 모두 이 시(時)보다 먼저 떠나는 열차를 사야 한다.
-  /// 12면 11시 59분 열차까지 된다. 서버가 만드는 기차 미션도 같은 값을 쓴다.
-  static const int trainDepartBeforeHour = 12;
+  /// 정해 둔 기차 미션이 떠나는 때를 나누는 시(時). 미션은 "낮 12시 전에 떠나는 열차"
+  /// (11시 59분까지)이거나 "낮 12시 이후에 떠나는 열차"(12시 정각부터)다.
+  /// 서버가 만드는 기차 미션도 같은 값을 쓴다.
+  static const int trainNoonHour = 12;
 
   static const String trainBeforeNoonHint =
       '열차 목록에서 출발 시각을 보고 낮 12시 전에 떠나는 열차를 고르세요. '
       '낮 12시 정각이나 그 뒤에 떠나는 열차는 안 돼요.';
+
+  static const String trainAfterNoonHint =
+      '열차 목록에서 출발 시각을 보고 낮 12시 이후에 떠나는 열차를 고르세요. '
+      '낮 12시 전에 떠나는 열차는 안 돼요. 안 보이면 "다음 열차"를 누르세요.';
 
   static const all = [
     // 카페
@@ -79,7 +84,8 @@ class MockMissions {
       ),
     ),
     // 기차 (여기 적힌 서울은 기본 출발역이다. 목록을 만들 때 [of]가 출발역을 바꾼다)
-    // 떠나는 시각은 세 미션 모두 "낮 12시 전"이다(서버가 만드는 기차 미션과 같다).
+    // 떠나는 때는 미션마다 "낮 12시 전" 아니면 "낮 12시 이후"다(서버가 만드는 기차 미션과 같다).
+    // train1·train3는 낮 12시 전, train2는 낮 12시 이후.
     Mission(
       id: 'train1',
       type: BusinessType.train,
@@ -95,7 +101,7 @@ class MockMissions {
         arrival: '대전',
         dayOffset: 1,
         adults: 1,
-        departBeforeHour: trainDepartBeforeHour,
+        departBeforeHour: trainNoonHour,
       ),
     ),
     Mission(
@@ -103,14 +109,14 @@ class MockMissions {
       type: BusinessType.train,
       level: MissionLevel.normal,
       title: '부부 여행',
-      goal: '내일 서울에서 동대구 가는 낮 12시 전에 떠나는 기차표를 경로 2명으로 사세요.',
+      goal: '내일 서울에서 동대구 가는 낮 12시 이후에 떠나는 기차표를 경로 2명으로 사세요.',
       timeLimitSec: 240,
-      hints: ['인원 화면에서 어른은 0명, 경로는 2명으로 바꾸세요.', trainBeforeNoonHint],
+      hints: ['인원 화면에서 어른은 0명, 경로는 2명으로 바꾸세요.', trainAfterNoonHint],
       trainGoal: TrainMissionGoal(
         arrival: '동대구',
         dayOffset: 1,
         seniors: 2,
-        departBeforeHour: trainDepartBeforeHour,
+        departFromHour: trainNoonHour,
       ),
     ),
     Mission(
@@ -127,7 +133,7 @@ class MockMissions {
         adults: 1,
         children: 1,
         kind: TrainKind.fast,
-        departBeforeHour: trainDepartBeforeHour,
+        departBeforeHour: trainNoonHour,
       ),
     ),
     // 병원
@@ -322,6 +328,7 @@ class MockMissions {
         seniors: goal.seniors,
         kind: goal.kind,
         departBeforeHour: goal.departBeforeHour,
+        departFromHour: goal.departFromHour,
         departTime: goal.departTime,
       ),
     );

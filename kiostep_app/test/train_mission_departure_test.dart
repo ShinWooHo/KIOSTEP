@@ -90,7 +90,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text('내일 부산에서 동대구 가는 낮 12시 전에 떠나는 기차표를 경로 2명으로 사세요.'),
+      find.text('내일 부산에서 동대구 가는 낮 12시 이후에 떠나는 기차표를 경로 2명으로 사세요.'),
       findsOneWidget,
     );
     expect(find.textContaining('서울에서'), findsNothing);
