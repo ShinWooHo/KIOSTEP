@@ -55,25 +55,26 @@ class TrainMissionGeneratorTest {
             assertThat(t.dayOffset()).isBetween(1, 2);
             assertThat(t.adults() + t.children() + t.seniors()).isBetween(1, 2);
 
+            // 모든 미션이 "낮 12시 전에 떠나는 열차"다. 몇 시 몇 분 열차라고 정하지 않는다.
+            assertThat(t.departBeforeHour()).isEqualTo(12);
+            assertThat(t.departTime()).isNull();
+
             switch (m.level()) {
                 case "easy" -> {
-                    // 쉬움: 내일, 어른 1명, 종류·시각 상관없음, 제한 시간 없음
+                    // 쉬움: 내일, 어른 1명, 종류 상관없음, 제한 시간 없음
                     assertThat(t.dayOffset()).isEqualTo(1);
                     assertThat(people(t)).isEqualTo("어른 1명");
                     assertThat(t.kind()).isNull();
-                    assertThat(t.departBeforeHour()).isNull();
                     assertThat(m.timeLimitSec()).isNull();
                 }
                 case "normal" -> {
                     assertThat(people(t)).isNotEqualTo("어른 1명");
                     assertThat(t.kind()).isNull();
-                    assertThat(t.departBeforeHour()).isNull();
                     assertThat(m.timeLimitSec()).isEqualTo(240);
                 }
                 default -> {
                     assertThat(m.level()).isEqualTo("hard");
                     assertThat(t.kind()).isEqualTo("fast");
-                    assertThat(t.departBeforeHour()).isIn(11, 12);
                     assertThat(m.timeLimitSec()).isEqualTo(300);
                 }
             }
@@ -89,11 +90,9 @@ class TrainMissionGeneratorTest {
                 assertThat(m.goal()).contains("빠른 열차 표");
                 assertThat(t.texts()).contains("빠른 열차");
             }
-            if (t.departBeforeHour() != null) {
-                String hour = t.departBeforeHour() == 11 ? "오전 11시" : "낮 12시";
-                assertThat(m.goal()).contains(hour + " 전에 떠나는");
-                assertThat(t.texts()).contains(hour + " 전에 출발");
-            }
+            assertThat(m.goal()).contains(route + " 가는 낮 12시 전에 떠나는 ");
+            assertThat(t.texts()).contains("낮 12시 전에 출발");
+            assertThat(String.join(" ", m.hints())).contains("낮 12시 전에 떠나는 열차를 고르세요");
             // 상황 문장에는 출발역과 도착역이 나오지 않는다.
             assertThat(m.situation()).isNotBlank().endsWith("요.")
                     .doesNotContain(t.arrival()).doesNotContain(t.departure());
