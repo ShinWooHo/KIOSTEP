@@ -55,8 +55,9 @@ class Member {
 
 /// 회원가입·로그인 실패. [message]는 화면에 그대로 보여 줄 안내문.
 class AuthException implements Exception {
-  const AuthException(this.message);
+  const AuthException(this.message, {this.statusCode});
   final String message;
+  final int? statusCode;
 }
 
 /// 회원 백엔드(Spring Boot) 연동.
@@ -77,7 +78,22 @@ class AuthRepository {
         receiveTimeout: const Duration(seconds: 5),
       ));
 
-  /// F-M01 회원가입.
+  /// 입력한 아이디를 기존 회원이 사용하는지 서버에 확인한다.
+  Future<bool> isLoginIdAvailable(String loginId) async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>(
+        '/api/auth/check-id',
+        queryParameters: {'loginId': loginId.trim()},
+      );
+      final available = res.data?['available'];
+      if (available is bool) return available;
+    } on DioException {
+      throw const AuthException('아이디를 확인하지 못했어요. 잠시 후 다시 눌러 주세요.');
+    }
+    throw const AuthException('서버의 중복확인 응답을 읽지 못했어요.');
+  }
+
+  /// 회원가입 직전에도 서버에서 아이디 중복을 확인한다.
   Future<Member> signup({
     required String loginId,
     required String password,
@@ -131,8 +147,12 @@ class AuthRepository {
     } on DioException catch (e) {
       // 서버가 보낸 안내문({"message": ...})이 있으면 그대로 쓴다.
       final data = e.response?.data;
+      final status = e.response?.statusCode;
       if (data is Map && data['message'] is String) {
-        throw AuthException(data['message'] as String);
+        throw AuthException(data['message'] as String, statusCode: status);
+      }
+      if (status == 409) {
+        throw const AuthException('이미 사용 중인 아이디예요.', statusCode: 409);
       }
       throw const AuthException('서버에 연결하지 못했어요. 잠시 후 다시 눌러 주세요.');
     }
