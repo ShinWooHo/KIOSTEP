@@ -38,7 +38,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 /// 오늘의 미션 카드 강조색(연습 방식 화면의 미션하기 카드와 같은 갈색).
-const Color _missionInk = Color(0xFF995C34);
+const Color _missionInk = Color(0xFFD9480F);
 
 class _HomeScreenState extends State<HomeScreen> {
   Member? _member = AuthRepository.current;
@@ -425,7 +425,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 20),
                     TornMenuPaper(
-                      color: const Color(0xFFE6EFE6),
+                      color: const Color(0xFFDDF5E8),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -517,7 +517,7 @@ class _TodayMission extends StatelessWidget {
       return const LinearProgressIndicator(
         semanticsLabel: '오늘의 미션을 만들고 있어요',
         color: _missionInk,
-        backgroundColor: Color(0xFFF7E9D9),
+        backgroundColor: Color(0xFFFFE6DA),
       );
     }
     final limit = mission.timeLimitSec;
@@ -733,7 +733,7 @@ class _PracticeRules extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final pen = Paint()
-      ..color = const Color(0xFFB4C8B5)
+      ..color = const Color(0xFF8FC9A8)
       ..strokeWidth = 1
       ..strokeCap = StrokeCap.round;
     final rows = (BusinessType.values.length / columns).ceil();

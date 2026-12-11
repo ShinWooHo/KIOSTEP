@@ -213,16 +213,23 @@ class KioskPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = cafeTone(context);
-    return Material(
-      color: tinted ? tone.fill : color,
-      shape: RoundedRectangleBorder(
+    // 검정 테두리와 딱딱한 그림자(앱 전체의 힙한 카드 모양).
+    return DecoratedBox(
+      decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: tone.border, width: 1.3),
+        boxShadow: ToneColors.hardShadow,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(padding: padding, child: child),
+      child: Material(
+        color: tinted ? tone.fill : color,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: ToneColors.ink, width: 2),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(padding: padding, child: child),
+        ),
       ),
     );
   }

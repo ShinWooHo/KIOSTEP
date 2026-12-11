@@ -332,18 +332,24 @@ class KioskCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
     final tone = ToneColors.brand(primary);
-    return Material(
-      color: selected ? tone.fill : Colors.white,
-      shape: RoundedRectangleBorder(
+    return DecoratedBox(
+      decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        side: selected
-            ? BorderSide(color: primary, width: 2.5)
-            : BorderSide(color: tone.border, width: 1.2),
+        boxShadow: ToneColors.hardShadow,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(padding: padding, child: child),
+      child: Material(
+        color: selected ? tone.fill : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: selected
+              ? BorderSide(color: primary, width: 3)
+              : const BorderSide(color: ToneColors.ink, width: 2),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(padding: padding, child: child),
+        ),
       ),
     );
   }

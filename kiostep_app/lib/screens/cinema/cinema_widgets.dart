@@ -5,12 +5,12 @@ const _theater = Color(0xff19191e);
 const _panel = Color(0xff29292f);
 const _gold = Color(0xfff4cd91);
 const _dim = Color(0xffc9c5c4);
-const _paper = Color(0xfffaf7f1);
+const _paper = Color(0xFFF7F7F7);
 
 // 연습 방식 화면처럼 그림자 대신 얇은 테두리와 옅은 색을 쓴다(극장 색은 그대로).
 const _card = Color(0xff302a30); // 어두운 바탕 위 카드(와인빛이 살짝 도는 색)
 const _line = Color(0xff4d443b); // 어두운 바탕 위 얇은 금빛 테두리
-const _ivory = Color(0xfffffdf8); // 밝은 바탕 위 카드
+const _ivory = Color(0xFFFDFDFD); // 밝은 바탕 위 카드
 final _soft = ToneColors.brand(_wine); // 밝은 바탕 위 와인빛 옅은 바탕·테두리
 
 /// 색이 찬 동그라미 안의 아이콘(연습 방식 화면의 동그란 화살표와 같은 모양).
@@ -532,7 +532,7 @@ class _ShowtimeTile extends StatelessWidget {
       ],
     );
     return Material(
-      color: onTap == null ? const Color(0xfff1ece5) : _ivory,
+      color: onTap == null ? const Color(0xFFEDEDED) : _ivory,
       shape: RoundedRectangleBorder(
         side: BorderSide(
           color: onTap == null ? const Color(0xffe0d8ce) : _soft.border,
@@ -824,7 +824,7 @@ class _SeatButton extends StatelessWidget {
     required this.selected,
     required this.onTap,
   });
-  static const available = Color(0xfff4eee6);
+  static const available = Color(0xFFEFEFEF);
   static const occupied = Color(0xff3f3d45);
   final String name;
   final int number;

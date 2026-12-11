@@ -17,13 +17,13 @@ class NotebookPaper extends StatefulWidget {
   final bool loadingNextPage;
   final Widget child;
 
-  static const paper = Color(0xFFFFFCF4);
-  static const ink = Color(0xFF242D43);
-  static const mutedInk = Color(0xFF50596A);
+  static const paper = Color(0xFFFFFFFF);
+  static const ink = Color(0xFF111111);
+  static const mutedInk = Color(0xFF5B5B5B);
   /// 단추·강조 글자 색. 연습 방식 화면의 연습하기 카드 화살표와 같은 세이지.
-  static const pen = Color(0xFF48694D);
-  static const rule = Color(0xFFCCD2D9);
-  static const desk = Color(0xFFEEECE8);
+  static const pen = Color(0xFF111111);
+  static const rule = Color(0xFFE3E3E3);
+  static const desk = Color(0xFFF3F3F1);
 
   @override
   State<NotebookPaper> createState() => _NotebookPaperState();
@@ -331,9 +331,9 @@ class _FoldPainter extends CustomPainter {
         crest - fold.normal * (fold.radius * 2.6),
         crest,
         const [
-          Color(0xFFF6F2E7),
-          Color(0xFFE6E0D3),
-          Color(0xFFFCFAF2),
+          Color(0xFFF2F2F2),
+          Color(0xFFE0E0E0),
+          Color(0xFFFAFAFA),
           Color(0xFFD3CCBC),
         ],
         const [0, .49, .84, 1],

@@ -16,7 +16,7 @@ const _penSoft = Color(0xFFEAF0FB);
 const _green = Color(0xFF1E6B45);
 const _greenSoft = Color(0xFFE6F2EA);
 const _orange = Color(0xFFB5541A);
-const _orangeSoft = Color(0xFFFBEDE2);
+const _orangeSoft = Color(0xFFEFEFEF);
 const _line = Color(0xFFDDE1E7);
 const _track = Color(0xFFEDEFF2);
 

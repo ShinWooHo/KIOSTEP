@@ -19,44 +19,49 @@ class ToneColors {
 
   /// 연습하기 · 성공 · 도우미 안내(세이지).
   static const practice = ToneColors(
-    Color(0xFF48694D),
-    Color(0xFFE6EFE6),
-    Color(0xFFB2C7AF),
+    Color(0xFF111111),
+    Color(0xFFDDF5E8),
+    Color(0xFF111111),
   );
 
   /// 미션하기(피치).
   static const mission = ToneColors(
-    Color(0xFF995C34),
-    Color(0xFFF7E9D9),
-    Color(0xFFDAB99D),
+    Color(0xFFD9480F),
+    Color(0xFFFFE6DA),
+    Color(0xFF111111),
   );
 
   /// 실패·다시 해 보기(벽돌색). 빨강보다 부드럽게.
   static const retry = ToneColors(
-    Color(0xFF9A4A3C),
-    Color(0xFFF6E5E0),
-    Color(0xFFDDB5AB),
+    Color(0xFFE5484D),
+    Color(0xFFFFE5E6),
+    Color(0xFF111111),
   );
 
   /// 크레딧(꿀색).
   static const credit = ToneColors(
-    Color(0xFF8A6A1F),
-    Color(0xFFF8EED3),
-    Color(0xFFE2CF9E),
+    Color(0xFF6D4AFF),
+    Color(0xFFECE6FF),
+    Color(0xFF111111),
   );
 
   /// 키오스크 고유색([accent], 매장·회사 색)은 그대로 두고, 카드 바탕과 테두리만
   /// 그 색을 옅게 풀어 만든다. 연습 방식 화면의 세이지·피치 카드와 같은 느낌.
   factory ToneColors.brand(Color accent) => ToneColors(
     accent,
-    Color.lerp(Colors.white, accent, .08)!,
-    Color.lerp(Colors.white, accent, .32)!,
+    Color.lerp(Colors.white, accent, .06)!,
+    const Color(0xFF111111),
   );
 
   static const paper = NotebookPaper.paper;
   static const ink = NotebookPaper.ink;
   static const mutedInk = NotebookPaper.mutedInk;
-  static const radius = 12.0;
+  static const radius = 16.0;
+
+  /// 힙한 느낌의 딱 떨어지는 그림자(번지지 않음).
+  static const hardShadow = [
+    BoxShadow(color: Color(0xFF111111), offset: Offset(3, 3)),
+  ];
 }
 
 /// 둥근 모서리, 옅은 바탕, 얇은 테두리 카드.
@@ -82,9 +87,9 @@ class ToneCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(ToneColors.radius),
-      side: BorderSide(color: tone.border),
+      side: BorderSide(color: tone.border, width: 2),
     );
-    return Material(
+    final card = Material(
       color: fill ?? tone.fill,
       shape: shape,
       clipBehavior: Clip.antiAlias,
@@ -97,6 +102,13 @@ class ToneCard extends StatelessWidget {
                   : null,
               child: Padding(padding: padding, child: child),
             ),
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(ToneColors.radius),
+        boxShadow: ToneColors.hardShadow,
+      ),
+      child: card,
     );
   }
 }
@@ -182,7 +194,7 @@ class TonePill extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       color: tone.fill,
-      border: Border.all(color: tone.border),
+      border: Border.all(color: tone.border, width: 1.5),
       borderRadius: BorderRadius.circular(999),
     ),
     child: Padding(
@@ -199,8 +211,8 @@ class TonePill extends StatelessWidget {
               text,
               style: TextStyle(
                 fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: tone.accent,
+                fontWeight: FontWeight.w800,
+                color: ToneColors.ink,
               ),
             ),
           ),
@@ -216,10 +228,10 @@ ButtonStyle toneFilledButton(ToneColors tone, {double height = 56}) =>
       backgroundColor: tone.accent,
       foregroundColor: Colors.white,
       minimumSize: Size(0, height),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(ToneColors.radius),
+      shape: const StadiumBorder(
+        side: BorderSide(color: Color(0xFF111111), width: 2),
       ),
-      textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+      textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
     );
 
 /// 종이색 바탕의 둥근 안내창. 맨 위에 스티커와 제목, 아래에 [actions].
@@ -248,8 +260,8 @@ class ToneDialog extends StatelessWidget {
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       constraints: const BoxConstraints(maxWidth: 520),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: NotebookPaper.rule),
+        borderRadius: BorderRadius.circular(24),
+        side: const BorderSide(color: Color(0xFF111111), width: 2),
       ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),

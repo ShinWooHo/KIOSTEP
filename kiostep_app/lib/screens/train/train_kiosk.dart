@@ -22,12 +22,12 @@ ToneColors trainTone(BuildContext context) =>
     ToneColors.brand(Theme.of(context).colorScheme.primary);
 
 /// 고를 수 없는 단추·칸의 바탕, 테두리, 글자색(따뜻한 회색).
-const Color trainOffFill = Color(0xFFF1EEE7);
+const Color trainOffFill = Color(0xFFEEEEEE);
 const Color trainOffLine = Color(0xFFE0DBD0);
 const Color trainOffInk = Color(0xFF9A9A94);
 
 /// 흰 종이 카드 바탕(종이색보다 살짝 밝게).
-const Color trainCardFill = Color(0xFFFFFEFA);
+const Color trainCardFill = Color(0xFFFEFEFE);
 
 /// 연습 방식 카드처럼 생긴 동그란 화살표 단추. [light]면 흰 바탕에 색 화살표.
 class TrainArrowDot extends StatelessWidget {

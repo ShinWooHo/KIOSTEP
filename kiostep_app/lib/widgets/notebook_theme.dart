@@ -9,14 +9,14 @@ class NotebookTheme extends StatelessWidget {
 
   static const mint = Color(0xffe4efdf);
   static const greenInk = Color(0xff355b40);
-  static const radius = BorderRadius.all(Radius.circular(12));
-  static const shape = RoundedRectangleBorder(borderRadius: radius);
+  static const radius = BorderRadius.all(Radius.circular(16));
+  static const shape = StadiumBorder();
 
   static ButtonStyle outlined({double height = 56}) => OutlinedButton.styleFrom(
     minimumSize: Size(0, height),
     foregroundColor: NotebookPaper.pen,
     backgroundColor: Colors.white,
-    side: const BorderSide(color: NotebookPaper.pen, width: 1.5),
+    side: const BorderSide(color: NotebookPaper.ink, width: 2),
     shape: shape,
     textStyle: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
   );
@@ -27,7 +27,7 @@ class NotebookTheme extends StatelessWidget {
     final scheme = base.colorScheme.copyWith(
       primary: NotebookPaper.pen,
       onPrimary: Colors.white,
-      primaryContainer: const Color(0xffe6efe6),
+      primaryContainer: const Color(0xffddf5e8),
       onPrimaryContainer: NotebookPaper.ink,
       secondary: greenInk,
       secondaryContainer: mint,
@@ -104,15 +104,15 @@ class NotebookTheme extends StatelessWidget {
           margin: EdgeInsets.zero,
           shape: RoundedRectangleBorder(
             borderRadius: radius,
-            side: BorderSide(color: NotebookPaper.rule),
+            side: BorderSide(color: NotebookPaper.ink, width: 2),
           ),
         ),
         dialogTheme: const DialogThemeData(
           backgroundColor: NotebookPaper.paper,
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
-            borderRadius: radius,
-            side: BorderSide(color: NotebookPaper.rule),
+            borderRadius: BorderRadius.all(Radius.circular(24)),
+            side: BorderSide(color: NotebookPaper.ink, width: 2),
           ),
           titleTextStyle: TextStyle(
             color: NotebookPaper.ink,

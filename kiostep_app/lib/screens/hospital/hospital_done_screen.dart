@@ -242,7 +242,7 @@ class _Paper extends StatelessWidget {
     final today = '${date.year}년 ${date.month}월 ${date.day}일';
     // 실제 영수증처럼 각진 종이. 그림자 없이 얇은 테두리만.
     return Card(
-      color: const Color(0xfffffdf7),
+      color: const Color(0xFFFDFDFD),
       margin: EdgeInsets.zero,
       elevation: 0,
       shape: RoundedRectangleBorder(

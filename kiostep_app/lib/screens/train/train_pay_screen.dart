@@ -517,7 +517,7 @@ class _Bill {
 const List<_Bill> _bills = [
   _Bill(50000, '5만원', '오만 원', Color(0xFFFFF1C2), Color(0xFFB8921C)),
   _Bill(10000, '1만원', '만 원', Color(0xFFDFF0E2), Color(0xFF4E8A5B)),
-  _Bill(5000, '5천원', '오천 원', Color(0xFFFBE3D6), Color(0xFFB85A32)),
+  _Bill(5000, '5천원', '오천 원', Color(0xFFE7E7E7), Color(0xFFB85A32)),
   _Bill(1000, '1천원', '천 원', Color(0xFFDCE8F7), Color(0xFF4F7BB8)),
 ];
 

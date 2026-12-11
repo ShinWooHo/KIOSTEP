@@ -7,7 +7,7 @@ class AppTheme {
 
   static const Color primary = Color(0xFF1B4F9C); // 진한 파랑 (기차 테마)
   static const Color accent = Color(0xFFF2A900); // 강조 노랑
-  static const Color background = Color(0xFFF7F7F2);
+  static const Color background = Color(0xFFF7F7F7);
 
   /// 버튼 최소 높이. 손가락이 불편한 사용자도 누르기 쉽게 크게 잡습니다.
   static const double buttonHeight = 72;

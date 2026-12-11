@@ -409,7 +409,7 @@ class _ResultStamp extends StatelessWidget {
       padding: const EdgeInsets.all(2.3),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: success ? const Color(0xFFEAF2E8) : const Color(0xFFF8EDE3),
+        color: success ? const Color(0xFFEAF2E8) : const Color(0xFFEFEFEF),
         border: Border.all(color: color, width: success ? 1.8 : 1.5),
       ),
       child: DecoratedBox(

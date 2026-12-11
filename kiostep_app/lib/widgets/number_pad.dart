@@ -34,7 +34,7 @@ class NumberPad extends StatelessWidget {
             child: muted
                 ? OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      backgroundColor: const Color(0xFFFFFDF8),
+                      backgroundColor: const Color(0xFFFDFDFD),
                       foregroundColor: primary,
                       side: BorderSide(color: tone.border, width: 1.5),
                       shape: shape,

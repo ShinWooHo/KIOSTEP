@@ -13,7 +13,7 @@ import 'notebook_paper.dart';
 const Color statGreen = Color(0xFF48694D);
 const Color statOrange = Color(0xFF995C34);
 const Color statMuted = NotebookPaper.mutedInk;
-const Color statTrack = Color(0xFFEEE8DD);
+const Color statTrack = Color(0xFFE8E8E8);
 
 /// 막대·선에서 '이전·보조' 값을 나타내는 옅은 세이지.
 const Color statSoft = Color(0xFF9DB59F);

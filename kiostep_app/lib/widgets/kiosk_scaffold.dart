@@ -139,10 +139,13 @@ final Map<int, String> _stickerForIcon = {
 
 /// 맨 위 줄의 수채화 업종 그림. 매장 색 머리 위에서는 종이색 작은 판에 올린다.
 class _HeaderSticker extends StatelessWidget {
-  const _HeaderSticker(this.type, {this.framed = true});
+  const _HeaderSticker(this.type, {this.framed = true, this.badge});
 
   final String type;
   final bool framed;
+
+  /// 그림 판의 바탕색(매장 색). 없으면 흰색.
+  final Color? badge;
 
   @override
   Widget build(BuildContext context) {
@@ -153,18 +156,22 @@ class _HeaderSticker extends StatelessWidget {
     );
     if (!framed) return SizedBox(width: 44, height: 36, child: image);
     return Container(
-      width: 42,
-      height: 38,
-      padding: const EdgeInsets.all(3),
+      width: 44,
+      height: 40,
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: ToneColors.paper,
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(color: Colors.white.withValues(alpha: .6)),
+        color: badge ?? Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: ToneColors.ink, width: 2),
+        boxShadow: const [
+          BoxShadow(color: ToneColors.ink, offset: Offset(2, 2)),
+        ],
       ),
       child: image,
     );
   }
 }
+
 
 class _KioskScaffoldState extends State<KioskScaffold> {
   @override
@@ -316,6 +323,9 @@ class _KioskScaffoldState extends State<KioskScaffold> {
     final kioskSticker = kiosk ? _stickerForIcon[widget.brandIcon.codePoint] : null;
     final titleSticker = kiosk ? null : _stickerForTitle(widget.title);
     final paperHeader = titleSticker != null;
+    // 각 키오스크가 정해 둔 매장 색(머리 바탕으로 쓰던 색).
+    final brandColor =
+        theme.appBarTheme.backgroundColor ?? theme.colorScheme.primary;
     return Listener(
       onPointerDown: (_) => missionTracker.touch(this),
       child: Scaffold(
@@ -325,22 +335,26 @@ class _KioskScaffoldState extends State<KioskScaffold> {
           leading: widget.leading,
           // 연습 흐름의 맨 위 줄: 홈 화면과 같은 수채화 업종 그림을 붙이고,
           // 매장 색 머리는 아래 모서리를 둥글린다. 아직 매장을 고르기 전이면 종이색 머리.
-          backgroundColor: paperHeader ? ToneColors.paper : null,
-          foregroundColor: paperHeader ? ToneColors.ink : null,
-          titleTextStyle: paperHeader
+          // 힙한 흰 머리: 매장 색은 그림 판에만 쓰고, 바탕은 흰색·검정 밑줄로 통일한다.
+          backgroundColor: paperHeader || kiosk ? Colors.white : null,
+          foregroundColor: paperHeader || kiosk ? ToneColors.ink : null,
+          iconTheme: paperHeader || kiosk
+              ? const IconThemeData(color: ToneColors.ink)
+              : null,
+          actionsIconTheme: paperHeader || kiosk
+              ? const IconThemeData(color: ToneColors.ink)
+              : null,
+          titleTextStyle: paperHeader || kiosk
               ? const TextStyle(
                   color: ToneColors.ink,
                   fontSize: 22,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -.3,
                 )
               : null,
-          shape: paperHeader
-              ? const Border(bottom: BorderSide(color: NotebookPaper.rule))
-              : kiosk
-              ? const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.vertical(
-                    bottom: Radius.circular(18),
-                  ),
+          shape: paperHeader || kiosk
+              ? const Border(
+                  bottom: BorderSide(color: ToneColors.ink, width: 2),
                 )
               : null,
           title: kiosk
@@ -349,7 +363,7 @@ class _KioskScaffoldState extends State<KioskScaffold> {
                   children: [
                     widget.brandLogo ??
                         (kioskSticker != null
-                            ? _HeaderSticker(kioskSticker)
+                            ? _HeaderSticker(kioskSticker, badge: brandColor)
                             : Icon(widget.brandIcon, size: 28)),
                     const SizedBox(width: 8),
                     Flexible(

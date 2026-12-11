@@ -135,7 +135,7 @@ class _MissionDetailStatsScreenState extends State<MissionDetailStatsScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF7EBDF),
+        color: const Color(0xFFEDEDED),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(

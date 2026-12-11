@@ -154,7 +154,7 @@ class _MenuArtPainter extends CustomPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFF7F4EE), Color(0xFFE6DFD3)],
+          colors: [Color(0xFFF4F4F4), Color(0xFFE0E0E0)],
         ).createShader(Offset.zero & size),
     );
     switch (spec.kind) {
@@ -371,7 +371,7 @@ class _MenuArtPainter extends CustomPainter {
         width: 0.74 * s,
         height: 0.12 * s,
       ),
-      Paint()..color = const Color(0xFFFDFDFB),
+      Paint()..color = const Color(0xFFFDFDFD),
     );
     canvas.drawOval(
       Rect.fromCenter(
@@ -413,7 +413,7 @@ class _MenuArtPainter extends CustomPainter {
     );
     // 잔 입구와 차
     final rim = Rect.fromLTRB(0.22 * s, 0.35 * s, 0.72 * s, 0.49 * s);
-    canvas.drawOval(rim, Paint()..color = const Color(0xFFF4F2EC));
+    canvas.drawOval(rim, Paint()..color = const Color(0xFFF2F2F2));
     canvas.drawOval(rim.deflate(0.025 * s), Paint()..color = spec.top);
     if (spec.foam) {
       // 우유 거품
@@ -457,7 +457,7 @@ class _MenuArtPainter extends CustomPainter {
         width: 0.84 * s,
         height: 0.18 * s,
       ),
-      Paint()..color = const Color(0xFFFDFDFB),
+      Paint()..color = const Color(0xFFFDFDFD),
     );
     canvas.drawOval(
       Rect.fromCenter(
@@ -495,7 +495,7 @@ class _MenuArtPainter extends CustomPainter {
       // 가운데 크림 층
       canvas.drawPath(
         quad([(0.18, 0.59), (0.82, 0.53), (0.82, 0.57), (0.18, 0.63)]),
-        Paint()..color = const Color(0xFFFFF8EC),
+        Paint()..color = const Color(0xFFF9F9F9),
       );
     }
   }

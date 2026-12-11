@@ -262,8 +262,8 @@ class _ModeCardState extends State<_ModeCard> {
     final practice = mode == PracticeMode.practice;
     final reduce = MediaQuery.disableAnimationsOf(context);
     final duration = reduce ? Duration.zero : const Duration(milliseconds: 150);
-    final accent = practice ? const Color(0xFF48694D) : const Color(0xFF995C34);
-    final fill = practice ? const Color(0xFFE6EFE6) : const Color(0xFFF7E9D9);
+    final accent = practice ? const Color(0xFF111111) : const Color(0xFFD9480F);
+    final fill = practice ? const Color(0xFFDDF5E8) : const Color(0xFFFFE6DA);
     final description = _description(mode);
     return Semantics(
       key: ValueKey('mode-card-${mode.name}'),
@@ -278,9 +278,17 @@ class _ModeCardState extends State<_ModeCard> {
           color: _pressed
               ? Color.alphaBlend(accent.withValues(alpha: .10), fill)
               : fill,
-          border: Border.all(
-            color: practice ? const Color(0xFFB2C7AF) : const Color(0xFFDAB99D),
-          ),
+          borderRadius: BorderRadius.circular(12),
+          // 누르면 딱딱한 그림자가 사라져 눌린 느낌을 준다.
+          boxShadow: _pressed
+              ? const []
+              : const [
+                  BoxShadow(color: Color(0xFF111111), offset: Offset(4, 4)),
+                ],
+        ),
+        // 테두리는 위에 덧그려서 누르는 범위가 줄지 않게 한다.
+        foregroundDecoration: BoxDecoration(
+          border: Border.all(color: const Color(0xFF111111), width: 2),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Material(

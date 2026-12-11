@@ -51,7 +51,7 @@ class BigChoiceButton extends StatelessWidget {
                   height: 52,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFFDF8),
+                    color: const Color(0xFFFDFDFD),
                     shape: BoxShape.circle,
                     border: Border.all(color: tone.border),
                   ),
@@ -90,7 +90,7 @@ class BigChoiceButton extends StatelessWidget {
                   height: 32,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: const Color(0xFFFFFDF8),
+                    color: const Color(0xFFFDFDFD),
                     border: Border.all(color: tone.border, width: 2),
                   ),
                 ),

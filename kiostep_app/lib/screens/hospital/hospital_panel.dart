@@ -29,7 +29,7 @@ abstract final class HospitalTone {
   static final page = Color.lerp(ToneColors.paper, const Color(0xffe9f0f2), .55)!;
 
   /// 안쪽 판: 거의 흰 크림색.
-  static const sheet = Color(0xFFFFFDF8);
+  static const sheet = Color(0xFFFDFDFD);
 
   /// 아이콘을 담는 옅은 동그라미.
   static Widget iconDot(IconData icon, Color color, {double size = 44}) =>
