@@ -15,7 +15,7 @@ import 'package:kiostep_app/screens/cinema/cinema_kiosk.dart';
 import 'package:kiostep_app/screens/common/settings_screen.dart';
 import 'package:kiostep_app/screens/fastfood/fastfood_kiosk.dart';
 import 'package:material_ui/material_ui.dart'
-    show MaterialApp, MediaQuery, Slider, Text, TextScaler, Widget;
+    show MaterialApp, MediaQuery, Slider, Text, TextScaler, ValueKey, Widget;
 
 /// 마이크를 누르면 정해 둔 말을 들은 것으로 한다.
 class _SpeakingVoice extends FakeVoiceService {
@@ -26,6 +26,58 @@ class _SpeakingVoice extends FakeVoiceService {
 }
 
 Mission _mock(String id) => MockMissions.all.firstWhere((m) => m.id == id);
+
+DateTime _mondayMorning() => DateTime.utc(2026, 12, 7, 1); // 한국 10:00
+
+class _ScheduledCinema extends MissionRepository {
+  @override
+  Future<(List<Movie>, List<String>)> fetchMovies() async => (
+    [
+      Movie.fromJson({
+        'rank': 3,
+        'title': '명량',
+        'source': 'builtin',
+        'showDate': '2026-12-07',
+        'runtimeMinutes': 98,
+        'runtimeEstimated': false,
+        'hall': 4,
+        'screenings': [
+          for (final (time, end, available) in [
+            ('09:40', '11:18', true),
+            ('12:00', '13:38', false),
+            ('14:00', '15:38', true),
+          ])
+            {
+              'time': time,
+              'endTime': end,
+              'available': available,
+              'priceType': '일반',
+              'adultPrice': 12000,
+              'teenPrice': 9500,
+              'seniorPrice': 7000,
+            },
+        ],
+      }),
+    ],
+    builtinShowTimes,
+  );
+}
+
+class _CinemaRepository extends MissionRepository {
+  @override
+  Future<(List<Movie>, List<String>)> fetchMovies() async => (
+    [
+      const Movie(7, '포스터 없음', fromPublicData: true),
+      Movie.fromJson({
+        'rank': 8,
+        'title': '상영작',
+        'source': 'kobis',
+        'posterUrl': 'https://image.tmdb.org/t/p/w500/test.jpg',
+      }),
+    ],
+    builtinShowTimes,
+  );
+}
 
 /// 패스트푸드·영화관·공항 키오스크와 설정의 음성 조절.
 /// 화면은 작은 휴대폰(가로 384dp, 글씨 크게)으로 열어 넘침도 함께 본다.
@@ -147,10 +199,142 @@ void main() {
   });
 
   group('영화관', () {
+    test('오프라인 요금은 조조 경계와 금요일, 공휴일을 구분한다', () {
+      final monday = DateTime.utc(2026, 12, 7);
+      final friday = DateTime.utc(2026, 12, 11);
+      final holiday = DateTime.utc(2027, 5, 5);
+      final early = CinemaScreening.practice(monday, '11:00', 120);
+      final later = CinemaScreening.practice(monday, '11:01', 120);
+      expect((early.adultPrice, early.teenPrice), (10000, 8000));
+      expect((later.adultPrice, later.teenPrice), (13000, 10000));
+      for (final day in [friday, holiday]) {
+        final morning = CinemaScreening.practice(day, '10:30', 90);
+        final afternoon = CinemaScreening.practice(day, '13:00', 90);
+        expect((morning.adultPrice, morning.teenPrice), (11000, 8000));
+        expect((afternoon.adultPrice, afternoon.teenPrice), (14000, 11000));
+        expect(afternoon.seniorPrice, 7000);
+      }
+    });
+
+    testWidgets('영화별 회차와 요금으로 인원부터 입장권까지 같은 금액을 표시한다', (tester) async {
+      await open(tester, CinemaKiosk(repository: _ScheduledCinema(), now: _mondayMorning));
+      await tap(tester, find.text('명량'));
+      expect(find.textContaining('4관 · 2D · 98분'), findsOneWidget);
+      expect(find.text('10:20'), findsNothing);
+      expect(find.text('예매 마감'), findsNWidgets(2));
+      await tap(tester, find.text('09:40'));
+      await say(tester, '12시');
+      expect(find.text('상영시간표'), findsOneWidget);
+      expect(find.textContaining('예매가 마감된 회차'), findsOneWidget);
+      await tap(tester, find.text('14:00'));
+      expect(find.text('12,000원'), findsOneWidget);
+      await tap(tester, find.byTooltip('청소년 늘리기'));
+      await tap(tester, find.byTooltip('경로 늘리기'));
+      expect(find.text('총 3명 · 28,500원'), findsOneWidget);
+      await tap(tester, find.textContaining('자리 고르기'));
+      await tap(tester, find.text('알아서 골라 주기'));
+      await tap(tester, find.text('3석 · 결제하기'));
+      expect(find.text('28,500원'), findsOneWidget);
+      expect(find.textContaining('14:00 ~ 15:38'), findsOneWidget);
+      await tap(tester, find.text('카드 결제'));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text('입장권 (연습)'), findsOneWidget);
+      expect(find.text('28,500원'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('오래된 미션 회차를 시간표에 추가하지 않는다', (tester) async {
+      await open(
+        tester,
+        CinemaKiosk(repository: _ScheduledCinema(), now: _mondayMorning),
+        mission: const Mission(
+          id: 'ai-cinema-expired',
+          type: BusinessType.cinema,
+          title: '이전 회차',
+          goal: '명량 예매',
+          level: MissionLevel.easy,
+          cinemaGoal: CinemaGoal(
+            movie: '명량', time: '15:20', showDate: '2026-12-07', adults: 1,
+          ),
+        ),
+      );
+      expect(find.text('미션 선택으로 돌아가기'), findsOneWidget);
+      expect(find.text('15:20'), findsNothing);
+    });
+
+    testWidgets('마지막 회차가 시작되면 예매를 막고 시간표 갱신을 안내한다', (tester) async {
+      var now = DateTime.utc(2026, 12, 7, 4, 59, 55);
+      await open(tester, CinemaKiosk(repository: _ScheduledCinema(), now: () => now));
+      await tap(tester, find.text('명량'));
+      expect(find.textContaining('잔여'), findsOneWidget);
+      now = now.add(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('예매 마감'), findsNWidgets(3));
+      await tap(tester, find.text('새 시간표 불러오기'));
+      expect(find.text('상영작 선택'), findsOneWidget);
+    });
+
+    testWidgets('미션 요금과 회차 요금이 다르면 결제를 진행하지 않는다', (tester) async {
+      await open(
+        tester,
+        CinemaKiosk(repository: _ScheduledCinema(), now: _mondayMorning),
+        mission: const Mission(
+          id: 'ai-cinema-price',
+          type: BusinessType.cinema,
+          title: '이전 요금',
+          goal: '명량 예매',
+          level: MissionLevel.easy,
+          cinemaGoal: CinemaGoal(
+            movie: '명량', time: '14:00', showDate: '2026-12-07',
+            hall: 4, totalPrice: 15000, adults: 1,
+          ),
+        ),
+      );
+      expect(find.textContaining('요금이 바뀌어'), findsOneWidget);
+    });
+
+    testWidgets('포스터가 확인된 상영작만 원래 순위로 표시한다', (tester) async {
+      await open(tester, CinemaKiosk(repository: _CinemaRepository()));
+      expect(find.text('포스터 없음'), findsNothing);
+      expect(find.text('상영작'), findsOneWidget);
+      expect(find.text('8'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('내장 미션에는 실제 내장 영화만 표시한다', (tester) async {
+      await open(
+        tester,
+        CinemaKiosk(repository: _CinemaRepository()),
+        mission: _mock('cine2'),
+      );
+      expect(find.text('명량'), findsOneWidget);
+      expect(find.text('연습용 상영작'), findsOneWidget);
+      expect(find.text('상영작'), findsNothing);
+    });
+
+    testWidgets('지난 미션 영화를 임의로 추가하지 않고 돌아가기를 안내한다', (tester) async {
+      await open(
+        tester,
+        CinemaKiosk(repository: _CinemaRepository()),
+        mission: const Mission(
+          id: 'ai-cinema-old',
+          type: BusinessType.cinema,
+          title: '지난 미션',
+          goal: '이전 상영작 예매',
+          level: MissionLevel.easy,
+          cinemaGoal: CinemaGoal(movie: '포스터 없음', time: '15:20', adults: 1),
+        ),
+      );
+      expect(find.text('포스터 없음'), findsNothing);
+      expect(find.text('미션 선택으로 돌아가기'), findsOneWidget);
+    });
+
     testWidgets('작은 화면의 잔여석과 좌석표가 일치하고 선택한 좌석이 발권된다', (tester) async {
       await open(
         tester,
-        const CinemaKiosk(),
+        const CinemaKiosk(now: _mondayMorning),
         size: const Size(320, 680),
         scale: 1.4,
       );
@@ -174,12 +358,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('입장권 (연습)'), findsOneWidget);
       expect(find.text(selected), findsOneWidget);
-      expect(find.text('14,000원'), findsOneWidget);
+      expect(find.text('10,000원'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('경로 2명으로 바꾸고 자리를 2개 골라 예매하면 미션 성공', (tester) async {
-      await open(tester, const CinemaKiosk(), mission: _mock('cine2'));
+      await open(tester, const CinemaKiosk(now: _mondayMorning), mission: _mock('cine2'));
       await tap(tester, find.text('명량'));
       await tap(tester, find.text('오후 12시 50분'));
       // 처음에는 일반 1명이다. 일반을 0명으로 줄이고 경로를 2명으로 올린다.
@@ -200,7 +384,7 @@ void main() {
     });
 
     testWidgets('말로 영화·시각·인원·자리를 고른다', (tester) async {
-      await open(tester, const CinemaKiosk());
+      await open(tester, const CinemaKiosk(now: _mondayMorning));
       await say(tester, '국제시장 볼게요');
       await say(tester, '3시 20분이요');
       await say(tester, '일반 한 명 청소년 한 명');
@@ -245,6 +429,47 @@ void main() {
         find.textContaining('수하물 태그 1장', skipOffstage: false),
         findsOneWidget,
       );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('예약번호를 틀리면 못 찾고, 맞게 누르면 항공편 고르기로 간다', (tester) async {
+      await open(tester, const AirportKiosk(), mission: _mock('air2'));
+      await tap(tester, find.text('대한항공'));
+      await tap(tester, find.text('예약번호로 찾기'));
+      // 연습용 예약 확인증에 번호가 적혀 있다.
+      expect(find.textContaining('K7Q2MX'), findsOneWidget);
+      Future<void> typeIn(String s) async {
+        for (final ch in s.split('')) {
+          await tap(tester, find.byKey(ValueKey('key-$ch')));
+        }
+      }
+
+      // 6자리를 다 누르기 전에는 찾기를 누를 수 없다.
+      await typeIn('K7Q2M');
+      await tap(tester, find.text('예약 찾기'));
+      expect(find.text('예약을 찾을 수 없어요. 번호를 다시 확인해 주세요.'), findsNothing);
+      await typeIn('A');
+      await tap(tester, find.text('예약 찾기'));
+      expect(find.text('예약을 찾을 수 없어요. 번호를 다시 확인해 주세요.'), findsOneWidget);
+      // 지우기 키도 된다.
+      await typeIn('K7Q2MA');
+      await tap(tester, find.byKey(const ValueKey('key-<')));
+      await typeIn('X');
+      await tap(tester, find.text('예약 찾기'));
+      expect(find.text('KE651'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('전자항공권 번호는 말로 해도 찾고, 여권으로 돌아갈 수도 있다', (tester) async {
+      await open(tester, const AirportKiosk(), mission: _mock('air2'));
+      await tap(tester, find.text('대한항공'));
+      await say(tester, '전자항공권 번호로 할게요');
+      expect(find.textContaining('180-2345678901'), findsOneWidget);
+      await tap(tester, find.text('여권으로 할게요'));
+      expect(find.text('여권 올려놓기'), findsOneWidget);
+      await tap(tester, find.text('전자항공권 번호'));
+      await say(tester, '180 2345678901');
+      expect(find.text('KE651'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

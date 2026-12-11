@@ -183,6 +183,13 @@ void main() {
     expect(canEarn, findsNothing);
   });
 
+  testWidgets('F-A01 50세 아래 회원은 크레딧을 모을 수 없는 까닭을 알려 준다', (tester) async {
+    await signup(tester, mismatch, birthYear: '${DateTime.now().year - 45}');
+    await tap(tester, '카메라로 확인하기');
+    expect(find.text('크레딧은 50세 이상 회원만 모을 수 있어요.'), findsOneWidget);
+    expect(find.text('적어 주신 출생연도와 얼굴이 맞지 않아 보여요.'), findsNothing);
+  });
+
   testWidgets('F-A01 얼굴 확인을 건너뛰어도 크레딧을 못 쌓는다고 알려 준다', (tester) async {
     await signup(tester, senior);
     await tap(tester, '건너뛰기');

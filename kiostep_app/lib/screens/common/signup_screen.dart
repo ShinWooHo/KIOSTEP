@@ -89,6 +89,7 @@ class _SignupScreenState extends State<SignupScreen> {
       final verified = await showFaceCheckDialog(
         context,
         memberId: member.memberId,
+        birthYear: int.parse(birthYear),
         repository: widget.faceRepository,
         takePhoto: widget.takePhoto,
       );

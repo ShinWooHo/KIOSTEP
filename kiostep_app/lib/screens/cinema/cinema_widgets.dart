@@ -21,6 +21,19 @@ const _posters = {
 };
 
 Widget _poster(Movie movie) {
+  final url = movie.posterUrl;
+  if (movie.fromPublicData && url != null) {
+    return Image.network(
+      url,
+      fit: BoxFit.cover,
+      excludeFromSemantics: true,
+      errorBuilder: (_, _, _) => Image.asset(
+        'assets/cinema/projector.jpg',
+        fit: BoxFit.cover,
+        excludeFromSemantics: true,
+      ),
+    );
+  }
   final artwork = _posters[movie.title];
   const tints = [
     Color(0xfff0ae7a),
@@ -150,6 +163,11 @@ class _MovieTile extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${movie.hall ?? movie.rank}관 · ${movie.runtimeEstimated ? '약 ' : ''}${movie.runtimeMinutes}분',
+                    style: const TextStyle(color: _gold, fontSize: 16),
+                  ),
                   if (movie.audience > 0)
                     Text(
                       '누적 관객 ${(movie.audience / 10000).toStringAsFixed(0)}만 명',
@@ -217,17 +235,17 @@ class _ScreeningHeader extends StatelessWidget {
 
 class _ShowtimeTile extends StatelessWidget {
   const _ShowtimeTile({
-    required this.time,
+    required this.show,
     required this.freeSeats,
     required this.onTap,
   });
-  final String time;
+  final CinemaScreening show;
   final int freeSeats;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Material(
-    color: Colors.white,
+    color: onTap == null ? const Color(0xffeeeae6) : Colors.white,
     shape: RoundedRectangleBorder(
       side: const BorderSide(color: Color(0xffd9d2cb)),
       borderRadius: BorderRadius.circular(8),
@@ -235,6 +253,7 @@ class _ShowtimeTile extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     child: Semantics(
       button: true,
+      enabled: onTap != null,
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -243,7 +262,7 @@ class _ShowtimeTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                time,
+                show.time,
                 style: const TextStyle(
                   color: _theater,
                   fontSize: 28,
@@ -253,12 +272,27 @@ class _ShowtimeTile extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                showTimeText(time),
+                showTimeText(show.time),
+                style: const TextStyle(color: Color(0xff565156), fontSize: 15),
+              ),
+              Text(
+                '${show.endLabel} 종료',
                 style: const TextStyle(color: Color(0xff565156), fontSize: 15),
               ),
               const Divider(height: 18),
+              if (onTap != null) ...[
+                Text(
+                  '${show.priceType} 요금',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  '성인 ${won(show.adultPrice)}',
+                  style: const TextStyle(fontSize: 16),
+                ),
+                const SizedBox(height: 4),
+              ],
               Text(
-                '잔여 $freeSeats석',
+                onTap == null ? '예매 마감' : '잔여 $freeSeats석',
                 style: const TextStyle(
                   color: _wine,
                   fontSize: 16,
@@ -355,7 +389,7 @@ class _TicketSummary extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
               child: Text(
-                ticketNumber != null ? '입장권 (연습)' : '예매 내역',
+                ticketNumber != null ? '입장권 (연습)' : '예매 내역 (연습)',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 17,
@@ -371,10 +405,11 @@ class _TicketSummary extends StatelessWidget {
               children: [
                 _CinemaHeading(booking.movie!.title),
                 const SizedBox(height: 12),
-                line('상영', '$date  ${booking.time}'),
+                line('상영', '$date  ${booking.time} ~ ${booking.screening!.endLabel}'),
                 line('상영관', '$hall · 2D'),
                 line('좌석', booking.seats.join(', ')),
                 line('인원', booking.peopleText),
+                line('요금', '${booking.screening!.priceType} 요금'),
               ],
             ),
           ),

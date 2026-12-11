@@ -13,7 +13,7 @@ import 'korean_guide_text.dart';
 import '../screens/common/settings_screen.dart';
 
 /// 모든 화면이 공통으로 쓰는 틀.
-/// - 상단: 제목, 음성 안내 다시 듣기, 설정(글씨 크기)
+/// - 상단: 제목, 음성 안내 켜기·끄기, 환경설정(톱니바퀴)
 /// - 본문 위: 안내 문구(guide) — 화면이 열리면 음성으로 읽어 줌
 /// - 하단: 음성 인식(마이크) 자리
 class KioskScaffold extends StatefulWidget {
@@ -133,6 +133,30 @@ class _KioskScaffoldState extends State<KioskScaffold> {
     }
   }
 
+  /// 오른쪽 위 소리 단추: 음성 안내를 켜고 끈다(환경설정의 음성 안내와 같은 값).
+  /// 켜면 이 화면 안내를 바로 읽어 주고, 끄면 읽던 것을 멈춘다.
+  void _toggleVoiceGuide() {
+    final settings = AppSettingsScope.of(context);
+    final on = !settings.voiceGuideEnabled;
+    settings.setVoiceGuideEnabled(on);
+    if (on) {
+      voice.speak(widget.guide);
+    } else {
+      voice.stopGuide();
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 2),
+          content: Text(
+            on ? '음성 안내를 켰어요' : '음성 안내를 껐어요',
+            style: const TextStyle(fontSize: 20),
+          ),
+        ),
+      );
+  }
+
   /// 듣기 창의 글. 공항처럼 다른 언어로 말하고 있으면 그 언어로 쓴다.
   static String _v(String ko, String en, String ja, String zh) =>
       switch (voice.language) {
@@ -228,6 +252,7 @@ class _KioskScaffoldState extends State<KioskScaffold> {
     final brand = widget.brand;
     final kiosk = brand != null;
     final hasStep = widget.step != null && widget.totalSteps != null;
+    final voiceOn = AppSettingsScope.of(context).voiceGuideEnabled;
     return Listener(
       onPointerDown: (_) => missionTracker.touch(this),
       child: Scaffold(
@@ -251,16 +276,17 @@ class _KioskScaffoldState extends State<KioskScaffold> {
               : Text(widget.title),
           actions: [
             ?widget.trailing,
+            // 음성 안내를 켜고 끈다. 켜져 있으면 소리 아이콘, 꺼져 있으면 음소거 아이콘.
             IconButton(
-              tooltip: '안내 다시 듣기',
+              tooltip: voiceOn ? '음성 안내 끄기' : '음성 안내 켜기',
               iconSize: 32,
-              icon: const Icon(Icons.volume_up),
-              onPressed: _speakGuide,
+              icon: Icon(voiceOn ? Icons.volume_up : Icons.volume_off),
+              onPressed: _toggleVoiceGuide,
             ),
             IconButton(
-              tooltip: '글씨 크기 설정',
+              tooltip: '환경설정',
               iconSize: 32,
-              icon: const Icon(Icons.text_fields),
+              icon: const Icon(Icons.settings),
               onPressed: () => Navigator.of(
                 context,
               ).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
@@ -421,6 +447,7 @@ class _StepTrack extends StatelessWidget {
                             ),
                           ),
                   ),
+                  // 단계가 많으면(공항 체크인 6단계) 지금 단계 이름만 적는다.
                   if (!compact || i + 1 == current)
                     Text(
                       labels[i],
