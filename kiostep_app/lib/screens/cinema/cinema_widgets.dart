@@ -98,86 +98,273 @@ class _CinemaHeading extends StatelessWidget {
   );
 }
 
+typedef _MovieTextHeights = ({
+  double title,
+  double runtime,
+  double audience,
+  double nextShow,
+});
+
 class _MovieTile extends StatelessWidget {
-  const _MovieTile({required this.movie, required this.onTap});
+  const _MovieTile({
+    required this.movie,
+    required this.layout,
+    required this.textHeights,
+    required this.onTap,
+    this.nextShow,
+  });
   final Movie movie;
+  final CinemaLayout layout;
+  final _MovieTextHeights textHeights;
   final VoidCallback onTap;
+  final String? nextShow;
+
+  static const _inset = 12.0;
+  static const _chevron = 18.0;
+  static const _titleStyle = TextStyle(
+    color: Colors.white,
+    fontSize: 20,
+    height: 1.25,
+    fontWeight: FontWeight.w700,
+  );
+  static const _showStyle = TextStyle(
+    color: _gold,
+    fontSize: 17,
+    fontWeight: FontWeight.w700,
+  );
+  static const _runtimeStyle = TextStyle(color: _gold, fontSize: 16);
+  static const _audienceStyle = TextStyle(color: _dim, fontSize: 14);
+  static double _thumbWidth(CinemaLayout layout) =>
+      layout == CinemaLayout.hallBoard ? 54 : 68;
+
+  static String _runtimeText(Movie movie, CinemaLayout layout) {
+    final runtime =
+        '${movie.runtimeEstimated ? '약 ' : ''}${movie.runtimeMinutes}분';
+    return layout == CinemaLayout.hallBoard
+        ? runtime
+        : '${movie.hall ?? movie.rank}관 · $runtime';
+  }
+
+  static String _audienceText(Movie movie) =>
+      '누적 관객 ${(movie.audience / 10000).toStringAsFixed(0)}만 명';
+
+  /// 가장 긴 문구가 차지하는 실제 줄 수를 기준으로 모든 카드의 정보 위치를 맞춘다.
+  static _MovieTextHeights measureText(
+    BuildContext context,
+    List<Movie> movies,
+    CinemaLayout layout,
+    double cardWidth,
+  ) {
+    var width = cardWidth - 2 * _inset;
+    if (layout != CinemaLayout.posterWall) {
+      width -= _thumbWidth(layout) + _inset;
+    }
+    if (layout == CinemaLayout.filmList) width -= _chevron + _inset;
+    final base = Theme.of(context).textTheme.bodyMedium!;
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+    );
+    double tallest(Iterable<String> labels, TextStyle style) {
+      var height = 0.0;
+      for (final label in labels) {
+        painter.text = TextSpan(text: label, style: base.merge(style));
+        painter.layout(maxWidth: width.clamp(1.0, double.infinity));
+        if (painter.height > height) height = painter.height;
+      }
+      return height;
+    }
+
+    final heights = (
+      title: tallest(movies.map((movie) => movie.title), _titleStyle),
+      runtime: tallest(
+        movies.map((movie) => _runtimeText(movie, layout)),
+        _runtimeStyle,
+      ),
+      audience: tallest(
+        movies.where((movie) => movie.audience > 0).map(_audienceText),
+        _audienceStyle,
+      ),
+      nextShow: layout == CinemaLayout.hallBoard
+          ? tallest(['다음 회차 00:00', '예매 마감'], _showStyle)
+          : 0.0,
+    );
+    painter.dispose();
+    return heights;
+  }
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: _panel,
-    borderRadius: BorderRadius.circular(10),
-    clipBehavior: Clip.antiAlias,
-    child: Semantics(
-      button: true,
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AspectRatio(
-              aspectRatio: .84,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  _poster(movie),
-                  Positioned(
-                    top: 8,
-                    left: 8,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: const Color(0xe61b181a),
+  Widget build(BuildContext context) {
+    final board = layout == CinemaLayout.hallBoard;
+    final poster = Stack(
+      fit: StackFit.expand,
+      children: [
+        _poster(movie),
+        Positioned(
+          top: 4,
+          left: 4,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: const Color(0xe61b181a),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+              child: Text(
+                '${movie.rank}',
+                semanticsLabel: '${movie.rank}위',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+    Widget textLine(String value, TextStyle style, double height) =>
+        ConstrainedBox(
+          constraints: BoxConstraints(minHeight: height),
+          child: Text(
+            value,
+            style: Theme.of(context).textTheme.bodyMedium!.merge(style),
+          ),
+        );
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        textLine(movie.title, _titleStyle, textHeights.title),
+        const SizedBox(height: 6),
+        if (board)
+          textLine(
+            nextShow == null ? '예매 마감' : '다음 회차 $nextShow',
+            _showStyle,
+            textHeights.nextShow,
+          ),
+        textLine(
+          _runtimeText(movie, layout),
+          board ? _runtimeStyle.copyWith(color: _dim) : _runtimeStyle,
+          textHeights.runtime,
+        ),
+        if (movie.audience > 0)
+          textLine(_audienceText(movie), _audienceStyle, textHeights.audience)
+        else if (textHeights.audience > 0)
+          SizedBox(height: textHeights.audience),
+      ],
+    );
+    final width = _thumbWidth(layout);
+    return Material(
+      color: _panel,
+      borderRadius: BorderRadius.circular(board ? 0 : 10),
+      clipBehavior: Clip.antiAlias,
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: onTap,
+          child: layout == CinemaLayout.posterWall
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AspectRatio(aspectRatio: .84, child: poster),
+                    Padding(
+                      padding: const EdgeInsets.all(_inset),
+                      child: details,
+                    ),
+                  ],
+                )
+              : Padding(
+                  padding: const EdgeInsets.all(_inset),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ClipRRect(
                         borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
+                        child: SizedBox(
+                          width: width,
+                          height: width * 4 / 3,
+                          child: poster,
                         ),
-                        child: Text(
-                          '${movie.rank}',
-                          semanticsLabel: '${movie.rank}위',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
+                      ),
+                      const SizedBox(width: _inset),
+                      Expanded(child: details),
+                      if (!board)
+                        const Padding(
+                          padding: EdgeInsets.only(left: _inset, top: 3),
+                          child: Icon(
+                            Icons.chevron_right,
+                            color: _gold,
+                            size: _chevron,
                           ),
                         ),
-                      ),
-                    ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    movie.title,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      height: 1.25,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${movie.hall ?? movie.rank}관 · ${movie.runtimeEstimated ? '약 ' : ''}${movie.runtimeMinutes}분',
-                    style: const TextStyle(color: _gold, fontSize: 16),
-                  ),
-                  if (movie.audience > 0)
-                    Text(
-                      '누적 관객 ${(movie.audience / 10000).toStringAsFixed(0)}만 명',
-                      style: const TextStyle(color: _dim, fontSize: 14),
-                    ),
-                ],
-              ),
-            ),
-          ],
+                ),
         ),
+      ),
+    );
+  }
+}
+
+/// 한 관에서 여러 영화를 틀면 같은 관 표제 아래 실제 작품과 다음 회차를 함께 보여 준다.
+class _HallPanel extends StatelessWidget {
+  const _HallPanel({
+    required this.hall,
+    required this.movies,
+    required this.textHeights,
+    required this.now,
+    required this.onPick,
+  });
+  final int hall;
+  final List<Movie> movies;
+  final _MovieTextHeights textHeights;
+  final DateTime now;
+  final ValueChanged<Movie> onPick;
+
+  String? _nextShow(Movie movie) {
+    final times = [
+      for (final show in movie.screenings)
+        if (movie.canBook(show, now)) show.time,
+    ]..sort();
+    return times.firstOrNull;
+  }
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(10),
+    child: ColoredBox(
+      color: _panel,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ColoredBox(
+            color: _wine,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  '$hall관',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          for (final movie in movies)
+            _MovieTile(
+              movie: movie,
+              layout: CinemaLayout.hallBoard,
+              textHeights: textHeights,
+              nextShow: _nextShow(movie),
+              onTap: () => onPick(movie),
+            ),
+        ],
       ),
     ),
   );
@@ -238,83 +425,104 @@ class _ShowtimeTile extends StatelessWidget {
     required this.show,
     required this.freeSeats,
     required this.onTap,
+    required this.horizontal,
   });
   final CinemaScreening show;
   final int freeSeats;
   final VoidCallback? onTap;
+  final bool horizontal;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: onTap == null ? const Color(0xffeeeae6) : Colors.white,
-    shape: RoundedRectangleBorder(
-      side: const BorderSide(color: Color(0xffd9d2cb)),
-      borderRadius: BorderRadius.circular(8),
-    ),
-    clipBehavior: Clip.antiAlias,
-    child: Semantics(
-      button: true,
-      enabled: onTap != null,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                show.time,
-                style: const TextStyle(
-                  color: _theater,
-                  fontSize: 28,
-                  height: 1.1,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                showTimeText(show.time),
-                style: const TextStyle(color: Color(0xff565156), fontSize: 15),
-              ),
-              Text(
-                '${show.endLabel} 종료',
-                style: const TextStyle(color: Color(0xff565156), fontSize: 15),
-              ),
-              const Divider(height: 18),
-              if (onTap != null) ...[
-                Text(
-                  '${show.priceType} 요금',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                ),
-                Text(
-                  '성인 ${won(show.adultPrice)}',
-                  style: const TextStyle(fontSize: 16),
-                ),
-                const SizedBox(height: 4),
-              ],
-              Text(
-                onTap == null ? '예매 마감' : '잔여 $freeSeats석',
-                style: const TextStyle(
-                  color: _wine,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
+  Widget build(BuildContext context) {
+    const small = TextStyle(color: Color(0xff565156), fontSize: 15);
+    final clock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          show.time,
+          style: const TextStyle(
+            color: _theater,
+            fontSize: 28,
+            height: 1.1,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(showTimeText(show.time), style: small),
+        Text('${show.endLabel} 종료', style: small),
+      ],
+    );
+    final fare = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${show.priceType} 요금',
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        Text(
+          '성인 ${won(show.adultPrice)}',
+          style: const TextStyle(fontSize: 16),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          onTap == null ? '예매 마감' : '잔여 $freeSeats석',
+          style: const TextStyle(
+            color: _wine,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+    return Material(
+      color: onTap == null ? const Color(0xffeeeae6) : Colors.white,
+      shape: RoundedRectangleBorder(
+        side: const BorderSide(color: Color(0xffd9d2cb)),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Semantics(
+        button: true,
+        enabled: onTap != null,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                if (horizontal &&
+                    box.maxWidth >=
+                        MediaQuery.textScalerOf(context).scale(210)) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: clock),
+                      const SizedBox(width: 12),
+                      Expanded(child: fare),
+                    ],
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [clock, const Divider(height: 18), fare],
+                );
+              },
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// 카드 너비에 맞춰 열 수를 정하고 긴 제목과 확대 글씨에 맞춰 높이를 늘린다.
 class _CinemaGrid extends StatelessWidget {
   const _CinemaGrid({
-    required this.children,
+    required this.buildCards,
     required this.minWidth,
     required this.maxColumns,
   });
-  final List<Widget> children;
+  final List<Widget> Function(double cardWidth) buildCards;
   final double minWidth;
   final int maxColumns;
 
@@ -328,12 +536,10 @@ class _CinemaGrid extends StatelessWidget {
         maxColumns,
       );
       final width = (box.maxWidth - gap * (count - 1)) / count;
-      return Wrap(
-        spacing: gap,
-        runSpacing: gap,
-        children: [
-          for (final child in children) SizedBox(width: width, child: child),
-        ],
+      return KioskCardGrid(
+        columns: count,
+        gap: gap,
+        children: buildCards(width),
       );
     },
   );
@@ -399,13 +605,16 @@ class _TicketSummary extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _CinemaHeading(booking.movie!.title),
                 const SizedBox(height: 12),
-                line('상영', '$date  ${booking.time} ~ ${booking.screening!.endLabel}'),
+                line(
+                  '상영',
+                  '$date  ${booking.time} ~ ${booking.screening!.endLabel}',
+                ),
                 line('상영관', '$hall · 2D'),
                 line('좌석', booking.seats.join(', ')),
                 line('인원', booking.peopleText),

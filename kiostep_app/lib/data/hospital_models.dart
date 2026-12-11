@@ -1,5 +1,7 @@
 // 병원 키오스크 화면용 모델.
 
+enum HospitalLayout { grouped, tiles, desks }
+
 enum HospitalService {
   reception('진료 접수', '예약 진료 또는 현장 접수', '📝'),
   payment('진료비 수납', '진료비 확인 및 카드 결제', '💳'),
@@ -34,10 +36,15 @@ class Department {
 }
 
 class HospitalVisit {
-  HospitalVisit({required this.service, this.hasReservation = false});
+  HospitalVisit({
+    required this.service,
+    this.hasReservation = false,
+    this.layout = HospitalLayout.grouped,
+  });
 
   final HospitalService service;
   final bool hasReservation;
+  final HospitalLayout layout;
   String birth = ''; // 생년월일 6자리
   String phoneTail = ''; // 휴대폰 뒷자리 4자리
   Department? department;

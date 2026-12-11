@@ -11,6 +11,7 @@ import '../../widgets/number_pad.dart';
 import '../../widgets/korean_guide_text.dart';
 import 'hospital_department_screen.dart';
 import 'hospital_steps.dart';
+import 'hospital_panel.dart';
 
 /// 병원 연습 2단계: 본인 확인 (생년월일 6자리 → 휴대폰 뒷자리 4자리).
 class HospitalIdentifyScreen extends StatefulWidget {
@@ -113,6 +114,7 @@ class _HospitalIdentifyScreenState extends State<HospitalIdentifyScreen> {
       birth: widget.visit.birth,
       phoneTail: widget.visit.phoneTail,
       focusPhone: _onPhone,
+      layout: widget.visit.layout,
     );
     final pad = NumberPad(
       onDigit: (d) {
@@ -133,6 +135,7 @@ class _HospitalIdentifyScreenState extends State<HospitalIdentifyScreen> {
           : '연습 환자의 생년월일 6자리를 눌러 주세요.',
       step: 2,
       service: widget.visit.service,
+      layout: widget.visit.layout,
       onVoice: _onVoice,
       bottom: ElevatedButton(
         onPressed: _done ? _next : null,
@@ -149,12 +152,14 @@ class _HospitalIdentifyScreenState extends State<HospitalIdentifyScreen> {
         LayoutBuilder(
           builder: (context, constraints) {
             final scale = MediaQuery.textScalerOf(context).scale(20) / 20;
-            if (constraints.maxWidth >= 540 * scale) {
+            if (widget.visit.layout != HospitalLayout.tiles &&
+                constraints.maxWidth >= 540 * scale) {
+              final padFirst = widget.visit.layout == HospitalLayout.desks;
               return Row(
                 children: [
-                  Expanded(child: inputs),
+                  Expanded(child: padFirst ? pad : inputs),
                   const SizedBox(width: 20),
-                  Expanded(child: pad),
+                  Expanded(child: padFirst ? inputs : pad),
                 ],
               );
             }
@@ -171,20 +176,21 @@ class _Inputs extends StatelessWidget {
     required this.birth,
     required this.phoneTail,
     required this.focusPhone,
+    required this.layout,
   });
 
   final String birth;
   final String phoneTail;
   final bool focusPhone;
+  final HospitalLayout layout;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return HospitalChoices(
+      minPairWidth: layout == HospitalLayout.tiles ? 405 : null,
+      gap: 16,
       children: [
         _Box(label: '생년월일', value: birth, length: 6, active: !focusPhone),
-        const SizedBox(height: 16),
         _Box(
           label: '휴대폰 뒷자리',
           value: phoneTail,
@@ -216,8 +222,7 @@ class _Box extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(16),
+    return DecoratedBox(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -226,44 +231,47 @@ class _Box extends StatelessWidget {
           width: active ? 3 : 1,
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: theme.textTheme.titleLarge),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              for (var i = 0; i < length; i++)
-                Expanded(
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    height: 56,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(
-                          color: i == value.length && active
-                              ? AppTheme.accent
-                              : Colors.grey,
-                          width: 3,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: theme.textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                for (var i = 0; i < length; i++)
+                  Expanded(
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      height: 56,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            color: i == value.length && active
+                                ? AppTheme.accent
+                                : Colors.grey,
+                            width: 3,
+                          ),
                         ),
                       ),
-                    ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        i < value.length ? (masked ? '●' : value[i]) : '',
-                        style: const TextStyle(
-                          fontSize: 30,
-                          fontWeight: FontWeight.bold,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          i < value.length ? (masked ? '●' : value[i]) : '',
+                          style: const TextStyle(
+                            fontSize: 30,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

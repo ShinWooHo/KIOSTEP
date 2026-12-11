@@ -14,6 +14,7 @@ import '../../widgets/credit_result_box.dart';
 import '../../widgets/mission_result_box.dart';
 import '../../widgets/korean_guide_text.dart';
 import '../../data/mock/mock_hospital_data.dart';
+import 'hospital_panel.dart';
 import 'hospital_steps.dart';
 
 /// 병원 연습 마지막 단계: 업무별 완료 화면 (접수 번호표 / 수납 금액 / 서류 출력).
@@ -105,6 +106,7 @@ class _HospitalDoneScreenState extends State<HospitalDoneScreen> {
       guide: guide,
       step: visit.service.totalSteps,
       service: visit.service,
+      layout: visit.layout,
       track: false,
       onVoice: (heard) async {
         if (!VoiceMatch.hasAny(heard, ['끝', '확인', '처음', '나가'])) return false;
@@ -149,29 +151,38 @@ class _HospitalDoneScreenState extends State<HospitalDoneScreen> {
             textAlign: TextAlign.center,
             style: theme.textTheme.titleLarge,
           ),
-          if (visit.service == HospitalService.payment)
-            _Paper(
-              title: '진료비 계산서·영수증',
-              rows: [
-                ('진료 구분', '내과 외래'),
-                (
-                  '총 진료비',
-                  won(
-                    MockHospitalData.patientAmount +
-                        MockHospitalData.insuranceAmount,
-                  ),
+          HospitalChoices(
+            minPairWidth:
+                visit.layout != HospitalLayout.grouped &&
+                    visit.service == HospitalService.payment
+                ? 610
+                : null,
+            children: [
+              if (visit.service == HospitalService.payment)
+                _Paper(
+                  title: '진료비 계산서·영수증',
+                  rows: [
+                    ('진료 구분', '내과 외래'),
+                    (
+                      '총 진료비',
+                      won(
+                        MockHospitalData.patientAmount +
+                            MockHospitalData.insuranceAmount,
+                      ),
+                    ),
+                    ('보험 부담금', won(MockHospitalData.insuranceAmount)),
+                    ('본인 부담금', won(MockHospitalData.patientAmount)),
+                    ('카드 납부액', won(MockHospitalData.patientAmount)),
+                    ('미납액', won(0)),
+                  ],
+                  footer: '환자 보관용',
                 ),
-                ('보험 부담금', won(MockHospitalData.insuranceAmount)),
-                ('본인 부담금', won(MockHospitalData.patientAmount)),
-                ('카드 납부액', won(MockHospitalData.patientAmount)),
-                ('미납액', won(0)),
-              ],
-              footer: '환자 보관용',
-            ),
-          const _Paper(
-            title: '원외 처방전',
-            rows: [('진료과', '내과'), ('환자', '연습 환자'), ('처방 항목', '연습용 의약품 1종')],
-            footer: '약국 제출용 · 조제 효력 없음',
+              const _Paper(
+                title: '원외 처방전',
+                rows: [('진료과', '내과'), ('환자', '연습 환자'), ('처방 항목', '연습용 의약품 1종')],
+                footer: '약국 제출용 · 조제 효력 없음',
+              ),
+            ],
           ),
         ] else
           Card(
@@ -221,6 +232,7 @@ class _Paper extends StatelessWidget {
     final today = '${date.year}년 ${date.month}월 ${date.day}일';
     return Card(
       color: const Color(0xfffffdf7),
+      margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         side: const BorderSide(color: Color(0xffc8c9bf)),
         borderRadius: BorderRadius.circular(4),
@@ -228,38 +240,48 @@ class _Paper extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('키오스텝 연습병원', style: text.labelLarge),
-            Text(title, style: text.headlineSmall),
-            Text('발행일  $today'),
-            const Divider(thickness: 2),
-            Table(
-              columnWidths: const {
-                0: FlexColumnWidth(1),
-                1: FlexColumnWidth(1.3),
-              },
-              border: const TableBorder(
-                horizontalInside: BorderSide(color: Color(0xffdeded4)),
-              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final (label, value) in rows)
-                  TableRow(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Text(label),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Text(value, textAlign: TextAlign.end),
-                      ),
-                    ],
+                Text('키오스텝 연습병원', style: text.labelLarge),
+                Text(title, style: text.headlineSmall),
+                Text('발행일  $today'),
+                const Divider(thickness: 2),
+                Table(
+                  columnWidths: const {
+                    0: FlexColumnWidth(1),
+                    1: FlexColumnWidth(1.3),
+                  },
+                  border: const TableBorder(
+                    horizontalInside: BorderSide(color: Color(0xffdeded4)),
                   ),
+                  children: [
+                    for (final (label, value) in rows)
+                      TableRow(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Text(label),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Text(value, textAlign: TextAlign.end),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
               ],
             ),
-            const Divider(),
-            Text('연습용 · $footer', textAlign: TextAlign.center),
+            Column(
+              children: [
+                const Divider(),
+                Text('연습용 · $footer', textAlign: TextAlign.center),
+              ],
+            ),
           ],
         ),
       ),

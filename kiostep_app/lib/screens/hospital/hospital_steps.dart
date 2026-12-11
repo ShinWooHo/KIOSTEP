@@ -61,17 +61,60 @@ class HospitalConfirmScreen extends StatelessWidget {
       }
     }
 
+    final summary = [
+      if (service == HospitalService.payment) const _PaymentSummary(),
+      if (service == HospitalService.reception)
+        Text('오늘의 외래 예약 · 1건', style: theme.textTheme.labelLarge),
+      Text(detail, style: theme.textTheme.titleLarge),
+    ];
+    final details = [
+      if (service == HospitalService.reception) ...[
+        ListTile(
+          leading: const Icon(Icons.calendar_month),
+          title: Text('${MockHospitalData.reservedDepartment.name} · 재진'),
+          subtitle: const Text('예약 상태  ·  도착 확인 전'),
+        ),
+        const _DetailRow(label: '진료 장소', value: MockHospitalData.clinicRoom),
+        const KoreanGuideText('도착 확인 후 진료실 앞에서 기다려 주세요.'),
+      ],
+      if (service == HospitalService.payment) ...[
+        _DetailRow(
+          label: '진료일',
+          value: MaterialLocalizations.of(context)
+              .formatCompactDate(DateTime.now()),
+        ),
+        const _DetailRow(label: '진료과', value: '내과 · 외래'),
+        const _DetailRow(label: '원외 처방전', value: '발급 1장'),
+        _DetailRow(
+          label: '총 진료비',
+          value: won(
+            MockHospitalData.patientAmount + MockHospitalData.insuranceAmount,
+          ),
+        ),
+        _DetailRow(
+          label: '보험 부담금',
+          value: won(MockHospitalData.insuranceAmount),
+        ),
+      ],
+    ];
     return HospitalStep(
       title: title,
       guide: guide,
       step: step,
       service: service,
+      layout: visit.layout,
       // "확인", "도착", "결제", "출력"처럼 아래 단추의 말을 하면 누른 것과 같다.
       onVoice: (heard) async {
-        if (!VoiceMatch.hasAny(
-          heard,
-          ['확인', '다음', '도착', '결제', '카드', '출력', '처방전', '맞아'],
-        )) {
+        if (!VoiceMatch.hasAny(heard, [
+          '확인',
+          '다음',
+          '도착',
+          '결제',
+          '카드',
+          '출력',
+          '처방전',
+          '맞아',
+        ])) {
           return false;
         }
         confirm();
@@ -79,40 +122,25 @@ class HospitalConfirmScreen extends StatelessWidget {
       },
       bottom: ElevatedButton(onPressed: confirm, child: Text(action)),
       children: [
-        if (service == HospitalService.payment) const _PaymentSummary(),
-        if (service == HospitalService.reception)
-          Text('오늘의 외래 예약 · 1건', style: theme.textTheme.labelLarge),
-        Text(detail, style: theme.textTheme.titleLarge),
-        if (service == HospitalService.reception) ...[
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.calendar_month),
-            title: Text('${MockHospitalData.reservedDepartment.name} · 재진'),
-            subtitle: const Text('예약 상태  ·  도착 확인 전'),
+        if (visit.layout == HospitalLayout.grouped || details.isEmpty) ...[
+          ...summary,
+          if (details.isNotEmpty) const Divider(),
+          ...details,
+        ] else
+          HospitalChoices(
+            minPairWidth: 540,
+            gap: 16,
+            children: [
+              // 수납 창구는 명세를 읽은 뒤 납부할 금액을 확인한다.
+              if (visit.layout == HospitalLayout.desks &&
+                  service == HospitalService.payment)
+                HospitalChoices(minPairWidth: null, children: details),
+              HospitalChoices(minPairWidth: null, children: summary),
+              if (visit.layout != HospitalLayout.desks ||
+                  service != HospitalService.payment)
+                HospitalChoices(minPairWidth: null, children: details),
+            ],
           ),
-          const _DetailRow(label: '진료 장소', value: MockHospitalData.clinicRoom),
-          const KoreanGuideText('도착 확인 후 진료실 앞에서 기다려 주세요.'),
-        ],
-        if (service == HospitalService.payment) ...[
-          const Divider(),
-          _DetailRow(
-            label: '진료일',
-            value: MaterialLocalizations.of(context)
-                .formatCompactDate(DateTime.now()),
-          ),
-          const _DetailRow(label: '진료과', value: '내과 · 외래'),
-          const _DetailRow(label: '원외 처방전', value: '발급 1장'),
-          _DetailRow(
-            label: '총 진료비',
-            value: won(
-              MockHospitalData.patientAmount + MockHospitalData.insuranceAmount,
-            ),
-          ),
-          _DetailRow(
-            label: '보험 부담금',
-            value: won(MockHospitalData.insuranceAmount),
-          ),
-        ],
       ],
     );
   }
@@ -235,6 +263,7 @@ class _HospitalCardScreenState extends State<_HospitalCardScreen> {
           : '연습 카드를 잡고 아래 투입구로 밀어 주세요.',
       step: 4,
       service: widget.visit.service,
+      layout: widget.visit.layout,
       onVoice: _onVoice,
       bottom: inserted
           ? ElevatedButton(
@@ -246,87 +275,106 @@ class _HospitalCardScreenState extends State<_HospitalCardScreen> {
               child: const Text('버튼으로 카드 넣기'),
             ),
       children: [
-        const _PaymentSummary(),
-        const _DetailRow(label: '결제 조건', value: '신용카드 일시불'),
-        SizedBox(
-          height: 245,
-          child: Stack(
-            alignment: Alignment.topCenter,
-            children: [
-              AnimatedPositioned(
-                top: offset,
-                duration: dragging
-                    ? Duration.zero
-                    : const Duration(milliseconds: 220),
-                child: GestureDetector(
-                  key: const ValueKey('hospital-payment-card'),
-                  onVerticalDragStart: inserted
-                      ? null
-                      : (_) => setState(() => dragging = true),
-                  onVerticalDragUpdate: inserted
-                      ? null
-                      : (event) => setState(() {
-                          offset = (offset + event.delta.dy).clamp(0.0, travel);
-                        }),
-                  onVerticalDragEnd: inserted
-                      ? null
-                      : (_) => settle(offset >= travel * 0.75),
-                  onVerticalDragCancel: inserted ? null : () => settle(false),
-                  child: Container(
-                    width: 152,
-                    height: 102,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xff11594f),
-                      image: const DecorationImage(
-                        image: AssetImage('assets/hospital/practice_card.jpg'),
-                        fit: BoxFit.cover,
-                      ),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '연습 카드',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
+        HospitalChoices(
+          minPairWidth: widget.visit.layout == HospitalLayout.desks
+              ? 510
+              : null,
+          children: [
+            const HospitalChoices(
+              minPairWidth: null,
+              children: [
+                _PaymentSummary(),
+                _DetailRow(label: '결제 조건', value: '신용카드 일시불'),
+              ],
+            ),
+            SizedBox(
+              height: 245,
+              child: Stack(
+                alignment: Alignment.topCenter,
+                children: [
+                  AnimatedPositioned(
+                    top: offset,
+                    duration: dragging
+                        ? Duration.zero
+                        : const Duration(milliseconds: 220),
+                    child: GestureDetector(
+                      key: const ValueKey('hospital-payment-card'),
+                      onVerticalDragStart: inserted
+                          ? null
+                          : (_) => setState(() => dragging = true),
+                      onVerticalDragUpdate: inserted
+                          ? null
+                          : (event) => setState(() {
+                              offset = (offset + event.delta.dy).clamp(
+                                0.0,
+                                travel,
+                              );
+                            }),
+                      onVerticalDragEnd: inserted
+                          ? null
+                          : (_) => settle(offset >= travel * 0.75),
+                      onVerticalDragCancel: inserted
+                          ? null
+                          : () => settle(false),
+                      child: Container(
+                        width: 152,
+                        height: 102,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xff11594f),
+                          image: const DecorationImage(
+                            image: AssetImage(
+                              'assets/hospital/practice_card.jpg',
+                            ),
+                            fit: BoxFit.cover,
                           ),
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                      ],
+                        child: const Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '연습 카드',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-              Positioned(
-                top: 145,
-                child: Container(
-                  width: 220,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xff243646),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    children: [
-                      Container(
-                        height: 8,
-                        color: inserted
-                            ? Colors.lightGreenAccent
-                            : Colors.black,
+                  Positioned(
+                    top: 145,
+                    child: Container(
+                      width: 220,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xff243646),
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        inserted ? '승인 완료' : '카드 투입구',
-                        style: const TextStyle(color: Colors.white),
+                      child: Column(
+                        children: [
+                          Container(
+                            height: 8,
+                            color: inserted
+                                ? Colors.lightGreenAccent
+                                : Colors.black,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            inserted ? '승인 완료' : '카드 투입구',
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ],
     );
@@ -341,6 +389,7 @@ class HospitalStep extends StatelessWidget {
     required this.guide,
     required this.step,
     required this.service,
+    required this.layout,
     required this.children,
     this.bottom,
     this.onVoice,
@@ -351,6 +400,7 @@ class HospitalStep extends StatelessWidget {
   final String guide;
   final int step;
   final HospitalService service;
+  final HospitalLayout layout;
   final List<Widget> children;
   final Widget? bottom;
 
@@ -373,6 +423,30 @@ class HospitalStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final progress = Text(
+      '외래 무인창구 · $step/${service.totalSteps}단계',
+      style: Theme.of(context).textTheme.labelLarge,
+    );
+    final heading = Semantics(
+      header: true,
+      child: Text(title, style: Theme.of(context).textTheme.headlineSmall),
+    );
+    final header = switch (layout) {
+      HospitalLayout.grouped => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [progress, heading],
+      ),
+      HospitalLayout.tiles => Column(
+        children: [heading, const SizedBox(height: 4), progress],
+      ),
+      HospitalLayout.desks => Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        runSpacing: 4,
+        children: [heading, progress],
+      ),
+    };
     return KioskScaffold(
       title: title,
       brand: '연습병원',
@@ -388,11 +462,7 @@ class HospitalStep extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              '외래 무인창구 · $step/${service.totalSteps}단계',
-              style: Theme.of(context).textTheme.labelLarge,
-            ),
-            Text(title, style: Theme.of(context).textTheme.headlineSmall),
+            header,
             const Divider(height: 24),
             for (var index = 0; index < children.length; index++) ...[
               if (index > 0) const SizedBox(height: 12),

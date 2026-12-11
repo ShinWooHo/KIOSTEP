@@ -8,6 +8,7 @@ import '../../data/mock/mock_hospital_data.dart';
 import '../../widgets/big_choice_button.dart';
 import 'hospital_done_screen.dart';
 import 'hospital_steps.dart';
+import 'hospital_panel.dart';
 
 class HospitalDepartmentScreen extends StatefulWidget {
   const HospitalDepartmentScreen({super.key, required this.visit});
@@ -64,21 +65,125 @@ class _HospitalDepartmentScreenState extends State<HospitalDepartmentScreen> {
       guide: '접수할 진료과를 골라 주세요.',
       step: 3,
       service: visit.service,
+      layout: visit.layout,
       onVoice: _onVoice,
       bottom: ElevatedButton(
         onPressed: visit.department == null ? null : _submit,
         child: const Text('접수하기'),
       ),
       children: [
-        for (final department in MockHospitalData.departments)
-          BigChoiceButton(
-            leading: department.emoji,
-            label: department.name,
-            subtitle: department.hint,
-            selected: visit.department == department,
-            onTap: () => _pick(department),
-          ),
+        HospitalChoices(
+          minPairWidth: visit.layout == HospitalLayout.tiles ? 320 : null,
+          children: [
+            for (final department in MockHospitalData.departments)
+              if (visit.layout == HospitalLayout.grouped)
+                BigChoiceButton(
+                  leading: department.emoji,
+                  label: department.name,
+                  subtitle: department.hint,
+                  selected: visit.department == department,
+                  onTap: () => _pick(department),
+                )
+              else
+                _DepartmentChoice(
+                  department: department,
+                  selected: visit.department == department,
+                  tile: visit.layout == HospitalLayout.tiles,
+                  onTap: () => _pick(department),
+                ),
+          ],
+        ),
       ],
+    );
+  }
+}
+
+class _DepartmentChoice extends StatelessWidget {
+  const _DepartmentChoice({
+    required this.department,
+    required this.selected,
+    required this.tile,
+    required this.onTap,
+  });
+  final Department department;
+  final bool selected, tile;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final name = Text(
+      department.name,
+      textAlign: tile ? TextAlign.center : TextAlign.start,
+      style: Theme.of(context).textTheme.titleLarge,
+    );
+    final hint = department.hint;
+    final description = Column(
+      crossAxisAlignment: tile
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
+      children: [
+        name,
+        if (hint != null) ...[
+          const SizedBox(height: 4),
+          Text(hint, textAlign: tile ? TextAlign.center : TextAlign.start),
+        ],
+      ],
+    );
+    final icon = Text(department.emoji, style: const TextStyle(fontSize: 28));
+    final selection = Icon(
+      selected ? Icons.check_circle : Icons.radio_button_unchecked,
+      color: selected ? colors.primary : colors.outline,
+      size: 24,
+    );
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? colors.primaryContainer : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: selected ? colors.primary : colors.outline,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            child: tile
+                ? Column(
+                    children: [
+                      Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Center(child: icon),
+                          Positioned(
+                            top: 0,
+                            bottom: 0,
+                            right: 0,
+                            child: Center(child: selection),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      description,
+                    ],
+                  )
+                : Row(
+                    children: [
+                      icon,
+                      const SizedBox(width: 14),
+                      Expanded(child: description),
+                      const SizedBox(width: 8),
+                      selection,
+                    ],
+                  ),
+          ),
+        ),
+      ),
     );
   }
 }

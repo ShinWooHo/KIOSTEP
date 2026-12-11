@@ -4,13 +4,24 @@ import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/format.dart';
+import '../../core/kiosk_layout_picker.dart';
 import '../../core/voice_match.dart';
 import '../../data/extra_missions.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
+import '../../widgets/kiosk_card_grid.dart';
 import '../../widgets/step_kiosk.dart';
 
 part 'cinema_widgets.dart';
+
+enum CinemaLayout {
+  posterWall('영화 포스터를 골라 주세요.'),
+  filmList('목록에서 영화를 골라 주세요.'),
+  hallBoard('상영관별로 영화를 골라 주세요.');
+
+  const CinemaLayout(this.movieGuide);
+  final String movieGuide;
+}
 
 /// 영화관 무인 발권기 연습.
 ///
@@ -18,17 +29,20 @@ part 'cinema_widgets.dart';
 /// 다른 업종과 다른 점은 요금 종류(일반·청소년·경로 우대)를 사람마다 나눠 고르는 것과,
 /// 좌석 배치도에서 사람 수만큼 자리를 직접 골라야 하는 것이다.
 class CinemaKiosk extends StatefulWidget {
-  const CinemaKiosk({super.key, this.repository, this.now});
+  const CinemaKiosk({super.key, this.repository, this.now, this.layout});
 
   /// 테스트에서 가짜 서버를 넣을 때 쓴다.
   final MissionRepository? repository;
   final DateTime Function()? now;
+  final CinemaLayout? layout;
 
   @override
   State<CinemaKiosk> createState() => _CinemaKioskState();
 }
 
 class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
+  static final _layouts = KioskLayoutPicker(CinemaLayout.values);
+  late final CinemaLayout _layout;
   static const _labels = ['영화', '시간', '인원', '좌석', '결제'];
 
   /// 좌석 배치: A~F 여섯 줄, 한 줄에 여덟 자리(가운데에 통로).
@@ -66,6 +80,7 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
   @override
   void initState() {
     super.initState();
+    _layout = widget.layout ?? _layouts.next();
     _load();
   }
 
@@ -422,7 +437,7 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
       Center(child: Text(_missionNotice)),
       ElevatedButton(onPressed: leave, child: const Text('미션 선택으로 돌아가기')),
     ),
-    0 => ('보실 영화의 포스터를 눌러 주세요.', _movieBody(), null),
+    0 => (_layout.movieGuide, _movieBody(), null),
     1 => ('원하는 상영 시각을 골라 주세요.', _timeBody(), null),
     2 => (
       '요금별로 관람 인원을 골라 주세요.',
@@ -502,7 +517,7 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
                     const _CinemaHeading('상영작 선택', dark: true),
                     const SizedBox(height: 5),
                     const Text(
-                      '시간표와 요금은 예매 연습용이에요.',
+                      '연습용 시간표와 요금',
                       style: TextStyle(color: Colors.white, fontSize: 16),
                     ),
                   ],
@@ -512,13 +527,9 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
           ),
         ),
         const SizedBox(height: 16),
-        _CinemaGrid(
-          minWidth: 110,
-          maxColumns: 5,
-          children: [
-            for (final movie in movies)
-              _MovieTile(movie: movie, onTap: () => _pickMovie(movie)),
-          ],
+        KeyedSubtree(
+          key: ValueKey(_layout),
+          child: _movieChoices(movies),
         ),
         const SizedBox(height: 16),
         if (movies.any((m) => m.fromPublicData)) ...[
@@ -537,6 +548,50 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
     );
   }
 
+  Widget _movieChoices(List<Movie> movies) {
+    if (_layout != CinemaLayout.hallBoard) {
+      return _CinemaGrid(
+        minWidth: 140,
+        maxColumns: _layout == CinemaLayout.posterWall ? 5 : 1,
+        buildCards: (width) {
+          final heights = _MovieTile.measureText(context, movies, _layout, width);
+          return [
+            for (final movie in movies)
+              _MovieTile(
+                movie: movie,
+                layout: _layout,
+                textHeights: heights,
+                onTap: () => _pickMovie(movie),
+              ),
+          ];
+        },
+      );
+    }
+    final halls = <int, List<Movie>>{};
+    for (final movie in movies) {
+      (halls[movie.hall ?? movie.rank] ??= []).add(movie);
+    }
+    final numbers = halls.keys.toList()..sort();
+    final now = _now;
+    return _CinemaGrid(
+      minWidth: 250,
+      maxColumns: 3,
+      buildCards: (width) {
+        final heights = _MovieTile.measureText(context, movies, _layout, width);
+        return [
+          for (final hall in numbers)
+            _HallPanel(
+              hall: hall,
+              movies: halls[hall]!,
+              textHeights: heights,
+              now: now,
+              onPick: _pickMovie,
+            ),
+        ];
+      },
+    );
+  }
+
   Widget _screening() => _ScreeningHeader(
     movie: _b.movie!,
     detail: '$_date  ${_b.time} ~ ${_b.screening!.endLabel}\n'
@@ -549,7 +604,7 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
       const SizedBox(height: 20),
       const _CinemaHeading('상영시간표'),
       const SizedBox(height: 6),
-      const Text('표시된 시간과 요금은 연습용이에요. 실제 결제되지 않아요.'),
+      const Text('연습용 시간표예요. 실제 결제는 진행되지 않아요.'),
       if (!_b.movie!.screenings.any((show) => _b.movie!.canBook(show, _now))) ...[
         const Padding(
           padding: EdgeInsets.only(top: 12),
@@ -562,22 +617,62 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
           child: Text(_timeNotice!, style: const TextStyle(color: _wine)),
         ),
       const SizedBox(height: 12),
-      _CinemaGrid(
-        minWidth: 144,
-        maxColumns: 4,
-        children: [
-          for (final show in _b.movie!.screenings)
-            _ShowtimeTile(
-              show: show,
-              freeSeats: _allSeats
-                  .where((seat) => !_sold(seat, time: show.time))
-                  .length,
-              onTap: _b.movie!.canBook(show, _now) ? () => _pickTime(show) : null,
-            ),
-        ],
-      ),
+      _showtimeChoices(),
     ],
   );
+
+  Widget _showtimeChoices() {
+    final movie = _b.movie!;
+    final seats = _allSeats;
+    final now = _now;
+    Widget tiles(List<CinemaScreening> shows) => _CinemaGrid(
+      minWidth: 144,
+      maxColumns: _layout == CinemaLayout.filmList ? 1 : 4,
+      buildCards: (_) => [
+        for (final show in shows)
+          _ShowtimeTile(
+            show: show,
+            horizontal: _layout == CinemaLayout.filmList,
+            freeSeats: seats
+                .where((seat) => !_sold(seat, time: show.time))
+                .length,
+            onTap: movie.canBook(show, now) ? () => _pickTime(show) : null,
+          ),
+      ],
+    );
+    if (_layout != CinemaLayout.hallBoard) return tiles(movie.screenings);
+    final periods = <String, List<CinemaScreening>>{};
+    final shows = movie.screenings.toList()
+      ..sort((a, b) => a.time.compareTo(b.time));
+    for (final show in shows) {
+      final period = switch (int.parse(show.time.substring(0, 2))) {
+        < 12 => '오전',
+        < 18 => '오후',
+        _ => '저녁',
+      };
+      (periods[period] ??= []).add(show);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        for (final period in periods.entries) ...[
+          Semantics(
+            header: true,
+            child: Text(
+              period.key,
+              style: const TextStyle(
+                color: _wine,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          tiles(period.value),
+        ],
+      ],
+    );
+  }
 
   Widget _peopleBody() {
     final show = _b.screening!;
@@ -648,13 +743,21 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
         style: const TextStyle(color: _dim, fontSize: 17),
       ),
       const SizedBox(height: 16),
+      if (_layout == CinemaLayout.hallBoard) ...[
+        ..._seatControls(),
+        const SizedBox(height: 16),
+      ],
+      if (_layout == CinemaLayout.filmList) ...[
+        _seatLegend(),
+        const SizedBox(height: 12),
+      ],
       const _AuditoriumScreen(),
       const SizedBox(height: 14),
       for (final row in _rows)
         Row(
           children: [
             SizedBox(
-              width: 20,
+              width: 16,
               child: Text(
                 row,
                 style: const TextStyle(
@@ -676,46 +779,58 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
                 ),
               ),
             ],
+            // 행 글자 너비만큼 오른쪽 여백을 두어 통로와 스크린의 중심을 맞춘다.
+            const SizedBox(width: 16),
           ],
         ),
-      const SizedBox(height: 12),
-      const Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 14,
-        runSpacing: 4,
-        children: [
-          _SeatKey(_SeatButton.available, '선택 가능'),
-          _SeatKey(_gold, '선택한 좌석'),
-          _SeatKey(_SeatButton.occupied, '판매 완료', sold: true),
-        ],
-      ),
-      const SizedBox(height: 18),
-      Text(
-        '선택 좌석  ${_b.seats.length} / ${_b.people}',
-        style: const TextStyle(
-          color: Colors.white,
-          fontWeight: FontWeight.w700,
-          fontSize: 19,
-        ),
-      ),
-      if (_b.seats.isNotEmpty)
-        Text(
-          _b.seats.join('  ·  '),
-          style: const TextStyle(color: _gold, fontSize: 17),
-        ),
-      const SizedBox(height: 12),
-      OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(52),
-          foregroundColor: Colors.white,
-          side: const BorderSide(color: _dim),
-        ),
-        onPressed: _autoSeats,
-        icon: const Icon(Icons.event_seat_outlined),
-        label: const Text('알아서 골라 주기'),
-      ),
+      if (_layout != CinemaLayout.filmList) ...[
+        const SizedBox(height: 12),
+        _seatLegend(),
+      ],
+      if (_layout != CinemaLayout.hallBoard) ...[
+        const SizedBox(height: 18),
+        ..._seatControls(),
+      ],
     ],
   );
+
+  Widget _seatLegend() => const Wrap(
+    alignment: WrapAlignment.center,
+    spacing: 14,
+    runSpacing: 4,
+    children: [
+      _SeatKey(_SeatButton.available, '선택 가능'),
+      _SeatKey(_gold, '선택한 좌석'),
+      _SeatKey(_SeatButton.occupied, '판매 완료', sold: true),
+    ],
+  );
+
+  List<Widget> _seatControls() => [
+    Text(
+      '선택 좌석  ${_b.seats.length} / ${_b.people}',
+      style: const TextStyle(
+        color: Colors.white,
+        fontWeight: FontWeight.w700,
+        fontSize: 19,
+      ),
+    ),
+    if (_b.seats.isNotEmpty)
+      Text(
+        _b.seats.join('  ·  '),
+        style: const TextStyle(color: _gold, fontSize: 17),
+      ),
+    const SizedBox(height: 12),
+    OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(52),
+        foregroundColor: Colors.white,
+        side: const BorderSide(color: _dim),
+      ),
+      onPressed: _autoSeats,
+      icon: const Icon(Icons.event_seat_outlined),
+      label: const Text('알아서 골라 주기'),
+    ),
+  ];
 
   Widget _payBody() => _CinemaPage(
     width: 560,
