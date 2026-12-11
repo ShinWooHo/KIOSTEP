@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
+import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -128,6 +129,22 @@ class CreditServiceTest {
         MissionResultResponse res = solve(id, missionGenerator.generateCafe("mega", id, true));
 
         assertThat(res.success()).isTrue(); // 미션 기록은 그대로 남는다
+        assertThat(res.credit()).isEqualTo("NOT_VERIFIED");
+        assertThat(balance(id)).isZero();
+    }
+
+    @Test
+    void F_CR02_실제_나이가_50세_아래면_나이_확인이_돼_있어도_크레딧을_못_받는다() {
+        // 예전 기준으로 나이 확인을 받아 둔 40대 회원.
+        int birthYear = java.time.Year.now().getValue() - 45;
+        Long id = memberService.signup(new SignupRequest("credit-young45", "pw1234", "사십대", birthYear)).memberId();
+        Member m = memberRepository.findById(id).orElseThrow();
+        m.confirmAge();
+        memberRepository.save(m);
+
+        MissionResultResponse res = solve(id, missionGenerator.generateCafe("mega", id, true));
+
+        assertThat(res.success()).isTrue();
         assertThat(res.credit()).isEqualTo("NOT_VERIFIED");
         assertThat(balance(id)).isZero();
     }
@@ -334,6 +351,10 @@ class CreditServiceTest {
     }
 
     @Test
+    @Sql(statements = """
+            insert into cinema_movie (snapshot_date, rank_no, title, open_date, audience, poster_url)
+            values ('2026-11-10', 1, '미션 검증 영화', '2026-11-01', 300, 'https://image.tmdb.org/t/p/w500/test.jpg');
+            """)
     void F_CR02_패스트푸드_영화관_공항_오늘의_미션도_정답대로_하면_크레딧을_받는다() {
         Long fast = member("credit20", 0);
         Long cinema = member("credit21", 0);
@@ -343,7 +364,7 @@ class CreditServiceTest {
         GeneratedMissionResponse c = extraMissionGenerator.generateCinema(cinema, true);
         GeneratedMissionResponse a = extraMissionGenerator.generateAirport(airport, true);
         assertThat(List.of(f.credit(), c.credit(), a.credit())).containsOnly(100);
-        // 공공데이터 인증키가 없는 테스트에서는 서버에 넣어 둔 영화·출발편으로 미션을 만든다.
+        // 영화 미션은 외부 API 없이 테스트 DB의 작품으로 만든다.
         assertThat(c.extra().texts()).isNotEmpty();
         assertThat(a.goal()).contains("체크인");
 

@@ -6,6 +6,7 @@ import com.example.kiostep.credit.domain.ShopProduct;
 import com.example.kiostep.credit.dto.CreditResponse;
 import com.example.kiostep.credit.dto.ShopDtos;
 import com.example.kiostep.credit.repository.CreditEntryRepository;
+import com.example.kiostep.face.service.FaceAgeService;
 import com.example.kiostep.member.domain.Member;
 import com.example.kiostep.member.repository.MemberRepository;
 import java.time.LocalDate;
@@ -41,15 +42,18 @@ public class CreditService {
     private final MemberRepository memberRepository;
     private final int dailyMissionCredit;
     private final int verifyValidDays;
+    private final int creditMinAge;
 
     public CreditService(CreditEntryRepository creditEntryRepository,
                          MemberRepository memberRepository,
                          @Value("${credit.daily-mission:100}") int dailyMissionCredit,
-                         @Value("${face.verify-valid-days:7}") int verifyValidDays) {
+                         @Value("${face.verify-valid-days:7}") int verifyValidDays,
+                         @Value("${face.credit-min-age:50}") int creditMinAge) {
         this.creditEntryRepository = creditEntryRepository;
         this.memberRepository = memberRepository;
         this.dailyMissionCredit = dailyMissionCredit;
         this.verifyValidDays = verifyValidDays;
+        this.creditMinAge = creditMinAge;
     }
 
     /** 오늘의 미션 한 번에 주는 크레딧. */
@@ -81,7 +85,11 @@ public class CreditService {
                 memberId, CreditType.MISSION, startOfToday)) {
             return Reward.ALREADY_TODAY;
         }
-        if (!member.isAgeValid(LocalDateTime.now(), verifyValidDays)) {
+        // 크레딧은 출생연도로 센 실제 나이가 50세 이상인 회원만 쌓는다.
+        // (예전 기준으로 나이 확인을 받은 더 어린 회원도 여기서 막는다.)
+        Integer realAge = FaceAgeService.realAge(member.getBirthYear());
+        if (realAge == null || realAge < creditMinAge
+                || !member.isAgeValid(LocalDateTime.now(), verifyValidDays)) {
             return Reward.NOT_VERIFIED;
         }
         creditEntryRepository.save(new CreditEntry(
