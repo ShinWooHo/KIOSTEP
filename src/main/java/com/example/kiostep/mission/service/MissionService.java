@@ -142,6 +142,7 @@ public class MissionService {
                 && want.seniors() == ticket.seniors()
                 && (want.kind() == null || want.kind().equals(ticket.kind()))
                 && (want.departBeforeHour() == null || ticket.departHour() < want.departBeforeHour())
+                && (want.departFromHour() == null || ticket.departHour() >= want.departFromHour())
                 && (want.departTime() == null || leavesAt(want.departTime(), ticket));
     }
 

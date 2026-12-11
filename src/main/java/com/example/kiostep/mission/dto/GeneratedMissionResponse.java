@@ -104,6 +104,7 @@ public record GeneratedMissionResponse(
      * @param texts            화면에 한 줄씩 보여 줄 글(예: "부산에서 대전 가는 표", "내일 출발", "경로 2명")
      * @param departure        출발역 이름. 앱은 이 역을 '지금 계신 곳'으로 보여 준다
      * @param departTime       타야 하는 열차가 떠나는 시각("09:12"). 시각을 정하지 않았으면 null
+     * @param departFromHour   이 시각(시)이나 그 뒤에 떠나는 열차여야 한다(12면 낮 12시 정각부터). 아무 때나 괜찮으면 null
      */
     public record Train(
             String arrival,
@@ -115,6 +116,7 @@ public record GeneratedMissionResponse(
             Integer departBeforeHour,
             List<String> texts,
             String departure,
-            String departTime
+            String departTime,
+            Integer departFromHour
     ) {}
 }

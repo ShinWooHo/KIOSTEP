@@ -27,10 +27,11 @@ import org.springframework.stereotype.Service;
  * AI에게는 기차를 타러 오게 된 '상황' 한 문장만 맡긴다.
  * 지시문과 한 줄 글은 정답에서 그대로 만들기 때문에, 화면의 지시문과 채점 기준이 어긋나지 않는다.
  * 출발역과 도착역은 [ROUTES]에서 함께 고른다. 날마다 오전 11시 전에도 빠른 열차(KTX)가 다니는 구간이다.
- * 떠나는 시각은 모든 미션이 "낮 12시 전"으로 같다([DEPART_BEFORE_HOUR]). 몇 시 몇 분 열차라고 정하지 않는다.
- * 열차 종류는 저장해 둔 실제 시간표를 보고, 그날 그 구간에 낮 12시 전에 떠나며 자리가 남은 열차가 있는
- * 종류(빠른/보통)로 정한다. 앱의 열차 목록도 같은 시간표를 보여 주므로 고를 열차가 목록에 꼭 있다.
- * 시간표가 없을 때(가져오기 전)는 예전처럼 어려움 단계에만 "빠른 열차" 조건을 건다.
+ * 떠나는 시각은 미션마다 "낮 12시 전" 아니면 "낮 12시 이후" 둘 중 하나다([NOON_HOUR]).
+ * 몇 시 몇 분 열차라고 정하지 않는다. 낮 12시 정각에 떠나는 열차는 "이후" 쪽이다.
+ * 어느 쪽으로 낼지와 열차 종류는 저장해 둔 실제 시간표를 보고, 그날 그 구간에 그때 떠나며 자리가 남은
+ * 열차가 있는 것으로만 정한다. 앱의 열차 목록도 같은 시간표를 보여 주므로 고를 열차가 목록에 꼭 있다.
+ * 시간표가 없을 때(가져오기 전)는 전/이후를 반반으로 내고, 예전처럼 어려움 단계에만 "빠른 열차" 조건을 건다.
  * 만든 미션은 정답과 함께 남겨 두어, 크레딧이 걸린 오늘의 미션을 서버가 다시 채점할 수 있게 한다(F-CR02).
  */
 @Service
@@ -54,8 +55,14 @@ public class TrainMissionGenerator {
             new Route("동대구", "서울"), new Route("동대구", "대전"), new Route("동대구", "부산"),
             new Route("부산", "서울"), new Route("부산", "대전"), new Route("부산", "동대구"));
 
-    /** 모든 기차 미션은 이 시(時)보다 먼저 떠나는 열차를 사야 한다. 12면 11시 59분 열차까지 된다. */
-    public static final int DEPART_BEFORE_HOUR = 12;
+    /**
+     * 기차 미션이 떠나는 때를 나누는 시(時). 미션은 "이 시각 전에 떠나는 열차"(11시 59분까지)이거나
+     * "이 시각 이후에 떠나는 열차"(12시 정각부터)다.
+     */
+    public static final int NOON_HOUR = 12;
+
+    /** 시간표를 보고 정한 것: 열차 종류("fast" | "normal")와 낮 12시 전인지. */
+    private record Pick(String kind, boolean beforeNoon) {}
 
     /** 소재: (AI에게 줄 낱말, AI가 실패했을 때 쓸 상황 문장) */
     private record Theme(String topic, String situation) {}
@@ -142,35 +149,40 @@ public class TrainMissionGenerator {
         LocalDate day = LocalDate.now().plusDays(dayOffset);
         int people = party.adults() + party.children() + party.seniors();
 
-        // 구간을 무작위 차례로 보면서, 낮 12시 전에 떠나고 자리가 남은 열차가 있는 첫 구간을 쓴다.
-        // 열차 종류도 그런 열차가 있는 종류로 정한다.
+        // 구간을 무작위 차례로 보면서, 시간표에 미션으로 낼 수 있는 열차가 있는 첫 구간을 쓴다.
+        // 낮 12시 전/이후와 열차 종류도 그런 열차가 있는 것으로 정한다.
         List<Route> routes = new ArrayList<>(ROUTES);
         Collections.shuffle(routes, random);
         Route route = routes.get(0);
-        // 시간표가 없으면 예전처럼 어려움 단계에만 빠른 열차 조건을 건다.
+        // 시간표가 없으면 전/이후를 반반으로 내고, 예전처럼 어려움 단계에만 빠른 열차 조건을 건다.
         String kind = level == Level.HARD ? "fast" : null;
+        boolean beforeNoon = random.nextBoolean();
         for (Route candidate : routes) {
-            Optional<String> morningKind = pickKind(candidate, day, people, random);
-            if (morningKind.isPresent()) {
+            Optional<Pick> pick = pick(candidate, day, people, random);
+            if (pick.isPresent()) {
                 route = candidate;
-                kind = morningKind.get();
+                kind = pick.get().kind();
+                beforeNoon = pick.get().beforeNoon();
                 break;
             }
         }
         String departure = route.departure();
         String arrival = route.arrival();
-        // 떠나는 시각은 늘 "낮 12시 전"이다. 몇 시 몇 분 열차라고 정하지 않는다.
-        Integer departBeforeHour = DEPART_BEFORE_HOUR;
+        // 떠나는 때는 "낮 12시 전" 아니면 "낮 12시 이후"다. 몇 시 몇 분 열차라고 정하지 않는다.
+        Integer departBeforeHour = beforeNoon ? NOON_HOUR : null;
+        Integer departFromHour = beforeNoon ? null : NOON_HOUR;
         String departTime = null;
         boolean fast = "fast".equals(kind);
         String kindLabel = kind == null ? null : (fast ? "빠른 열차" : "보통 열차");
 
         String when = dayOffset == 1 ? "내일" : "모레";
         String peopleLabel = peopleText(party);
-        String hour = hourText(departBeforeHour);
+        String hour = hourText(NOON_HOUR);
+        // 예: "낮 12시 전", "낮 12시 이후"
+        String leaves = hour + (beforeNoon ? " 전" : " 이후");
 
         // 지시문과 한 줄 글. 정답에서 그대로 만든다.
-        String goal = when + " " + departure + "에서 " + arrival + " 가는 " + hour + " 전에 떠나는 "
+        String goal = when + " " + departure + "에서 " + arrival + " 가는 " + leaves + "에 떠나는 "
                 + (kindLabel == null ? "기차표를 " : kindLabel + " 표를 ")
                 + peopleLabel + "으로 사세요.";
 
@@ -181,7 +193,7 @@ public class TrainMissionGenerator {
         if (kindLabel != null) {
             texts.add(kindLabel);
         }
-        texts.add(hour + " 전에 출발");
+        texts.add(leaves + "에 출발");
 
         List<String> hints = new ArrayList<>();
         hints.add("처음 화면에서 지금 계신 곳이 " + departure + "역인지 보고 \"승차권 사기\"를 누르세요.");
@@ -194,8 +206,11 @@ public class TrainMissionGenerator {
         if (kindLabel != null) {
             hints.add("열차 종류에서 \"" + kindLabel + "\"를 고르세요.");
         }
-        hints.add("열차 목록에서 출발 시각을 보고 " + hour + " 전에 떠나는 열차를 고르세요. "
-                + hour + " 정각이나 그 뒤에 떠나는 열차는 안 돼요.");
+        hints.add(beforeNoon
+                ? "열차 목록에서 출발 시각을 보고 " + hour + " 전에 떠나는 열차를 고르세요. "
+                        + hour + " 정각이나 그 뒤에 떠나는 열차는 안 돼요."
+                : "열차 목록에서 출발 시각을 보고 " + hour + " 이후에 떠나는 열차를 고르세요. "
+                        + hour + " 전에 떠나는 열차는 안 돼요. 안 보이면 \"다음 열차\"를 누르세요.");
 
         String title = when + " " + departure + "에서 " + arrival
                 + (kindLabel == null ? " 가는 표" : " 가는 " + kindLabel);
@@ -213,7 +228,7 @@ public class TrainMissionGenerator {
                 id, member, level.timeLimitSec,
                 new GeneratedMission.TrainAnswer(
                         arrival, dayOffset, party.adults(), party.children(), party.seniors(),
-                        kind, departBeforeHour, departure, departTime),
+                        kind, departBeforeHour, departure, departTime, departFromHour),
                 rewarded));
         return new GeneratedMissionResponse(
                 id, "train", null, null, title, situation, goal,
@@ -221,7 +236,7 @@ public class TrainMissionGenerator {
                 rewarded ? creditService.dailyMissionCredit() : 0,
                 new GeneratedMissionResponse.Train(
                         arrival, dayOffset, party.adults(), party.children(), party.seniors(),
-                        kind, departBeforeHour, texts, departure, departTime));
+                        kind, departBeforeHour, texts, departure, departTime, departFromHour));
     }
 
     /** 빠른 열차(KTX 계열)인지. 앱이 열차 종류를 나누는 기준과 같다. */
@@ -229,14 +244,18 @@ public class TrainMissionGenerator {
         return train.type().startsWith("KTX");
     }
 
+    /** 낮 12시 전에 떠나는 열차인지. 12시 정각은 "이후"다. */
+    private static boolean leavesBeforeNoon(TrainResponse train) {
+        return Integer.parseInt(train.departTime().substring(0, 2)) < NOON_HOUR;
+    }
+
     /**
-     * 그날 그 구간의 시간표를 보고 미션의 열차 종류("fast" 또는 "normal")를 고른다.
-     * 자리가 사람 수만큼 남아 있고 낮 12시 전에 떠나는 열차가 있는 종류만 고른다(그래야 미션을 해낼 수 있다).
-     * 빠른 열차와 보통 열차가 다 되면 반반으로 고른다.
-     * 저장해 둔 시간표가 없거나 그런 열차가 한 편도 없으면 빈 값.
+     * 그날 그 구간의 시간표를 보고 미션을 낮 12시 전으로 낼지 이후로 낼지, 열차 종류는 무엇으로 할지 고른다.
+     * 자리가 사람 수만큼 남은 열차가 실제로 있는 것만 고른다(그래야 미션을 해낼 수 있다).
+     * 전/이후를 먼저 반반으로 고르고(한쪽에만 열차가 있으면 그쪽), 그때 떠나는 열차 종류 중에서 반반으로 고른다.
+     * 저장해 둔 시간표가 없거나 살 수 있는 열차가 한 편도 없으면 빈 값.
      */
-    private Optional<String> pickKind(Route route, LocalDate date, int people,
-                                      ThreadLocalRandom random) {
+    private Optional<Pick> pick(Route route, LocalDate date, int people, ThreadLocalRandom random) {
         Optional<TrainStation> from = trainStationRepository.findFirstByNameAndMajorTrue(route.departure());
         Optional<TrainStation> to = trainStationRepository.findFirstByNameAndMajorTrue(route.arrival());
         if (from.isEmpty() || to.isEmpty()) {
@@ -245,15 +264,18 @@ public class TrainMissionGenerator {
         List<TrainResponse> trains = trainService.getSchedules(from.get().getId(), to.get().getId(), date)
                 .stream()
                 .filter(t -> t.seatsLeft() >= people)
-                .filter(t -> Integer.parseInt(t.departTime().substring(0, 2)) < DEPART_BEFORE_HOUR)
                 .toList();
-        boolean hasFast = trains.stream().anyMatch(TrainMissionGenerator::isFast);
-        boolean hasNormal = trains.stream().anyMatch(t -> !isFast(t));
-        if (!hasFast && !hasNormal) {
+        List<TrainResponse> morning = trains.stream().filter(TrainMissionGenerator::leavesBeforeNoon).toList();
+        List<TrainResponse> afternoon = trains.stream().filter(t -> !leavesBeforeNoon(t)).toList();
+        if (morning.isEmpty() && afternoon.isEmpty()) {
             return Optional.empty();
         }
+        boolean beforeNoon = !morning.isEmpty() && (afternoon.isEmpty() || random.nextBoolean());
+        List<TrainResponse> pool = beforeNoon ? morning : afternoon;
+        boolean hasFast = pool.stream().anyMatch(TrainMissionGenerator::isFast);
+        boolean hasNormal = pool.stream().anyMatch(t -> !isFast(t));
         boolean fast = hasFast && (!hasNormal || random.nextBoolean());
-        return Optional.of(fast ? "fast" : "normal");
+        return Optional.of(new Pick(fast ? "fast" : "normal", beforeNoon));
     }
 
     /** 예: "경로 2명", "어른 1명 · 어린이 1명" (앱의 인원 표시와 같은 차례) */

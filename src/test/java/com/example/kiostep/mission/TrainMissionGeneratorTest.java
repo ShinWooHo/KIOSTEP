@@ -37,6 +37,7 @@ class TrainMissionGeneratorTest {
         Set<String> seenLevels = new HashSet<>();
         Set<Integer> seenDays = new HashSet<>();
         Set<String> seenDepartures = new HashSet<>();
+        Set<Boolean> seenBeforeNoon = new HashSet<>();
         for (int i = 0; i < 80; i++) {
             GeneratedMissionResponse m = trainMissionGenerator.generateTrain();
             GeneratedMissionResponse.Train t = m.train();
@@ -55,8 +56,15 @@ class TrainMissionGeneratorTest {
             assertThat(t.dayOffset()).isBetween(1, 2);
             assertThat(t.adults() + t.children() + t.seniors()).isBetween(1, 2);
 
-            // 모든 미션이 "낮 12시 전에 떠나는 열차"다. 몇 시 몇 분 열차라고 정하지 않는다.
-            assertThat(t.departBeforeHour()).isEqualTo(12);
+            // 모든 미션이 "낮 12시 전" 아니면 "낮 12시 이후"에 떠나는 열차다. 몇 시 몇 분 열차라고 정하지 않는다.
+            boolean beforeNoon = t.departBeforeHour() != null;
+            seenBeforeNoon.add(beforeNoon);
+            if (beforeNoon) {
+                assertThat(t.departBeforeHour()).isEqualTo(12);
+                assertThat(t.departFromHour()).isNull();
+            } else {
+                assertThat(t.departFromHour()).isEqualTo(12);
+            }
             assertThat(t.departTime()).isNull();
 
             switch (m.level()) {
@@ -90,9 +98,10 @@ class TrainMissionGeneratorTest {
                 assertThat(m.goal()).contains("빠른 열차 표");
                 assertThat(t.texts()).contains("빠른 열차");
             }
-            assertThat(m.goal()).contains(route + " 가는 낮 12시 전에 떠나는 ");
-            assertThat(t.texts()).contains("낮 12시 전에 출발");
-            assertThat(String.join(" ", m.hints())).contains("낮 12시 전에 떠나는 열차를 고르세요");
+            String leaves = beforeNoon ? "낮 12시 전" : "낮 12시 이후";
+            assertThat(m.goal()).contains(route + " 가는 " + leaves + "에 떠나는 ");
+            assertThat(t.texts()).contains(leaves + "에 출발");
+            assertThat(String.join(" ", m.hints())).contains(leaves + "에 떠나는 열차를 고르세요");
             // 상황 문장에는 출발역과 도착역이 나오지 않는다.
             assertThat(m.situation()).isNotBlank().endsWith("요.")
                     .doesNotContain(t.arrival()).doesNotContain(t.departure());
@@ -104,20 +113,38 @@ class TrainMissionGeneratorTest {
         assertThat(seenDays).containsExactlyInAnyOrder(1, 2);
         // 출발역도 서울만이 아니다.
         assertThat(seenDepartures).hasSizeGreaterThan(1);
+        // 낮 12시 전 미션과 이후 미션이 모두 나온다.
+        assertThat(seenBeforeNoon).containsExactlyInAnyOrder(true, false);
     }
 
     @Test
     void 기차_정답_글은_출발역과_시각까지_읽고_예전_글은_서울_출발_시각_없음으로_읽는다() {
         GeneratedMission.TrainAnswer answer =
-                new GeneratedMission.TrainAnswer("대전", 1, 1, 0, 0, "fast", null, "부산", "09:12");
-        assertThat(answer.text()).isEqualTo("대전|1|1|0|0|fast|-|부산|09:12");
+                new GeneratedMission.TrainAnswer("대전", 1, 1, 0, 0, "fast", null, "부산", "09:12", null);
+        assertThat(answer.text()).isEqualTo("대전|1|1|0|0|fast|-|부산|09:12|-");
         assertThat(GeneratedMission.TrainAnswer.parse(answer.text())).isEqualTo(answer);
+
+        // 낮 12시 전 미션과 낮 12시 이후 미션
+        GeneratedMission.TrainAnswer before =
+                new GeneratedMission.TrainAnswer("대전", 1, 1, 0, 0, "fast", 12, "부산", null, null);
+        assertThat(before.text()).isEqualTo("대전|1|1|0|0|fast|12|부산|-|-");
+        assertThat(GeneratedMission.TrainAnswer.parse(before.text())).isEqualTo(before);
+        GeneratedMission.TrainAnswer after =
+                new GeneratedMission.TrainAnswer("대전", 1, 1, 0, 0, null, null, "부산", null, 12);
+        assertThat(after.text()).isEqualTo("대전|1|1|0|0|-|-|부산|-|12");
+        assertThat(GeneratedMission.TrainAnswer.parse(after.text())).isEqualTo(after);
+
+        // "몇 시 이후"가 없던 글(9칸)
+        GeneratedMission.TrainAnswer exact = GeneratedMission.TrainAnswer.parse("대전|1|1|0|0|fast|-|부산|09:12");
+        assertThat(exact.departTime()).isEqualTo("09:12");
+        assertThat(exact.departFromHour()).isNull();
 
         // 출발역만 있고 시각이 없던 글(8칸)
         GeneratedMission.TrainAnswer noTime = GeneratedMission.TrainAnswer.parse("대전|1|1|0|0|fast|11|부산");
         assertThat(noTime.departure()).isEqualTo("부산");
         assertThat(noTime.departBeforeHour()).isEqualTo(11);
         assertThat(noTime.departTime()).isNull();
+        assertThat(noTime.departFromHour()).isNull();
 
         GeneratedMission.TrainAnswer old = GeneratedMission.TrainAnswer.parse("대전|1|1|0|0|-|-");
         assertThat(old.departure()).isEqualTo("서울");
