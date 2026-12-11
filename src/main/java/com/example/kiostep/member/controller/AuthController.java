@@ -7,6 +7,7 @@ import com.example.kiostep.member.service.MemberService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -25,6 +27,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final MemberService memberService;
+
+    @Operation(summary = "회원가입 아이디 중복 확인")
+    @GetMapping("/auth/check-id")
+    public Map<String, Boolean> checkLoginId(@RequestParam String loginId) {
+        return Map.of("available", memberService.isLoginIdAvailable(loginId));
+    }
 
     /** F-M01 회원가입 */
     @Operation(summary = "회원가입")
