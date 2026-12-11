@@ -95,13 +95,15 @@ public record GeneratedMissionResponse(
     ) {}
 
     /**
-     * 사야 할 기차표. 출발역은 연습에서 늘 서울이다.
+     * 사야 할 기차표. 출발역([departure])에서 도착역([arrival])까지.
      *
      * @param arrival          도착역 이름(예: 대전)
      * @param dayOffset        미션을 하는 날로부터 며칠 뒤 표인지. 1 내일, 2 모레
      * @param kind             fast(빠른 열차) | normal(보통 열차). 아무거나 괜찮으면 null
      * @param departBeforeHour 이 시각(시)보다 먼저 떠나는 열차여야 한다. 아무 때나 괜찮으면 null
-     * @param texts            화면에 한 줄씩 보여 줄 글(예: "대전 가는 표", "내일 출발", "경로 2명")
+     * @param texts            화면에 한 줄씩 보여 줄 글(예: "부산에서 대전 가는 표", "내일 출발", "경로 2명")
+     * @param departure        출발역 이름. 앱은 이 역을 '지금 계신 곳'으로 보여 준다
+     * @param departTime       타야 하는 열차가 떠나는 시각("09:12"). 시각을 정하지 않았으면 null
      */
     public record Train(
             String arrival,
@@ -111,6 +113,8 @@ public record GeneratedMissionResponse(
             int seniors,
             String kind,
             Integer departBeforeHour,
-            List<String> texts
+            List<String> texts,
+            String departure,
+            String departTime
     ) {}
 }

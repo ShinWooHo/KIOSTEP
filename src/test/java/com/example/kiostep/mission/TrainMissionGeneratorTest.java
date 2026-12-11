@@ -2,6 +2,7 @@ package com.example.kiostep.mission;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.example.kiostep.mission.domain.GeneratedMission;
 import com.example.kiostep.mission.dto.GeneratedMissionResponse;
 import com.example.kiostep.mission.service.TrainMissionGenerator;
 import java.util.ArrayList;
@@ -32,21 +33,25 @@ class TrainMissionGeneratorTest {
     }
 
     @Test
-    void F_MS03_만든_기차_미션은_서울에서_갈_수_있고_지시문과_정답이_맞는다() {
+    void F_MS03_만든_기차_미션은_정해_둔_구간에서_나오고_지시문과_정답이_맞는다() {
         Set<String> seenLevels = new HashSet<>();
         Set<Integer> seenDays = new HashSet<>();
+        Set<String> seenDepartures = new HashSet<>();
         for (int i = 0; i < 80; i++) {
             GeneratedMissionResponse m = trainMissionGenerator.generateTrain();
             GeneratedMissionResponse.Train t = m.train();
             seenLevels.add(m.level());
             seenDays.add(t.dayOffset());
+            seenDepartures.add(t.departure());
 
             assertThat(m.id()).startsWith("ai-train-").hasSizeLessThanOrEqualTo(30);
             assertThat(m.businessType()).isEqualTo("train");
             assertThat(m.aiWritten()).isFalse();
             assertThat(m.dining()).isNull();
             assertThat(m.lines()).isEmpty();
-            assertThat(t.arrival()).isIn("수원", "대전", "동대구", "부산", "광주송정", "강릉");
+            assertThat(new TrainMissionGenerator.Route(t.departure(), t.arrival()))
+                    .isIn(TrainMissionGenerator.ROUTES);
+            assertThat(t.departure()).isIn("서울", "용산", "수원", "대전", "동대구", "부산");
             assertThat(t.dayOffset()).isBetween(1, 2);
             assertThat(t.adults() + t.children() + t.seniors()).isBetween(1, 2);
 
@@ -75,10 +80,11 @@ class TrainMissionGeneratorTest {
 
             // 지시문과 한 줄 글에 정답이 그대로 적혀 있다.
             String when = t.dayOffset() == 1 ? "내일" : "모레";
-            assertThat(m.goal()).startsWith(when + " " + t.arrival() + " 가는 ")
+            String route = t.departure() + "에서 " + t.arrival();
+            assertThat(m.goal()).startsWith(when + " " + route + " 가는 ")
                     .contains(people(t) + "으로 사세요.");
-            assertThat(m.title()).startsWith(when + " " + t.arrival());
-            assertThat(t.texts()).contains(t.arrival() + " 가는 표", when + " 출발", people(t));
+            assertThat(m.title()).startsWith(when + " " + route);
+            assertThat(t.texts()).contains(route + " 가는 표", when + " 출발", people(t));
             if ("fast".equals(t.kind())) {
                 assertThat(m.goal()).contains("빠른 열차 표");
                 assertThat(t.texts()).contains("빠른 열차");
@@ -88,12 +94,43 @@ class TrainMissionGeneratorTest {
                 assertThat(m.goal()).contains(hour + " 전에 떠나는");
                 assertThat(t.texts()).contains(hour + " 전에 출발");
             }
-            // 상황 문장에는 도착역이 나오지 않는다.
-            assertThat(m.situation()).isNotBlank().endsWith("요.").doesNotContain(t.arrival());
-            assertThat(m.hints()).isNotEmpty().first().asString().contains("승차권 사기");
+            // 상황 문장에는 출발역과 도착역이 나오지 않는다.
+            assertThat(m.situation()).isNotBlank().endsWith("요.")
+                    .doesNotContain(t.arrival()).doesNotContain(t.departure());
+            assertThat(m.hints()).isNotEmpty().first().asString()
+                    .contains(t.departure() + "역").contains("승차권 사기");
         }
         // 여러 번 만들면 난이도와 날짜가 골고루 나온다.
         assertThat(seenLevels).containsExactlyInAnyOrder("easy", "normal", "hard");
         assertThat(seenDays).containsExactlyInAnyOrder(1, 2);
+        // 출발역도 서울만이 아니다.
+        assertThat(seenDepartures).hasSizeGreaterThan(1);
+    }
+
+    @Test
+    void 기차_정답_글은_출발역과_시각까지_읽고_예전_글은_서울_출발_시각_없음으로_읽는다() {
+        GeneratedMission.TrainAnswer answer =
+                new GeneratedMission.TrainAnswer("대전", 1, 1, 0, 0, "fast", null, "부산", "09:12");
+        assertThat(answer.text()).isEqualTo("대전|1|1|0|0|fast|-|부산|09:12");
+        assertThat(GeneratedMission.TrainAnswer.parse(answer.text())).isEqualTo(answer);
+
+        // 출발역만 있고 시각이 없던 글(8칸)
+        GeneratedMission.TrainAnswer noTime = GeneratedMission.TrainAnswer.parse("대전|1|1|0|0|fast|11|부산");
+        assertThat(noTime.departure()).isEqualTo("부산");
+        assertThat(noTime.departBeforeHour()).isEqualTo(11);
+        assertThat(noTime.departTime()).isNull();
+
+        GeneratedMission.TrainAnswer old = GeneratedMission.TrainAnswer.parse("대전|1|1|0|0|-|-");
+        assertThat(old.departure()).isEqualTo("서울");
+        assertThat(old.kind()).isNull();
+        assertThat(old.departBeforeHour()).isNull();
+        assertThat(old.departTime()).isNull();
+    }
+
+    @Test
+    void 시각을_읽는_글로_바꾼다() {
+        assertThat(TrainMissionGenerator.timeText("09:12")).isEqualTo("오전 9시 12분");
+        assertThat(TrainMissionGenerator.timeText("12:00")).isEqualTo("낮 12시");
+        assertThat(TrainMissionGenerator.timeText("14:05")).isEqualTo("오후 2시 5분");
     }
 }

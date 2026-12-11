@@ -197,7 +197,8 @@ class CreditServiceTest {
                 t.arrival(), LocalDate.now().plusDays(t.dayOffset()),
                 t.adults(), t.children(), t.seniors(),
                 t.kind() == null ? "normal" : t.kind(),
-                t.departBeforeHour() == null ? 14 : t.departBeforeHour() - 1);
+                t.departBeforeHour() == null ? 14 : t.departBeforeHour() - 1,
+                t.departure(), t.departTime());
     }
 
     private MissionResultResponse buy(Long memberId, GeneratedMissionResponse mission,
@@ -232,11 +233,19 @@ class CreditServiceTest {
         // 날짜가 하루 다른 표
         assertThat(buy(id, mission, new MissionResultRequest.TrainTicket(
                 right.arrival(), right.date().plusDays(1), right.adults(), right.children(),
-                right.seniors(), right.kind(), right.departHour())).credit()).isNull();
+                right.seniors(), right.kind(), right.departHour(), right.departure(),
+                right.departTime())).credit()).isNull();
         // 사람 수가 다른 표
         assertThat(buy(id, mission, new MissionResultRequest.TrainTicket(
                 right.arrival(), right.date(), right.adults() + 1, right.children(),
-                right.seniors(), right.kind(), right.departHour())).credit()).isNull();
+                right.seniors(), right.kind(), right.departHour(), right.departure(),
+                right.departTime())).credit()).isNull();
+        // 출발역이 다른 표
+        String otherDeparture = "서울".equals(right.departure()) ? "부산" : "서울";
+        assertThat(buy(id, mission, new MissionResultRequest.TrainTicket(
+                right.arrival(), right.date(), right.adults(), right.children(),
+                right.seniors(), right.kind(), right.departHour(), otherDeparture,
+                right.departTime())).credit()).isNull();
         // 산 표를 보내지 않은 결과(예전 앱)
         assertThat(buy(id, mission, null).credit()).isNull();
         // 오늘의 미션이 아닌 기차 미션

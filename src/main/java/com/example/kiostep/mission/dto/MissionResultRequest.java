@@ -101,6 +101,8 @@ public record MissionResultRequest(
      * @param date       타는 날
      * @param kind       fast(빠른 열차) | normal(보통 열차). 고르지 않았으면 null
      * @param departHour 고른 열차가 떠나는 시(0~23)
+     * @param departure  출발역 이름(지금 계신 곳). 예전 앱은 보내지 않는다(null이면 서울)
+     * @param departTime 고른 열차가 떠나는 시각("09:12"). 예전 앱은 보내지 않는다(null이면 시만 본다)
      */
     public record TrainTicket(
             @NotBlank @Size(max = 20) String arrival,
@@ -109,7 +111,9 @@ public record MissionResultRequest(
             @Min(0) int children,
             @Min(0) int seniors,
             @Pattern(regexp = "fast|normal") String kind,
-            @Min(0) @Max(23) int departHour
+            @Min(0) @Max(23) int departHour,
+            @Size(max = 20) String departure,
+            @Pattern(regexp = "\\d{2}:\\d{2}") String departTime
     ) {}
 
     /** 한 단계의 기록. */
