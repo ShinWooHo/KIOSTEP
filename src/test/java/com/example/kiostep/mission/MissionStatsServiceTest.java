@@ -54,6 +54,7 @@ class MissionStatsServiceTest {
 
         assertThat(stats.summary()).isEqualTo(new Summary(3, 2, 87));
         assertThat(stats.recent()).extracting(Attempt::elapsedSec).containsExactly(120, 80, 60);
+        assertThat(stats.recent()).extracting(Attempt::businessType).containsOnly("cafe");
         assertThat(stats.weekly()).hasSize(1);
         assertThat(stats.steps()).containsExactly(
                 new StepStat("방법", 3, 8.0, 1), new StepStat("메뉴", 3, 43.3, 3));
@@ -69,7 +70,11 @@ class MissionStatsServiceTest {
         assertThat(touch.mistakes()).isEqualTo(3);
 
         // 업종을 안 주면 모두 합친다.
-        assertThat(statsService.getStats(me, null).summary().total()).isEqualTo(4);
+        MissionStatsResponse all = statsService.getStats(me, null);
+        assertThat(all.summary().total()).isEqualTo(4);
+        // 최근 기록마다 업종이 붙어 있어 앱이 같은 업종끼리만 견줄 수 있다.
+        assertThat(all.recent()).extracting(Attempt::businessType)
+                .containsExactly("cafe", "cafe", "cafe", "train");
     }
 
     private static MissionResultRequest.Step step(String name, int ms, int mistakes,
