@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart' show Color;
 
 import 'mission_models.dart';
+import 'models.dart';
 
 // 패스트푸드·영화관·공항 키오스크의 데이터와 미션 채점.
 //
@@ -199,6 +200,9 @@ class FastfoodOrder {
   bool? takeOut;
   final List<FastfoodLine> cart = [];
 
+  /// 고른 결제 방법. 결제하기 전이면 null.
+  PayMethod? pay;
+
   int get totalPrice => cart.fold(0, (s, l) => s + l.total);
   int get totalCount => cart.fold(0, (s, l) => s + l.quantity);
 
@@ -216,6 +220,14 @@ class FastfoodOrder {
       l.set ? (l.drink?.id ?? '-') : '-',
     ].join('|');
   }
+
+  /// [goal] 미션에 보낼 '한 일'. 미션이 결제 방법까지 정했으면 고른 결제 방법을 끝에 붙인다.
+  /// (결제 방법을 정하지 않던 예전 미션의 정답에는 그 칸이 없어서 붙이지 않는다.)
+  String answerFor(FastfoodGoal? goal) {
+    final base = answer;
+    if (goal?.pay == null || base == 'many') return base;
+    return '$base|${pay?.code ?? '-'}';
+  }
 }
 
 /// 패스트푸드 미션 정답.
@@ -227,6 +239,7 @@ class FastfoodGoal {
     this.set = false,
     this.side,
     this.drink,
+    this.pay,
   });
 
   final String brand;
@@ -237,6 +250,9 @@ class FastfoodGoal {
   /// 세트의 사이드·음료. 단품이면 null.
   final String? side;
   final String? drink;
+
+  /// 써야 하는 결제 방법. null이면 아무거나 괜찮다(결제 방법을 정하지 않던 예전 미션).
+  final PayMethod? pay;
 }
 
 /// 패스트푸드 미션 채점. 단계 이름은 화면 위 단계 줄(가게, 방법, 메뉴, 확인, 결제)과 같다.
@@ -286,6 +302,11 @@ MissionGrade? gradeFastfoodMission(
         wrong.add('메뉴');
       }
     }
+  }
+  final pay = goal.pay;
+  if (pay != null && order.pay != pay) {
+    reasons.add(pay.wrongReason(order.pay));
+    wrong.add('결제');
   }
   _checkLimit(mission, sec, reasons);
   return MissionGrade(reasons: reasons, elapsedSec: sec, wrongSteps: wrong);
@@ -483,6 +504,13 @@ class CinemaBooking {
   int seniors = 0;
   final List<String> seats = [];
 
+  /// 결제 화면에서 고른 결제 방법. 아직 내지 않았거나, 미션이 정하지 않는 수단
+  /// (QR 간편결제, 영화관람권)으로 냈으면 null.
+  PayMethod? pay;
+
+  /// 결제 화면에서 누른 결제 수단의 이름(예: "QR 간편결제"). 아직 내지 않았으면 null.
+  String? payLabel;
+
   int get people => adults + teens + seniors;
   CinemaScreening? get screening =>
       movie?.screenings.where((show) => show.time == time).firstOrNull;
@@ -499,10 +527,16 @@ class CinemaBooking {
   String get answer =>
       [movie?.title ?? '', time ?? '', adults, teens, seniors].join('|');
 
+  /// 미션이 좌석이나 결제 방법까지 정했으면 그 값을 뒤에 붙인다(서버의 정답과 같은 모양).
+  /// 결제 방법을 정하지 않은 예전 서버의 미션에는 붙이지 않는다.
   String answerFor(CinemaGoal? goal) {
-    if (goal?.serverChecksSeats != true) return answer;
-    final selected = seats.toList()..sort();
-    return '$answer|${selected.join(',')}';
+    var text = answer;
+    if (goal?.serverChecksSeats == true) {
+      final selected = seats.toList()..sort();
+      text = '$text|${selected.join(',')}';
+    }
+    if (goal?.pay != null) text = '$text|${pay?.code ?? '-'}';
+    return text;
   }
 }
 
@@ -519,10 +553,14 @@ class CinemaGoal {
     this.adults = 0,
     this.teens = 0,
     this.seniors = 0,
+    this.pay,
   });
 
   final String movie;
   final String time;
+
+  /// 결제 화면에서 골라야 하는 결제 방법. null이면 아무거나 괜찮다(예전 서버의 미션).
+  final PayMethod? pay;
   final String? showDate;
   final int? hall;
   final int? totalPrice;
@@ -567,6 +605,14 @@ MissionGrade? gradeCinemaMission(Mission mission, CinemaBooking b, int sec) {
     reasons.add('미션 좌석 ${goal.seats.join(', ')}을 골라 주세요. '
         '(고른 좌석: ${b.seats.isEmpty ? '없음' : b.seats.join(', ')})');
     wrong.add('좌석');
+  }
+  final pay = goal.pay;
+  if (pay != null && b.pay != pay) {
+    reasons.add(
+      '결제는 ${pay.by} 해야 해요. '
+      '(고른 것: ${b.payLabel ?? b.pay?.label ?? '없음'})',
+    );
+    wrong.add('결제');
   }
   _checkLimit(mission, sec, reasons);
   return MissionGrade(reasons: reasons, elapsedSec: sec, wrongSteps: wrong);

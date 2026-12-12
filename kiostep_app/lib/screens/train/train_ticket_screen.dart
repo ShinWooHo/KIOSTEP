@@ -34,10 +34,10 @@ class TrainTicketScreen extends StatelessWidget {
   /// 이 미션에 걸린 크레딧.
   final int creditAmount;
 
-  /// 챙길 것 안내. 카드면 카드, 현금이면 거스름돈.
+  /// 챙길 것 안내. 카드로 냈으면 카드도 챙긴다.
   String get _takeText => draft.payMethod == PayMethod.card
       ? '승차권과 카드를 꼭 챙기세요.'
-      : '승차권과 거스름돈을 꼭 챙기세요.';
+      : '승차권을 꼭 챙기세요.';
 
   @override
   Widget build(BuildContext context) {

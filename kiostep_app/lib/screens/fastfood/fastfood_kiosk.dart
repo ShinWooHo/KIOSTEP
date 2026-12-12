@@ -7,6 +7,9 @@ import '../../data/extra_missions.dart';
 import '../../data/fastfood_kiosk_layout.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_tracker.dart';
+import '../../data/models.dart';
+import '../../widgets/pay_icon.dart';
+import '../../widgets/pay_terminal_dialog.dart';
 import '../../widgets/practice_tone.dart';
 import '../../widgets/step_kiosk.dart';
 import 'fastfood_photo.dart';
@@ -184,20 +187,34 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
     ));
   }
 
-  Future<void> _pay() async {
+  /// 결제 수단을 고르면 결제기 창이 뜬다. 카드는 꽂았다 뽑고, 휴대폰은 대고,
+  /// 쿠폰은 바코드를 비춰야 주문이 끝난다. 창에서 "결제 취소"를 누르면 수단을 다시 고른다.
+  /// 결제기 창은 눌러서만 쓸 수 있어, 말로 골랐을 때([byVoice])는 동작이 저절로 이어진다.
+  Future<void> _pay(PayMethod method, {bool byVoice = false}) async {
     if (_paying) return;
-    say('카드 결제를 선택했어요. 카드를 꽂아 주세요.');
-    setState(() => _paying = true);
-    // 미션 중이면 결제를 누른 순간까지를 걸린 시간으로 본다.
+    _paying = true;
+    // 미션 중이면 결제 수단을 누른 순간까지를 걸린 시간으로 본다.
     final mission = currentMission.value;
+    final elapsedSec = missionElapsedSec;
+    final paid = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => PayTerminalDialog<bool>(
+        method: method,
+        amount: _order!.totalPrice,
+        color: _color,
+        auto: byVoice,
+        work: () async => true,
+      ),
+    );
+    _paying = false;
+    if (paid != true || !mounted) return;
+    _order!.pay = method;
     final grade = mission == null
         ? null
-        : gradeFastfoodMission(mission, _order!, missionElapsedSec);
-    await Future<void>.delayed(const Duration(milliseconds: 1400));
-    if (!mounted) return;
+        : gradeFastfoodMission(mission, _order!, elapsedSec);
     setState(() {
       _grade = grade;
-      _paying = false;
       finished = true;
     });
     say('결제가 끝났어요. 주문 번호를 확인해 주세요.');
@@ -250,11 +267,11 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
           }
           return false;
         }
-        if (VoiceMatch.hasAny(heard, ['카드', '결제', '꽂'])) {
-          await _pay();
-          return true;
-        }
-        return false;
+        // "카드로 할게요", "휴대폰 결제", "쿠폰 쓸게요"
+        final method = PayMethod.fromVoice(heard);
+        if (method == null) return false;
+        await _pay(method, byVoice: true);
+        return true;
     }
   }
 
@@ -347,7 +364,7 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
       ),
     ),
     _ => (
-      _paying ? '결제 중이에요. 잠시만 기다려 주세요.' : '${won(_order!.totalPrice)}을 카드로 결제해 주세요.',
+      '${won(_order!.totalPrice)}을 어떻게 내시겠어요?',
       _payBody(),
       null,
     ),
@@ -861,33 +878,37 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
           ),
         ),
         const SizedBox(height: 18),
-        if (_paying)
-          Padding(
-            padding: const EdgeInsets.all(30),
-            child: Center(child: CircularProgressIndicator(color: primary)),
-          )
-        else
+        const Text(
+          '결제 수단을 선택해 주세요',
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+            color: ToneColors.ink,
+          ),
+        ),
+        const SizedBox(height: 12),
+        for (final m in PayMethod.values) ...[
           KioskCard(
-            onTap: _pay,
+            onTap: () => _pay(m),
             child: Row(
               children: [
-                ToneDot(icon: Icons.credit_card, color: primary, size: 52),
+                ToneDot(icon: payIcon(m), color: primary, size: 52),
                 const SizedBox(width: 14),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '카드 결제',
-                        style: TextStyle(
+                        m.label,
+                        style: const TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
                           color: ToneColors.ink,
                         ),
                       ),
                       Text(
-                        '누르면 카드를 꽂은 것으로 해요 (연습)',
-                        style: TextStyle(
+                        m.subtitle,
+                        style: const TextStyle(
                           fontSize: 18,
                           color: ToneColors.mutedInk,
                         ),
@@ -900,6 +921,8 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
               ],
             ),
           ),
+          const SizedBox(height: 12),
+        ],
       ],
     );
   }
@@ -915,7 +938,7 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
         children: [
           MissionOutcome(
             grade: _grade,
-            answer: order.answer,
+            answer: order.answerFor(currentMission.value?.fastfoodGoal),
             okText: '미션대로 주문했어요.',
             failText: '미션과 다르게 주문했어요.',
           ),
@@ -966,7 +989,8 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
                   ),
                 rule,
                 Text(
-                  '${order.takeOut == true ? '포장' : '매장에서 식사'} · 카드 ${won(order.totalPrice)}',
+                  '${order.takeOut == true ? '포장' : '매장에서 식사'} · '
+                  '${(order.pay ?? PayMethod.card).short} ${won(order.totalPrice)}',
                   style: TextStyle(
                     fontSize: 19,
                     fontWeight: FontWeight.bold,

@@ -77,8 +77,20 @@ void main() {
       final people = goal.adults + goal.teens + goal.seniors;
       expect(CinemaSeatInventory.isConsecutive(goal.seats, people), isTrue);
       expect(mission.goal, contains(goal.seats.join(', ')));
-      expect(mission.steps.last, contains(goal.seats.join(', ')));
+      expect(
+        mission.steps[mission.steps.length - 2],
+        contains(goal.seats.join(', ')),
+      );
+      // 미션 끝에는 무엇으로 결제할지가 적혀 있다.
+      expect(mission.goal, endsWith(goal.pay!.missionSentence));
+      expect(mission.steps.last, goal.pay!.missionStep);
+      expect(mission.hints.last, goal.pay!.missionHint);
     }
+    // 영화관 미션은 결제 화면에 있는 카드 결제와 휴대폰 결제 중 하나를 정한다.
+    expect(
+      [for (final m in missions) m.cinemaGoal!.pay],
+      [PayMethod.card, PayMethod.phone, PayMethod.card],
+    );
   });
 
   test('영화 한 편만 상영해도 세 미션을 제공하고 상영표가 없으면 예전 영화를 노출하지 않는다', () {

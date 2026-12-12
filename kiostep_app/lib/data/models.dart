@@ -169,11 +169,58 @@ enum SeatClass {
   final String label;
 }
 
-/// 결제 방법.
+/// 결제 방법. 기차·패스트푸드 키오스크의 결제 화면과 미션이 함께 쓴다.
 enum PayMethod {
-  card('카드'),
-  cash('현금');
+  card('card', '카드 결제', '카드', '카드로', '신용·체크카드'),
+  phone('phone', '휴대폰 결제', '휴대폰', '휴대폰으로', '삼성페이 등 간편결제'),
+  coupon('coupon', '쿠폰 사용', '쿠폰', '쿠폰으로', '기프티콘·모바일 쿠폰');
 
-  const PayMethod(this.label);
+  const PayMethod(this.code, this.label, this.short, this.by, this.subtitle);
+
+  /// 서버와 주고받는 값.
+  final String code;
+
+  /// 결제 화면의 단추 이름. 예) "카드 결제"
   final String label;
+
+  /// 짧은 이름. 예) "카드"
+  final String short;
+
+  /// "~(으)로"를 붙인 말. 예) "카드로", "휴대폰으로"
+  final String by;
+
+  /// 단추 아래 설명. 예) "신용·체크카드"
+  final String subtitle;
+
+  /// 미션 목록에 보여 줄 한 줄. 예) "카드로 결제하기"
+  String get missionStep => '$by 결제하기';
+
+  /// 미션 목표 문장 뒤에 붙는 말. 예) "결제는 카드로 하세요."
+  String get missionSentence => '결제는 $by 하세요.';
+
+  /// 미션 도움말. 예) '결제 화면에서 "카드 결제"를 누르세요.'
+  String get missionHint =>
+      '결제 화면에서 "$label"${this == coupon ? '을' : '를'} 누르세요.';
+
+  /// 채점에서 결제 방법이 달랐을 때의 말. [picked]는 실제로 고른 방법.
+  String wrongReason(PayMethod? picked) =>
+      '결제는 $by 해야 해요. (고른 것: ${picked?.label ?? '없음'})';
+
+  /// 서버가 보낸 값을 읽는다. 모르는 값이나 null이면 null(결제 방법을 정하지 않은 미션).
+  static PayMethod? byCode(Object? code) {
+    for (final m in values) {
+      if (m.code == code) return m;
+    }
+    return null;
+  }
+
+  /// 말로 고르기. "카드로 할게요", "휴대폰 결제", "쿠폰 쓸게요". 못 알아들으면 null.
+  static PayMethod? fromVoice(String heard) {
+    final text = heard.replaceAll(RegExp(r'\s+'), '');
+    bool has(List<String> words) => words.any(text.contains);
+    if (has(['쿠폰', '기프티콘', '바코드'])) return coupon;
+    if (has(['휴대폰', '핸드폰', '페이', '간편'])) return phone;
+    if (has(['카드', '신용', '체크'])) return card;
+    return null;
+  }
 }

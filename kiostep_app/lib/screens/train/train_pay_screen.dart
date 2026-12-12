@@ -9,6 +9,7 @@ import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
 import '../../data/mission_tracker.dart';
 import '../../data/models.dart';
+import '../../widgets/pay_icon.dart';
 import '../../widgets/practice_tone.dart';
 import 'train_kiosk.dart';
 import 'train_ticket_screen.dart';
@@ -77,7 +78,7 @@ Widget _note(String text) {
 
 // ───────────────────────── 결제 확인 ─────────────────────────
 
-/// 기차 키오스크 6단계: 고른 내용을 확인하고 결제 방법(카드 / 현금)을 고른다.
+/// 기차 키오스크 6단계: 고른 내용을 확인하고 결제 방법(카드 / 휴대폰 / 쿠폰)을 고른다.
 class TrainPayScreen extends StatelessWidget {
   const TrainPayScreen({super.key, required this.draft});
 
@@ -87,22 +88,16 @@ class TrainPayScreen extends StatelessWidget {
     sayChoice(context, method.label);
     draft.payMethod = method;
     Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => method == PayMethod.card
-          ? TrainCardScreen(draft: draft)
-          : TrainCashScreen(draft: draft),
+      builder: (_) => TrainPayDeviceScreen(draft: draft, method: method),
     ));
   }
 
+  /// "카드로 할게요", "휴대폰 결제", "쿠폰 쓸게요"
   Future<bool> _onVoice(BuildContext context, String heard) async {
-    if (VoiceMatch.hasAny(heard, ['카드', '신용', '체크'])) {
-      _choose(context, PayMethod.card);
-      return true;
-    }
-    if (VoiceMatch.hasAny(heard, ['현금', '지폐', '돈'])) {
-      _choose(context, PayMethod.cash);
-      return true;
-    }
-    return false;
+    final method = PayMethod.fromVoice(heard);
+    if (method == null) return false;
+    _choose(context, method);
+    return true;
   }
 
   /// "(경로 할인)" 같은 붙임말. 할인이 없으면 빈 글자.
@@ -120,7 +115,7 @@ class TrainPayScreen extends StatelessWidget {
     final tone = trainTone(context);
     final primary = tone.accent;
     return TrainKioskScaffold(
-      guide: '고른 내용이 맞는지 보고, 카드나 현금을 눌러 주세요.',
+      guide: '고른 내용이 맞는지 보고, 결제 수단을 눌러 주세요.',
       step: 6,
       summary: '고른 내용을 한 번 더 확인하세요',
       layout: draft.layout,
@@ -200,19 +195,19 @@ class TrainPayScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: _methodButton(context, PayMethod.card, Icons.credit_card,
-                      filled: true),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _methodButton(context, PayMethod.cash, Icons.payments_outlined,
-                      filled: false),
-                ),
-              ],
+            const Text(
+              '결제 수단을 선택해 주세요',
+              style: TextStyle(
+                fontSize: 21,
+                fontWeight: FontWeight.bold,
+                color: _inkColor,
+              ),
             ),
+            const SizedBox(height: 10),
+            for (final m in PayMethod.values) ...[
+              _methodTile(context, m),
+              const SizedBox(height: 10),
+            ],
           ],
         ),
       ),
@@ -244,74 +239,209 @@ class TrainPayScreen extends StatelessWidget {
     );
   }
 
-  /// [카드] / [현금] 큰 단추. 아이콘은 동그라미 안에 둔다.
-  Widget _methodButton(BuildContext context, PayMethod method, IconData icon,
-      {required bool filled}) {
+  /// 결제 수단 한 줄: 동그란 그림, 이름과 설명, 화살표.
+  Widget _methodTile(BuildContext context, PayMethod method) {
     final tone = trainTone(context);
     final primary = tone.accent;
-    return OutlinedButton(
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(0, 100),
-        backgroundColor: filled ? primary : tone.fill,
-        foregroundColor: filled ? Colors.white : primary,
-        side: BorderSide(color: filled ? primary : tone.border, width: 1.5),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+    return Material(
+      color: trainCardFill,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: tone.border, width: 1.2),
       ),
-      onPressed: () => _choose(context, method),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: filled ? Colors.white.withValues(alpha: .16) : Colors.white,
-              border: Border.all(
-                color: filled ? Colors.white.withValues(alpha: .35) : tone.border,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _choose(context, method),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Row(
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: tone.fill,
+                  border: Border.all(color: tone.border, width: 1.3),
+                ),
+                child: Icon(payIcon(method), size: 32, color: primary),
               ),
-            ),
-            child: Icon(icon, size: 34),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      method.label,
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: _inkColor,
+                      ),
+                    ),
+                    Text(
+                      method.subtitle,
+                      style: const TextStyle(fontSize: 18, color: _mutedColor),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              TrainArrowDot(
+                color: primary,
+                icon: Icons.arrow_forward_rounded,
+                size: 36,
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            method.label,
-            style: const TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-// ───────────────────────── 카드 ─────────────────────────
+// ───────────────────────── 결제기 앞 동작 ─────────────────────────
 
-/// 카드로 내기(연습): 카드를 꽂으면 바로 결제가 끝난다.
-class TrainCardScreen extends StatefulWidget {
-  const TrainCardScreen({super.key, required this.draft});
+/// 결제 방법마다 다른 말: 무엇을 어디에 어떻게 하는지.
+class _PayAct {
+  const _PayAct({
+    required this.title,
+    required this.guide,
+    required this.slot,
+    required this.help,
+    required this.button,
+    required this.tapLabel,
+    required this.said,
+    required this.grab,
+    required this.paidGuide,
+    required this.paidNote,
+    required this.takeButton,
+    required this.takeLabel,
+    required this.takeSaid,
+    required this.voice,
+  });
 
-  final TrainBookingDraft draft;
+  /// 화면 가운데 큰 글. 예) "카드를 꽂아 주세요"
+  final String title;
 
-  @override
-  State<TrainCardScreen> createState() => _TrainCardScreenState();
+  /// 화면 위 안내.
+  final String guide;
+
+  /// 끌어다 놓는 곳의 이름. 예) "카드 넣는 곳"
+  final String slot;
+
+  /// 아래 설명 상자.
+  final String help;
+
+  /// 아래 단추와, 그것을 눌렀을 때 읽어 주는 이름.
+  final String button;
+  final String tapLabel;
+
+  /// 꽂았을(댔을, 비췄을) 때 읽어 주는 말.
+  final String said;
+
+  /// 끌기 시작했을 때 읽어 주는 말.
+  final String grab;
+
+  /// 결제가 끝난 뒤의 화면 위 안내와 꿀색 상자.
+  final String paidGuide;
+  final String paidNote;
+
+  /// 결제가 끝난 뒤의 아래 단추와, 눌렀을 때 읽어 주는 이름·말.
+  final String takeButton;
+  final String takeLabel;
+  final String takeSaid;
+
+  /// 말로 할 때 알아듣는 낱말.
+  final List<String> voice;
+
+  static const _dragHelp = '끌기 어려우면 아래 단추를 눌러도 돼요.';
+
+  static _PayAct of(PayMethod method) => switch (method) {
+    PayMethod.card => const _PayAct(
+      title: '카드를 꽂아 주세요',
+      guide: '카드를 끌어서 아래 카드 넣는 곳에 꽂아 주세요.',
+      slot: '카드 넣는 곳',
+      help: '카드를 손가락으로 끌어서 "카드 넣는 곳"에 놓아 주세요.\n$_dragHelp',
+      button: '카드 꽂기 (연습)',
+      tapLabel: '카드 꽂기',
+      said: '카드를 꽂았어요. 결제가 끝났어요. 이제 카드를 빼 주세요.',
+      grab: '카드를 잡았어요. 아래 카드 넣는 곳까지 끌어 주세요.',
+      paidGuide: '결제가 끝났어요. 카드를 빼 주세요.',
+      paidNote: '이제 카드를 빼 주세요.\n승차권은 곧 나와요.',
+      takeButton: '카드 뺐어요 · 승차권 받기',
+      takeLabel: '카드 뺐어요',
+      takeSaid: '카드를 뺐어요. 승차권이 나와요.',
+      voice: ['꽂', '넣', '카드'],
+    ),
+    PayMethod.phone => const _PayAct(
+      title: '휴대폰을 대 주세요',
+      guide: '휴대폰에서 결제 앱을 켜고, 아래 휴대폰 대는 곳에 대 주세요.',
+      slot: '휴대폰 대는 곳',
+      help: '휴대폰을 손가락으로 끌어서 "휴대폰 대는 곳"에 놓아 주세요.\n$_dragHelp',
+      button: '휴대폰 대기 (연습)',
+      tapLabel: '휴대폰 대기',
+      said: '휴대폰을 댔어요. 결제가 끝났어요. 승차권을 받아 주세요.',
+      grab: '휴대폰을 잡았어요. 아래 휴대폰 대는 곳까지 끌어 주세요.',
+      paidGuide: '결제가 끝났어요. 승차권을 받아 주세요.',
+      paidNote: '휴대폰은 다시 넣어 두세요.\n승차권은 곧 나와요.',
+      takeButton: '승차권 받기',
+      takeLabel: '승차권 받기',
+      takeSaid: '승차권이 나와요.',
+      voice: ['대', '휴대폰', '핸드폰', '페이'],
+    ),
+    PayMethod.coupon => const _PayAct(
+      title: '쿠폰 바코드를 비춰 주세요',
+      guide: '휴대폰에 쿠폰 바코드를 띄우고, 아래 바코드 읽는 곳에 비춰 주세요.',
+      slot: '바코드 읽는 곳',
+      help: '바코드가 뜬 휴대폰을 손가락으로 끌어서 "바코드 읽는 곳"에 놓아 주세요.\n$_dragHelp',
+      button: '쿠폰 비추기 (연습)',
+      tapLabel: '쿠폰 비추기',
+      said: '쿠폰을 읽었어요. 결제가 끝났어요. 승차권을 받아 주세요.',
+      grab: '휴대폰을 잡았어요. 아래 바코드 읽는 곳까지 끌어 주세요.',
+      paidGuide: '결제가 끝났어요. 승차권을 받아 주세요.',
+      paidNote: '휴대폰은 다시 넣어 두세요.\n승차권은 곧 나와요.',
+      takeButton: '승차권 받기',
+      takeLabel: '승차권 받기',
+      takeSaid: '승차권이 나와요.',
+      voice: ['비추', '비춰', '쿠폰', '바코드', '대'],
+    ),
+  };
 }
 
-class _TrainCardScreenState extends State<TrainCardScreen> {
+/// 결제기 앞에서 하기(연습): 카드는 꽂고, 휴대폰은 대고, 쿠폰은 바코드를 비추면 결제가 끝난다.
+/// 카드만 결제 뒤에 다시 빼야 한다.
+class TrainPayDeviceScreen extends StatefulWidget {
+  const TrainPayDeviceScreen({
+    super.key,
+    required this.draft,
+    required this.method,
+  });
+
+  final TrainBookingDraft draft;
+  final PayMethod method;
+
+  @override
+  State<TrainPayDeviceScreen> createState() => _TrainPayDeviceScreenState();
+}
+
+class _TrainPayDeviceScreenState extends State<TrainPayDeviceScreen> {
   bool _paid = false;
 
+  _PayAct get _act => _PayAct.of(widget.method);
+
   void _insert() {
-    sayChoice(context, '카드 꽂기',
-        sentence: '카드를 꽂았어요. 결제가 끝났어요. 이제 카드를 빼 주세요.');
+    sayChoice(context, _act.tapLabel, sentence: _act.said);
     setState(() => _paid = true);
   }
 
   void _takeOut() {
-    sayChoice(context, '카드 뺐어요', sentence: '카드를 뺐어요. 승차권이 나와요.');
+    sayChoice(context, _act.takeLabel, sentence: _act.takeSaid);
     _openTicket(context, widget.draft);
   }
 
   Future<bool> _onVoice(String heard) async {
-    if (!_paid && VoiceMatch.hasAny(heard, ['꽂', '넣', '카드'])) {
+    if (!_paid && VoiceMatch.hasAny(heard, _act.voice)) {
       _insert();
       return true;
     }
@@ -326,11 +456,9 @@ class _TrainCardScreenState extends State<TrainCardScreen> {
   Widget build(BuildContext context) {
     final d = widget.draft;
     return TrainKioskScaffold(
-      guide: _paid
-          ? '결제가 끝났어요. 카드를 빼 주세요.'
-          : '카드를 끌어서 아래 카드 넣는 곳에 꽂아 주세요.',
+      guide: _paid ? _act.paidGuide : _act.guide,
       step: 6,
-      summary: '낼 돈 ${won(d.totalPrice)} · 카드',
+      summary: '낼 돈 ${won(d.totalPrice)} · ${widget.method.short}',
       layout: d.layout,
       canGoBack: !_paid,
       onVoice: _onVoice,
@@ -338,7 +466,7 @@ class _TrainCardScreenState extends State<TrainCardScreen> {
       bottom: ElevatedButton(
         style: trainBottomButton(context),
         onPressed: _paid ? _takeOut : _insert,
-        child: Text(_paid ? '카드 뺐어요 · 승차권 받기' : '카드 꽂기 (연습)'),
+        child: Text(_paid ? _act.takeButton : _act.button),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
@@ -347,16 +475,20 @@ class _TrainCardScreenState extends State<TrainCardScreen> {
     );
   }
 
-  /// 카드를 끌어서 "카드 넣는 곳"에 놓으면 결제된다. 끌기 어려우면 아래 단추로도 된다.
+  /// 카드(휴대폰)를 끌어서 아래 칸에 놓으면 결제된다. 끌기 어려우면 아래 단추로도 된다.
   Widget _waitingView() {
     final tone = trainTone(context);
     final primary = tone.accent;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          '카드를 꽂아 주세요',
-          style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: _inkColor),
+        Text(
+          _act.title,
+          style: const TextStyle(
+            fontSize: 26,
+            fontWeight: FontWeight.bold,
+            color: _inkColor,
+          ),
         ),
         const SizedBox(height: 14),
         Container(
@@ -369,14 +501,13 @@ class _TrainCardScreenState extends State<TrainCardScreen> {
           child: Column(
             children: [
               Draggable<String>(
-                data: 'card',
-                onDragStarted: () => sayChoice(context, '',
-                    sentence: '카드를 잡았어요. 아래 카드 넣는 곳까지 끌어 주세요.'),
+                data: 'pay',
+                onDragStarted: () => sayChoice(context, '', sentence: _act.grab),
                 onDraggableCanceled: (_, _) => sayChoice(context, '',
-                    sentence: '카드 넣는 곳 위에 놓아 주세요.'),
-                feedback: _cardFace(primary),
-                childWhenDragging: _cardFace(primary, ghost: true),
-                child: _cardFace(primary),
+                    sentence: '${_act.slot} 위에 놓아 주세요.'),
+                feedback: _face(primary),
+                childWhenDragging: _face(primary, ghost: true),
+                child: _face(primary),
               ),
               const SizedBox(height: 6),
               TrainArrowDot(icon: Icons.arrow_downward, color: primary, size: 36),
@@ -393,16 +524,23 @@ class _TrainCardScreenState extends State<TrainCardScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: _paperCard(context, radius: 14),
-          child: const Text(
-            '카드를 손가락으로 끌어서 "카드 넣는 곳"에 놓아 주세요.\n끌기 어려우면 아래 단추를 눌러도 돼요.',
-            style: TextStyle(fontSize: 19, height: 1.55, color: _inkColor),
+          child: Text(
+            _act.help,
+            style: const TextStyle(fontSize: 19, height: 1.55, color: _inkColor),
           ),
         ),
       ],
     );
   }
 
-  /// 연습용 카드 그림(노란 칩). [ghost]면 끌고 가는 동안 원래 자리에 남는 흐린 모양.
+  /// 끌어다 놓을 것의 그림. 카드면 카드, 그 밖에는 휴대폰.
+  /// [ghost]면 끌고 가는 동안 원래 자리에 남는 흐린 모양.
+  Widget _face(Color primary, {bool ghost = false}) =>
+      widget.method == PayMethod.card
+      ? _cardFace(primary, ghost: ghost)
+      : _phoneFace(primary, ghost: ghost);
+
+  /// 연습용 카드 그림(노란 칩).
   Widget _cardFace(Color primary, {bool ghost = false}) {
     return Container(
       width: 132,
@@ -429,10 +567,81 @@ class _TrainCardScreenState extends State<TrainCardScreen> {
     );
   }
 
-  /// 카드 넣는 곳. 카드를 위로 가져오면 초록으로 바뀐다.
+  /// 연습용 휴대폰 그림(세로로 든 모양). 화면에 결제 표시(휴대폰 결제)나 바코드(쿠폰)가 떠 있다.
+  Widget _phoneFace(Color primary, {bool ghost = false}) {
+    final coupon = widget.method == PayMethod.coupon;
+    return Container(
+      width: 84,
+      height: 124,
+      padding: const EdgeInsets.fromLTRB(6, 10, 6, 10),
+      decoration: BoxDecoration(
+        color: ghost ? primary.withValues(alpha: .18) : _inkColor,
+        borderRadius: BorderRadius.circular(14),
+        border: ghost
+            ? Border.all(color: primary.withValues(alpha: .35), width: 1.5)
+            : null,
+      ),
+      child: ghost
+          ? null
+          : Container(
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    coupon ? Icons.qr_code_2 : Icons.contactless,
+                    size: 44,
+                    color: coupon ? _inkColor : primary,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    coupon ? '쿠폰' : '결제',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: coupon ? _inkColor : primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+
+  /// 끌어다 놓는 곳. 위로 가져오면 초록으로 바뀐다.
+  /// 카드는 넣는 틈, 휴대폰은 대는 표시, 쿠폰은 스캐너의 빨간 불빛을 그린다.
   Widget _slot({required bool hover}) {
     const ink = ToneColors.ink;
+    const scanRed = Color(0xFFD32F2F);
+    final mark = switch (widget.method) {
+      PayMethod.card => Container(
+        width: 150,
+        height: 12,
+        decoration: BoxDecoration(
+          color: ink,
+          borderRadius: BorderRadius.circular(6),
+        ),
+      ),
+      PayMethod.phone => Icon(
+        Icons.contactless,
+        size: 26,
+        color: hover ? _doneColor : ink,
+      ),
+      PayMethod.coupon => Container(
+        width: 150,
+        height: 6,
+        decoration: BoxDecoration(
+          color: scanRed,
+          borderRadius: BorderRadius.circular(3),
+        ),
+      ),
+    };
     return Container(
+      width: 220,
       height: 70,
       decoration: BoxDecoration(
         color: hover ? ToneColors.practice.fill : trainCardFill,
@@ -442,17 +651,10 @@ class _TrainCardScreenState extends State<TrainCardScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Container(
-            width: 150,
-            height: 12,
-            decoration: BoxDecoration(
-              color: ink,
-              borderRadius: BorderRadius.circular(6),
-            ),
-          ),
-          const SizedBox(height: 6),
+          mark,
+          SizedBox(height: widget.method == PayMethod.phone ? 2 : 6),
           Text(
-            hover ? '여기에 놓으세요' : '카드 넣는 곳',
+            hover ? '여기에 놓으세요' : _act.slot,
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
@@ -493,226 +695,8 @@ class _TrainCardScreenState extends State<TrainCardScreen> {
           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: _inkColor),
         ),
         const SizedBox(height: 16),
-        _note('이제 카드를 빼 주세요.\n승차권은 곧 나와요.'),
+        _note(_act.paidNote),
       ],
-    );
-  }
-}
-
-// ───────────────────────── 현금 ─────────────────────────
-
-/// 지폐 한 종류.
-class _Bill {
-  const _Bill(this.value, this.label, this.spoken, this.bg, this.line);
-
-  final int value;
-  final String label;
-
-  /// 읽어 줄 때 쓰는 이름. 예) "만 원"
-  final String spoken;
-  final Color bg;
-  final Color line;
-}
-
-const List<_Bill> _bills = [
-  _Bill(50000, '5만원', '오만 원', Color(0xFFFFF1C2), Color(0xFFB8921C)),
-  _Bill(10000, '1만원', '만 원', Color(0xFFDFF0E2), Color(0xFF4E8A5B)),
-  _Bill(5000, '5천원', '오천 원', Color(0xFFE7E7E7), Color(0xFFB85A32)),
-  _Bill(1000, '1천원', '천 원', Color(0xFFDCE8F7), Color(0xFF4F7BB8)),
-];
-
-/// 현금으로 내기(연습): 지폐 단추로 돈을 넣고, 모자라지 않으면 승차권을 받는다.
-class TrainCashScreen extends StatefulWidget {
-  const TrainCashScreen({super.key, required this.draft});
-
-  final TrainBookingDraft draft;
-
-  @override
-  State<TrainCashScreen> createState() => _TrainCashScreenState();
-}
-
-class _TrainCashScreenState extends State<TrainCashScreen> {
-  int _inserted = 0;
-
-  int get _price => widget.draft.totalPrice;
-
-  /// 남은 돈. 0보다 작으면 거스름돈.
-  int get _rest => _price - _inserted;
-
-  void _insert(_Bill b) {
-    setState(() => _inserted += b.value);
-    final rest = _rest;
-    final after = rest > 0
-        ? '${won(rest)} 더 넣어 주세요.'
-        : (rest == 0 ? '다 넣었어요.' : '거스름돈은 ${won(-rest)}이에요.');
-    sayChoice(context, b.spoken, sentence: '${b.spoken}을 넣었어요. $after');
-  }
-
-  void _giveBack() {
-    final back = _inserted;
-    // 넣은 돈을 돌려받으면 잘못 넣은 것이라 실수로 센다.
-    if (back > 0) missionTracker.mistake();
-    sayChoice(context, '넣은 돈 돌려받기',
-        sentence: back == 0 ? '아직 넣은 돈이 없어요.' : '넣은 돈 ${won(back)}을 돌려드렸어요.');
-    setState(() => _inserted = 0);
-  }
-
-  void _done() {
-    final change = -_rest;
-    sayChoice(context, '승차권 받기',
-        sentence: change > 0 ? '승차권과 거스름돈 ${won(change)}이 나와요.' : '승차권이 나와요.');
-    _openTicket(context, widget.draft);
-  }
-
-  /// "오만 원", "만 원", "오천 원", "천 원"
-  _Bill? _billFromVoice(String heard) {
-    if (VoiceMatch.hasAny(heard, ['오만', '5만', '50000'])) return _bills[0];
-    if (VoiceMatch.hasAny(heard, ['오천', '5천', '5000'])) return _bills[2];
-    if (VoiceMatch.hasAny(heard, ['만원', '1만', '일만', '10000'])) return _bills[1];
-    if (VoiceMatch.hasAny(heard, ['천원', '1천', '일천', '1000'])) return _bills[3];
-    return null;
-  }
-
-  Future<bool> _onVoice(String heard) async {
-    if (VoiceMatch.hasAny(heard, ['돌려', '반환', '취소'])) {
-      _giveBack();
-      return true;
-    }
-    if (_rest <= 0 && VoiceMatch.hasAny(heard, ['승차권', '받기', '받을'])) {
-      _done();
-      return true;
-    }
-    final b = _billFromVoice(heard);
-    if (b == null) return false;
-    _insert(b);
-    return true;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
-    final rest = _rest;
-    final enough = rest <= 0;
-    final restColor = enough ? _doneColor : const Color(0xFFA65800);
-    return TrainKioskScaffold(
-      guide: '지폐를 넣어 주세요. 연습이라 지폐 단추를 누르면 돼요.',
-      step: 6,
-      summary: '낼 돈 ${won(_price)} · 현금',
-      layout: widget.draft.layout,
-      onVoice: _onVoice,
-      onConfirm: enough ? _done : null,
-      bottom: TrainConfirmButton(
-        label: rest < 0 ? '승차권 받기 · 거스름돈 ${won(-rest)}' : '승차권 받기',
-        waitingLabel: '${won(rest)} 더 넣어 주세요',
-        onPressed: enough ? _done : null,
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              decoration: _paperCard(context),
-              child: Column(
-                children: [
-                  _moneyRow('낼 돈', won(_price), _inkColor),
-                  _moneyRow('넣은 돈', won(_inserted), primary),
-                  Divider(height: 12, color: trainTone(context).border),
-                  _moneyRow(enough ? '거스름돈' : '남은 돈', won(rest.abs()), restColor,
-                      big: true),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(child: _billButton(_bills[0])),
-                const SizedBox(width: 10),
-                Expanded(child: _billButton(_bills[1])),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(child: _billButton(_bills[2])),
-                const SizedBox(width: 10),
-                Expanded(child: _billButton(_bills[3])),
-              ],
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(50),
-                backgroundColor: trainTone(context).fill,
-                side: BorderSide(color: trainTone(context).border, width: 1.5),
-                textStyle: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
-              ),
-              onPressed: _giveBack,
-              child: const Text('넣은 돈 돌려받기'),
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              '거스름돈은 승차권과 함께 나와요.',
-              style: TextStyle(fontSize: 17, color: ToneColors.mutedInk),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _moneyRow(String label, String value, Color color, {bool big = false}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 19,
-              color: big ? color : _mutedColor,
-              fontWeight: big ? FontWeight.bold : FontWeight.normal,
-            ),
-          ),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: big ? 28 : 22,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 지폐 단추. 지폐 색 바탕에 "1만원 / 넣기".
-  Widget _billButton(_Bill b) {
-    return OutlinedButton(
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(0, 64),
-        backgroundColor: b.bg,
-        foregroundColor: _inkColor,
-        side: BorderSide(color: b.line, width: 1.5),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      ),
-      onPressed: () => _insert(b),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            b.label,
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-          ),
-          const Text(
-            '넣기',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.normal),
-          ),
-        ],
-      ),
     );
   }
 }

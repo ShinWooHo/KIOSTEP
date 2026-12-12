@@ -12,6 +12,7 @@ import '../../data/cafe_repository.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
 import '../../data/mission_tracker.dart';
+import '../../data/models.dart';
 import '../../widgets/kiosk_scaffold.dart';
 import '../../widgets/practice_payment_device.dart';
 import '../../widgets/practice_tone.dart';
@@ -22,6 +23,7 @@ import 'cafe_widgets.dart';
 /// 결제 수단 하나와, 결제기 앞에서 해야 하는 동작 안내.
 class _PayMethod {
   const _PayMethod({
+    required this.pay,
     required this.action,
     required this.icon,
     required this.label,
@@ -33,6 +35,8 @@ class _PayMethod {
     this.removeHint,
   });
 
+  /// 미션 채점에 쓰는 결제 방법(카드 / 휴대폰 / 쿠폰).
+  final PayMethod pay;
   final PaymentDeviceAction action;
   final IconData icon;
   final String label;
@@ -58,6 +62,7 @@ class CafePaymentScreen extends StatelessWidget {
 
   static const _methods = [
     _PayMethod(
+      pay: PayMethod.card,
       action: PaymentDeviceAction.insert,
       icon: Icons.credit_card,
       label: '카드 결제',
@@ -68,6 +73,7 @@ class CafePaymentScreen extends StatelessWidget {
       removeHint: '카드 그림을 눌러 뽑아 보세요',
     ),
     _PayMethod(
+      pay: PayMethod.phone,
       action: PaymentDeviceAction.tap,
       icon: Icons.smartphone,
       label: '휴대폰 결제',
@@ -76,6 +82,7 @@ class CafePaymentScreen extends StatelessWidget {
       readyHint: '휴대폰 그림을 눌러 결제기에 대 보세요',
     ),
     _PayMethod(
+      pay: PayMethod.coupon,
       action: PaymentDeviceAction.scan,
       icon: Icons.qr_code_2,
       label: '쿠폰 사용',
@@ -96,7 +103,7 @@ class CafePaymentScreen extends StatelessWidget {
     final orderId = await CafeRepository().submitOrder(order);
     final grade = mission == null
         ? null
-        : gradeCafeMission(mission, order, elapsedSec);
+        : gradeCafeMission(mission, order, elapsedSec, pay: method.pay);
     // 크레딧이 걸린 미션을 해냈으면 서버가 주문을 다시 확인해 크레딧을 준다(F-CR02).
     MissionCredit? credit;
     if (mission != null && grade != null) {
@@ -104,6 +111,7 @@ class CafePaymentScreen extends StatelessWidget {
         mission: mission,
         grade: grade,
         cafeOrderId: orderId,
+        pay: method.pay,
         steps: missionTracker.finish(wrongSteps: grade.wrongSteps),
       );
     }

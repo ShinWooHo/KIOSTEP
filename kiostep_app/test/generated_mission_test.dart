@@ -87,4 +87,30 @@ void main() {
     expect(grade.success, isFalse);
     expect(grade.reasons, hasLength(greaterThanOrEqualTo(2)));
   });
+
+  test('서버가 결제 방법을 정한 미션은 할 일 목록에 결제가 붙고, 다른 방법으로 내면 실패', () {
+    final m = generatedCafeMissionFromJson({...json, 'pay': 'coupon'});
+    expect(m.cafeGoal!.pay, PayMethod.coupon);
+    expect(m.steps.last, '쿠폰으로 결제하기');
+
+    final right = CafeOrder()
+      ..dining = DiningOption.takeOut
+      ..cart.addAll([
+        CartItem(
+          item: menu('mega-latte'),
+          temperature: Temperature.iced,
+          quantity: 2,
+        ),
+        CartItem(item: menu('mega-macaron')),
+      ]);
+    expect(
+      gradeCafeMission(m, right, 30, pay: PayMethod.coupon)!.success,
+      isTrue,
+    );
+    final grade = gradeCafeMission(m, right, 30, pay: PayMethod.card)!;
+    expect(grade.reasons.single, '결제는 쿠폰으로 해야 해요. (고른 것: 카드 결제)');
+    expect(grade.wrongSteps, ['결제']);
+    // 결제 방법을 보내지 않는 예전 서버의 미션은 결제를 보지 않는다.
+    expect(generatedCafeMissionFromJson(json).cafeGoal!.pay, isNull);
+  });
 }

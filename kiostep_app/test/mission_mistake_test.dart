@@ -91,7 +91,8 @@ void main() {
     expect(mistakesSoFar(), {'방법': 0, '메뉴': 2, '확인': 1});
 
     await tap(tester, find.textContaining('결제하기'));
-    await tap(tester, find.text('카드 결제'));
+    await tap(tester, find.text('휴대폰 결제'));
+    await tap(tester, find.byKey(const ValueKey('pay-device')));
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     expect(find.text('미션 성공!'), findsOneWidget);

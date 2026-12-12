@@ -11,6 +11,7 @@ import '../../data/cinema_seat_inventory.dart';
 import '../../data/extra_missions.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
+import '../../data/models.dart';
 import '../../widgets/kiosk_card_grid.dart';
 import '../../widgets/notebook_theme.dart';
 import '../../widgets/number_pad.dart';
@@ -375,6 +376,13 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
     final takingCard = _phase == _TerminalPhase.takeCard;
     final attempt = ++_paymentAttempt;
     if (!takingCard) {
+      // 미션 채점과 서버 확인에 쓸 결제 방법. 미션은 카드 결제나 휴대폰 결제 중 하나를 정한다.
+      _b.pay = switch (tender) {
+        _CinemaTender.card => PayMethod.card,
+        _CinemaTender.mobile => PayMethod.phone,
+        _ => null,
+      };
+      _b.payLabel = tender.label;
       final mission = currentMission.value;
       _grade = mission == null
           ? null

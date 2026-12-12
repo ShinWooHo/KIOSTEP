@@ -149,9 +149,11 @@ void main() {
 
   group('패스트푸드', () {
     /// 빅맥 세트를 담고 결제까지 간다. [large]면 "라지로 키울까요?"에 "네"를 누른다.
+    /// 결제는 [pay] 단추로 한다(이 미션은 휴대폰 결제가 정답이다).
     Future<void> orderBigMacSet(
       WidgetTester tester, {
       required bool large,
+      String pay = '휴대폰 결제',
     }) async {
       // 미션은 가게(맥도날드)가 정해져 있어 가게 고르기를 건너뛴다.
       expect(find.text('맥도날드'), findsWidgets);
@@ -163,9 +165,23 @@ void main() {
       await tap(tester, find.text(large ? '네, 크게' : '아니요, 그대로'));
       await tap(tester, find.textContaining('주문하기'));
       await tap(tester, find.textContaining('결제하기'));
-      await tap(tester, find.text('카드 결제'));
-      await tester.pump(const Duration(seconds: 2));
+      // 결제 수단은 카드·휴대폰·쿠폰 세 가지다.
+      expect(find.text('카드 결제'), findsOneWidget);
+      expect(find.text('휴대폰 결제'), findsOneWidget);
+      expect(find.text('쿠폰 사용'), findsOneWidget);
+      await tap(tester, find.text(pay));
+      // 결제 수단만 눌러서는 주문이 끝나지 않는다. 결제기 창에서 꽂거나 대야 한다.
+      expect(find.text('주문 번호'), findsNothing);
+      final device = find.byKey(const ValueKey('pay-device'));
+      await tester.tap(device);
       await tester.pumpAndSettle();
+      if (pay == '카드 결제') {
+        // 카드는 결제가 끝나면 다시 뽑아야 한다.
+        expect(find.text('결제가 끝났어요. 카드를 뽑아 주세요.'), findsOneWidget);
+        expect(find.text('주문 번호'), findsNothing);
+        await tester.tap(device);
+        await tester.pumpAndSettle();
+      }
     }
 
     testWidgets('세트를 그대로 담고 라지 권유를 거절하면 미션 성공', (tester) async {
@@ -173,6 +189,61 @@ void main() {
       await orderBigMacSet(tester, large: false);
       expect(find.text('미션 성공!'), findsOneWidget);
       expect(find.text('주문 번호'), findsOneWidget);
+      expect(find.textContaining('휴대폰 7,500원'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('주문이 맞아도 미션과 다른 결제 수단으로 내면 미션 실패로 알려 준다', (tester) async {
+      await open(tester, const FastfoodKiosk(), mission: _mock('fast2'));
+      await orderBigMacSet(tester, large: false, pay: '카드 결제');
+      expect(find.text('미션 성공!'), findsNothing);
+      expect(find.textContaining('결제는 휴대폰으로 해야 해요. (고른 것: 카드 결제)'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('결제기 창에서 결제 취소를 누르면 결제 수단을 다시 고를 수 있다', (tester) async {
+      await open(tester, const FastfoodKiosk(), mission: _mock('fast2'));
+      await tap(tester, find.text('매장에서\n식사'));
+      await tap(tester, find.text('빅맥'));
+      await tap(tester, find.text('세트'));
+      await tap(tester, find.text('7,500원 담기'));
+      await tap(tester, find.text('아니요, 그대로'));
+      await tap(tester, find.textContaining('주문하기'));
+      await tap(tester, find.textContaining('결제하기'));
+      // 쿠폰을 눌렀다가 취소하고, 휴대폰 결제로 다시 고른다.
+      await tap(tester, find.text('쿠폰 사용'));
+      expect(find.text('쿠폰 사용 · 7,500원'), findsOneWidget);
+      expect(
+        find.text('휴대폰에 쿠폰 바코드를 띄우고, 빨간 불빛이 나오는 스캐너에 비춰 주세요.'),
+        findsOneWidget,
+      );
+      await tap(tester, find.text('결제 취소'));
+      expect(find.text('주문 번호'), findsNothing);
+      await tap(tester, find.text('휴대폰 결제'));
+      expect(
+        find.text('휴대폰에서 결제 앱을 켜고, 결제기의 표시에 휴대폰을 대 주세요.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('pay-device')));
+      await tester.pumpAndSettle();
+      expect(find.text('미션 성공!'), findsOneWidget);
+      expect(find.textContaining('휴대폰 7,500원'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('결제 수단을 말로 고르면 결제기 동작이 저절로 이어진다', (tester) async {
+      await open(tester, const FastfoodKiosk(), mission: _mock('fast2'));
+      await tap(tester, find.text('매장에서\n식사'));
+      await tap(tester, find.text('빅맥'));
+      await tap(tester, find.text('세트'));
+      await tap(tester, find.text('7,500원 담기'));
+      await tap(tester, find.text('아니요, 그대로'));
+      await tap(tester, find.textContaining('주문하기'));
+      await say(tester, '결제할게요');
+      await say(tester, '삼성페이로 할게요');
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text('미션 성공!'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -207,8 +278,26 @@ void main() {
           ),
         );
       expect(order.answer, 'burgerking|TAKE_OUT|whopper|1|cheesesticks|cider');
+      // 이 미션은 쿠폰으로 내야 한다. 다른 수단으로 내면 결제 단계가 틀린 것이다.
+      final goal = _mock('fast3').fastfoodGoal!;
+      expect(goal.pay, PayMethod.coupon);
+      order.pay = PayMethod.card;
+      final wrong = gradeFastfoodMission(_mock('fast3'), order, 30)!;
+      expect(wrong.reasons.single, '결제는 쿠폰으로 해야 해요. (고른 것: 카드 결제)');
+      expect(wrong.wrongSteps, ['결제']);
+      order.pay = PayMethod.coupon;
       final grade = gradeFastfoodMission(_mock('fast3'), order, 30)!;
       expect(grade.success, isTrue);
+      // 미션이 결제 수단을 정했으면 서버에 보내는 글 끝에 고른 수단이 붙는다.
+      expect(
+        order.answerFor(goal),
+        'burgerking|TAKE_OUT|whopper|1|cheesesticks|cider|coupon',
+      );
+      // 결제 수단을 정하지 않던 예전 미션(예전 서버)에는 붙이지 않는다.
+      expect(
+        order.answerFor(const FastfoodGoal(brand: 'burgerking', takeOut: true, burger: 'whopper')),
+        'burgerking|TAKE_OUT|whopper|1|cheesesticks|cider',
+      );
     });
   });
 
@@ -536,13 +625,59 @@ void main() {
       await tap(tester, find.text('알아서 골라 주기'));
       await tap(tester, find.text('2석 · 좌석선택'));
       await tap(tester, find.text('결제 수단 선택하기'));
-      await tap(tester, find.text('QR 간편결제'));
-      await tap(tester, find.text('결제 코드 비추기'));
+      // 이 미션은 휴대폰 결제가 정답이다.
+      await tap(tester, find.text('휴대폰 결제'));
+      await tap(tester, find.text('휴대폰 대기'));
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
       expect(find.text('미션 성공!'), findsOneWidget);
       expect(find.text('입장권 (연습)'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('미션과 다른 결제 수단으로 내면 실패하고 이유를 알려 준다', (tester) async {
+      await open(tester, const CinemaKiosk(now: _mondayMorning), mission: _mock('cine2'));
+      await tap(tester, find.text('명량'));
+      await tap(tester, find.text('오후 12시 50분'));
+      await tap(tester, find.byTooltip('일반 줄이기'));
+      await tap(tester, find.byTooltip('경로 늘리기'));
+      await tap(tester, find.byTooltip('경로 늘리기'));
+      await tap(tester, find.text('경로 2명 · 자리 고르기'));
+      await tap(tester, find.text('알아서 골라 주기'));
+      await tap(tester, find.text('2석 · 좌석선택'));
+      await tap(tester, find.text('결제 수단 선택하기'));
+      // 미션은 휴대폰 결제인데 QR 간편결제로 낸다.
+      await tap(tester, find.text('QR 간편결제'));
+      await tap(tester, find.text('결제 코드 비추기'));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text('입장권 (연습)'), findsOneWidget);
+      expect(
+        find.textContaining('결제는 휴대폰으로 해야 해요. (고른 것: QR 간편결제)'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    test('서버에 보내는 영화 예매 내용은 미션이 결제 방법을 정했을 때만 결제 방법을 붙인다', () {
+      final booking = CinemaBooking()
+        ..movie = builtinMovies.firstWhere((m) => m.title == '명량')
+        ..time = '12:50'
+        ..adults = 0
+        ..seniors = 2
+        ..pay = PayMethod.phone;
+      const old = CinemaGoal(movie: '명량', time: '12:50', seniors: 2);
+      const withPay = CinemaGoal(
+        movie: '명량',
+        time: '12:50',
+        seniors: 2,
+        pay: PayMethod.phone,
+      );
+      expect(booking.answerFor(old), '명량|12:50|0|0|2');
+      expect(booking.answerFor(withPay), '명량|12:50|0|0|2|phone');
+      // QR 간편결제나 영화관람권처럼 미션이 정하지 않는 수단으로 내면 "-"로 적는다.
+      booking.pay = null;
+      expect(booking.answerFor(withPay), '명량|12:50|0|0|2|-');
     });
 
     testWidgets('결제 도중 뒤로 가면 좌석이 유지되고 관람권 번호를 고쳐서 발권할 수 있다', (tester) async {
