@@ -61,15 +61,13 @@ class RecordText extends StatelessWidget {
   }
 }
 
-/// 서버가 보낸 시간순을 보존한다. 최근 열 건을 먼저 고른 다음 성공 여부를 본다.
-class RecentMissionTimes {
-  RecentMissionTimes(List<MissionAttempt> recent)
-    : attempts = recent.sublist(math.max(0, recent.length - 10));
-  final List<MissionAttempt> attempts;
-  late final List<MissionAttempt> successes = attempts
-      .where((a) => a.success)
-      .toList();
-  static const basis = '최근 도전 중 성공한 미션 기준';
+/// 한 업종에서 성공한 미션의 걸린 시간(오래된 것부터).
+class SuccessTimes {
+  const SuccessTimes(this.label, this.successes);
+
+  /// 업종 이름. 업종을 나누지 않았으면 null.
+  final String? label;
+  final List<MissionAttempt> successes;
 
   List<(String, int)> get measurements => switch (successes.length) {
     0 => [],
@@ -89,9 +87,57 @@ class RecentMissionTimes {
   }
 
   String get spoken => [
-    basis,
-    for (final (label, sec) in measurements) '$label ${tookText(sec)}',
+    ?label,
+    for (final (name, sec) in measurements) '$name ${tookText(sec)}',
     assessment,
+  ].join('. ');
+}
+
+/// 서버가 보낸 시간순을 보존한다. 최근 열 건을 먼저 고른 다음 성공 여부를 본다.
+/// 업종이 다르면 걸리는 시간이 달라서, 성공한 미션이 여러 업종에 걸쳐 있으면
+/// 업종별로 나눠 같은 업종끼리만 견준다.
+class RecentMissionTimes {
+  RecentMissionTimes(List<MissionAttempt> recent)
+    : attempts = recent.sublist(math.max(0, recent.length - 10));
+  final List<MissionAttempt> attempts;
+  late final List<MissionAttempt> successes = attempts
+      .where((a) => a.success)
+      .toList();
+  static const basis = '최근 도전 중 성공한 미션 기준';
+  static const byTypeNote = '업종마다 걸리는 시간이 달라서 같은 업종끼리 비교했어요.';
+
+  /// 성공한 미션을 업종별로 나눈 것(최근에 성공한 업종부터).
+  late final List<SuccessTimes> byType = () {
+    final map = <BusinessType?, List<MissionAttempt>>{};
+    for (final a in successes) {
+      map.putIfAbsent(a.type, () => []).add(a);
+    }
+    int lastAt(MapEntry<BusinessType?, List<MissionAttempt>> e) =>
+        successes.lastIndexOf(e.value.last);
+    final entries = map.entries.toList()
+      ..sort((a, b) => lastAt(b).compareTo(lastAt(a)));
+    return [
+      for (final e in entries) SuccessTimes(e.key?.label ?? '기타', e.value),
+    ];
+  }();
+
+  /// 성공한 미션이 두 업종 넘게 섞여 있으면 업종별로 보여 준다.
+  bool get mixed => byType.length > 1;
+
+  late final SuccessTimes _all = SuccessTimes(null, successes);
+
+  /// 업종이 섞여 있으면 비어 있다([byType]을 본다).
+  List<(String, int)> get measurements => mixed ? const [] : _all.measurements;
+
+  String get assessment => mixed ? byTypeNote : _all.assessment;
+
+  String get spoken => [
+    basis,
+    if (mixed) ...[
+      byTypeNote,
+      for (final g in byType) g.spoken,
+    ] else
+      _all.spoken,
   ].join('. ');
 }
 
@@ -100,10 +146,48 @@ class SuccessTimeSection extends StatelessWidget {
   final RecentMissionTimes times;
   final bool showBars;
 
+  Widget _measurements(List<(String, int)> entries) {
+    final longest = entries.fold(0, (max, item) => math.max(max, item.$2));
+    if (showBars && entries.length == 2) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, entry) in entries.indexed)
+            StatBar(
+              label: entry.$1,
+              value: tookText(entry.$2),
+              fraction: longest == 0 ? 0 : entry.$2 / longest,
+              color: i == 0 ? statSoft : statGreen,
+              strong: i == 1,
+              labelWidth: 88,
+            ),
+        ],
+      );
+    }
+    return Wrap(
+      spacing: 18,
+      runSpacing: 4,
+      children: [
+        for (final (label, sec) in entries)
+          RecordText(
+            '$label ${tookText(sec)}',
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+      ],
+    );
+  }
+
+  Widget _assessment(String text, {required bool strong}) => RecordText(
+    text,
+    style: TextStyle(
+      fontSize: 18,
+      fontWeight: strong ? FontWeight.w700 : FontWeight.normal,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final entries = times.measurements;
-    final longest = entries.fold(0, (max, item) => math.max(max, item.$2));
     return StatSection(
       title: '걸린 시간',
       child: Column(
@@ -113,42 +197,31 @@ class SuccessTimeSection extends StatelessWidget {
             RecentMissionTimes.basis,
             style: TextStyle(fontSize: 16, color: statMuted),
           ),
-          if (entries.isNotEmpty) const SizedBox(height: 6),
-          if (showBars && entries.length == 2)
-            for (final (i, entry) in entries.indexed)
-              StatBar(
-                label: entry.$1,
-                value: tookText(entry.$2),
-                fraction: longest == 0 ? 0 : entry.$2 / longest,
-                color: i == 0 ? statSoft : statGreen,
-                strong: i == 1,
-                labelWidth: 88,
-              )
-          else
-            Wrap(
-              spacing: 18,
-              runSpacing: 4,
-              children: [
-                for (final (label, sec) in entries)
-                  RecordText(
-                    '$label ${tookText(sec)}',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-              ],
+          if (times.mixed) ...[
+            const RecordText(
+              RecentMissionTimes.byTypeNote,
+              style: TextStyle(fontSize: 16, color: statMuted),
             ),
-          const SizedBox(height: 8),
-          RecordText(
-            times.assessment,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: entries.length == 2
-                  ? FontWeight.w700
-                  : FontWeight.normal,
-            ),
-          ),
+            for (final g in times.byType) ...[
+              const SizedBox(height: 14),
+              RecordText(
+                g.label!,
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              _measurements(g.measurements),
+              const SizedBox(height: 6),
+              _assessment(g.assessment, strong: g.measurements.length == 2),
+            ],
+          ] else ...[
+            if (entries.isNotEmpty) const SizedBox(height: 6),
+            _measurements(entries),
+            const SizedBox(height: 8),
+            _assessment(times.assessment, strong: entries.length == 2),
+          ],
         ],
       ),
     );
