@@ -445,8 +445,9 @@ class CreditServiceTest {
         GeneratedMissionResponse c = extraMissionGenerator.generateCinema(id, true);
         String rightMovie = answerOf(c);
         String moviePay = (String) c.extra().spec().get("pay");
-        assertThat(moviePay).isIn("card", "phone", "coupon");
-        String otherMoviePay = "card".equals(moviePay) ? "coupon" : "card";
+        // 영화관 결제 화면에는 쿠폰 단추가 없어, 미션은 카드나 휴대폰 중 하나를 정한다.
+        assertThat(moviePay).isIn("card", "phone");
+        String otherMoviePay = "card".equals(moviePay) ? "phone" : "card";
         assertThat(finish(id, c, rightMovie.substring(0, rightMovie.lastIndexOf('|') + 1) + otherMoviePay)
                 .credit()).isNull();
         assertThat(c.goal()).contains("예매하세요. 결제는 ").endsWith("로 하세요.");

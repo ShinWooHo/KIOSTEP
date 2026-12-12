@@ -36,6 +36,14 @@ public enum MissionPay {
         return values()[random.nextInt(values().length)];
     }
 
+    /**
+     * 카드 결제와 휴대폰 결제 중 하나를 고른다. 영화관 결제 화면에는 "쿠폰 사용" 단추가 없어
+     * (휴대폰 결제 / 카드 결제 / QR 간편결제 / 영화관람권), 영화관 미션은 이 둘 중에서 정한다.
+     */
+    public static MissionPay pickCardOrPhone(Random random) {
+        return random.nextBoolean() ? CARD : PHONE;
+    }
+
     /** [code]가 결제 수단 값(card | phone | coupon)인지. */
     public static boolean isCode(String code) {
         for (MissionPay pay : values()) {

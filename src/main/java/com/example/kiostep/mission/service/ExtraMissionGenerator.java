@@ -173,8 +173,8 @@ public class ExtraMissionGenerator {
         String people = peopleText(adults, teens, seniors);
 
         int totalPrice = screening.total(adults, teens, seniors);
-        // 마지막 결제 화면에서 무엇으로 낼지(카드 결제 / 휴대폰 결제 / 쿠폰 사용).
-        MissionPay pay = MissionPay.pick(random);
+        // 마지막 결제 화면에서 무엇으로 낼지(카드 결제 / 휴대폰 결제).
+        MissionPay pay = MissionPay.pickCardOrPhone(random);
         String goal = "'" + movie.title() + "' " + timeText(time) + " 상영을 " + people + "으로 예매하세요. "
                 + pay.sentence();
         List<String> texts = List.of("'" + movie.title() + "' 보기", timeText(time) + " 상영", people,
