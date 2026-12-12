@@ -9,6 +9,7 @@ import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
 import '../../data/mission_tracker.dart';
 import '../../data/models.dart';
+import '../../data/train_ticket_store.dart';
 import '../../widgets/pay_icon.dart';
 import '../../widgets/practice_tone.dart';
 import 'train_kiosk.dart';
@@ -33,6 +34,11 @@ void _openTicket(BuildContext context, TrainBookingDraft draft) {
   final grade = mission == null
       ? null
       : gradeTrainMission(mission, draft, missionElapsedSec);
+  // 산 표는 "예약한 승차권 찾기"에서 다시 뽑아 볼 수 있게 모아 둔다.
+  // 연습에서 산 표와 미션에서 산 표를 따로 모으고, 미션 중에는 미션대로 산 표만 모은다.
+  if (grade == null || grade.success) {
+    TrainTicketStore.add(draft, mission: mission != null);
+  }
   // 저장을 기다리지 않는다. 서버에 못 붙어도 승차권은 바로 나온다.
   // 크레딧이 걸린 오늘의 미션이면, 서버가 산 표를 다시 확인해 크레딧을 준다(F-CR02).
   // 그 답은 승차권 화면이 받아서 보여 준다.

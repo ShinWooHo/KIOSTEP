@@ -20,9 +20,13 @@ class TrainTicketScreen extends StatelessWidget {
     this.grade,
     this.credit,
     this.creditAmount = 0,
+    this.reserved = false,
   });
 
   final TrainBookingDraft draft;
+
+  /// 예약한 승차권 찾기로 뽑은 표인지. 전에 사 둔 표라서 결제 단계 없이 예약 내역에서 바로 온다.
+  final bool reserved;
 
   /// 미션 채점 결과. 미션 중이 아니면 null.
   final MissionGrade? grade;
@@ -34,8 +38,8 @@ class TrainTicketScreen extends StatelessWidget {
   /// 이 미션에 걸린 크레딧.
   final int creditAmount;
 
-  /// 챙길 것 안내. 카드로 냈으면 카드도 챙긴다.
-  String get _takeText => draft.payMethod == PayMethod.card
+  /// 챙길 것 안내. 방금 카드로 냈으면 카드도 챙긴다.
+  String get _takeText => draft.payMethod == PayMethod.card && !reserved
       ? '승차권과 카드를 꼭 챙기세요.'
       : '승차권을 꼭 챙기세요.';
 
@@ -45,18 +49,27 @@ class TrainTicketScreen extends StatelessWidget {
     final tone = trainTone(context);
     final primary = tone.accent;
     final grade = this.grade;
+    // 미션 중에 예약한 승차권을 찾았으면, 미션(승차권 사기)을 이어서 하게 첫 화면으로 돌려보낸다.
+    final backToMission = reserved && currentMission.value != null;
+    void done() =>
+        backToMission ? backToTrainStart(context) : leaveTrainKiosk(context);
     return TrainKioskScaffold(
-      guide: '승차권이 나왔어요. $_takeText',
-      step: 7,
-      summary: '결제가 끝났어요',
+      guide: reserved
+          ? '예약한 승차권이 나왔어요. $_takeText'
+          : '승차권이 나왔어요. $_takeText',
+      step: reserved ? null : 7,
+      summary: reserved ? '예약한 승차권을 찾았어요' : '결제가 끝났어요',
       layout: draft.layout,
       summaryDone: true,
       canGoBack: false,
-      onConfirm: () => leaveTrainKiosk(context),
+      backBlockedText: reserved
+          ? '승차권을 뽑아서 뒤로 갈 수 없어요'
+          : '결제가 끝나서 뒤로 갈 수 없어요',
+      onConfirm: done,
       bottom: ElevatedButton(
         style: trainBottomButton(context),
-        onPressed: () => leaveTrainKiosk(context),
-        child: const Text('처음으로'),
+        onPressed: done,
+        child: Text(backToMission ? '첫 화면으로 · 미션 계속하기' : '처음으로'),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
@@ -85,6 +98,21 @@ class TrainTicketScreen extends StatelessWidget {
                     );
                   },
                 ),
+            ],
+            if (backToMission) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: ToneColors.mission.fill,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: ToneColors.mission.border),
+                ),
+                child: const Text(
+                  '지금 미션은 "승차권 사기"로 해요. 첫 화면으로 돌아가 승차권 사기를 눌러 주세요.',
+                  style: TextStyle(fontSize: 18, height: 1.5, color: ToneColors.ink),
+                ),
+              ),
+              const SizedBox(height: 14),
             ],
             const Text(
               '승차권이 나왔어요!',
@@ -157,6 +185,7 @@ class TrainTicketScreen extends StatelessWidget {
           _infoRow('열차', '${t.label} · ${draft.seatClass.label}'),
           _infoRow('자리', seatText(draft)),
           _infoRow('인원', '${draft.peopleText} · ${won(draft.totalPrice)}'),
+          if (reserved) _infoRow('결제', '살 때 결제했어요'),
         ],
       ),
     );
