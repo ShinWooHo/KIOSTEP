@@ -298,8 +298,10 @@ class _SectionTitle extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
               decoration: BoxDecoration(
-                color: ToneColors.retry.fill,
-                border: Border.all(color: ToneColors.retry.border),
+                color: PracticePalette.of(context).retry.fill,
+                border: Border.all(
+                  color: PracticePalette.of(context).retry.border,
+                ),
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
@@ -307,7 +309,7 @@ class _SectionTitle extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
-                  color: ToneColors.retry.accent,
+                  color: PracticePalette.of(context).retry.accent,
                 ),
               ),
             ),
@@ -343,7 +345,7 @@ class _OptionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = selected ? color : ToneColors.ink;
-    final soft = ToneColors.brand(color);
+    final soft = PracticePalette.of(context).brand(color);
     return Material(
       color: selected ? soft.fill : Colors.white,
       borderRadius: BorderRadius.circular(16),

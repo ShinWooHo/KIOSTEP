@@ -51,7 +51,7 @@ class CafeDoneScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final grade = result.grade;
     final color = order.layout.color;
-    final tone = cafeLayoutTone(order.layout);
+    final tone = cafeLayoutTone(context, order.layout);
     return CafeKioskTheme(
       layout: order.layout,
       // 결제가 끝났으므로 뒤로 가도 결제 화면이 아니라 연습 밖으로 나간다.

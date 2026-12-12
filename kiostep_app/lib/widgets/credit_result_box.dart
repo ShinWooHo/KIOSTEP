@@ -33,7 +33,7 @@ class CreditResultBox extends StatelessWidget {
         '나이 확인이 되지 않아서예요. 첫 화면에서 얼굴로 나이를 확인하면 받을 수 있어요.',
       ),
     };
-    const tone = ToneColors.credit;
+    final tone = PracticePalette.of(context).credit;
     return SizedBox(
       width: double.infinity,
       child: ToneCard(

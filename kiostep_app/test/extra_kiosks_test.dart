@@ -105,10 +105,11 @@ void main() {
     Mission? mission,
     Size size = const Size(384, 832),
     double scale = 1,
+    bool classicUi = false,
   }) async {
     speaking = _SpeakingVoice();
     voice = speaking;
-    settings = AppSettings();
+    settings = AppSettings(classicUi: classicUi);
     tester.view.physicalSize = size * 2;
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
@@ -367,6 +368,32 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('입장권 (연습)'), findsOneWidget);
       expect(find.text('28,500원'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('직관적인 영화관에서 모양을 바꿔도 좌석·금액을 유지해 입장권을 발급한다', (tester) async {
+      await open(
+        tester,
+        CinemaKiosk(repository: _ScheduledCinema(), now: _mondayMorning),
+        classicUi: true,
+      );
+      await tap(tester, find.text('명량'));
+      await tap(tester, find.text('14:00'));
+      await tap(tester, find.textContaining('자리 고르기'));
+      await tap(tester, find.text('알아서 골라 주기'));
+      await tap(tester, find.text('1석 · 좌석선택'));
+      await tap(tester, find.text('결제 수단 선택하기'));
+      settings.setClassicUi(false);
+      await tester.pumpAndSettle();
+      expect(find.text('12,000원'), findsOneWidget);
+      settings.setClassicUi(true);
+      await tester.pumpAndSettle();
+      await say(tester, '삼성페이');
+      await tap(tester, find.text('휴대폰 대기'));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text('입장권 (연습)'), findsOneWidget);
+      expect(find.text('12,000원'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart' show Uint8List, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_settings.dart';
-import '../../widgets/notebook_paper.dart';
 import '../../widgets/notebook_theme.dart';
 import '../../core/voice_service.dart';
 import '../../data/auth_repository.dart';
@@ -309,7 +308,7 @@ class _Message extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (icon != null)
-          Icon(icon, size: 72, color: NotebookPaper.pen)
+          Icon(icon, size: 72, color: Theme.of(context).colorScheme.primary)
         else
           const Padding(
             padding: EdgeInsets.all(12),

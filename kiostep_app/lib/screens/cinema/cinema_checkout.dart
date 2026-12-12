@@ -180,10 +180,13 @@ class _TenderChoice extends StatelessWidget {
       curve: Curves.easeOutCubic,
       onEnd: onAnimationEnd,
       decoration: BoxDecoration(
-        color: selected ? _soft.fill : Colors.white,
+        color: selected ? _cinemaTone(context).fill : Colors.white,
         borderRadius: BorderRadius.circular(ToneColors.radius),
-        border: Border.all(color: ToneColors.ink, width: 2),
-        boxShadow: selected ? const [] : ToneColors.hardShadow,
+        border: Border.all(
+          color: _cinemaTone(context).border,
+          width: PracticePalette.of(context).isClassic ? 1.2 : 2,
+        ),
+        boxShadow: selected ? const [] : PracticePalette.of(context).shadow,
       ),
       child: Material(
         color: Colors.transparent,

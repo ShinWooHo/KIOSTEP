@@ -56,13 +56,13 @@ void _openTicket(BuildContext context, TrainBookingDraft draft) {
 
 
 /// 꿀색 안내 상자.
-Widget _note(String text) {
+Widget _note(BuildContext context, String text) {
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     decoration: BoxDecoration(
-      color: ToneColors.credit.fill,
+      color: PracticePalette.of(context).credit.fill,
       borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: ToneColors.credit.border),
+      border: Border.all(color: PracticePalette.of(context).credit.border),
     ),
     child: Text(
       text,
@@ -644,7 +644,9 @@ class _TrainPayDeviceScreenState extends State<TrainPayDeviceScreen> {
       width: 220,
       height: 70,
       decoration: BoxDecoration(
-        color: hover ? ToneColors.practice.fill : trainCardFill,
+        color: hover
+            ? PracticePalette.of(context).practice.fill
+            : trainCardFill,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: hover ? _doneColor : ink, width: 2),
       ),
@@ -678,7 +680,10 @@ class _TrainPayDeviceScreenState extends State<TrainPayDeviceScreen> {
             decoration: BoxDecoration(
               color: _doneColor,
               shape: BoxShape.circle,
-              border: Border.all(color: ToneColors.practice.border, width: 6),
+              border: Border.all(
+                color: PracticePalette.of(context).practice.border,
+                width: 6,
+              ),
             ),
             child: const Icon(Icons.check, size: 56, color: Colors.white),
           ),
@@ -695,7 +700,7 @@ class _TrainPayDeviceScreenState extends State<TrainPayDeviceScreen> {
           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: _inkColor),
         ),
         const SizedBox(height: 16),
-        _note(_act.paidNote),
+        _note(context, _act.paidNote),
       ],
     );
   }

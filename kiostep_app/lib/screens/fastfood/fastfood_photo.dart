@@ -47,7 +47,7 @@ class FoodPhoto extends StatelessWidget {
             fit: fit,
             // 사진이 없을 때만 이모지를 보여 준다(가게 색을 옅게 푼 바탕).
             errorBuilder: (_, _, _) => ColoredBox(
-              color: ToneColors.brand(brand.color).fill,
+              color: PracticePalette.of(context).brand(brand.color).fill,
               child: Center(
                 child: Text(
                   item.emoji,

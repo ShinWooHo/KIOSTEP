@@ -98,9 +98,11 @@ class TrainTicketScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: ToneColors.credit.fill,
+                color: PracticePalette.of(context).credit.fill,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: ToneColors.credit.border),
+                border: Border.all(
+                  color: PracticePalette.of(context).credit.border,
+                ),
               ),
               child: const Text(
                 '타는 곳 번호는 역 안 전광판에서 볼 수 있어요. 출발 10분 전까지 가 계세요.',

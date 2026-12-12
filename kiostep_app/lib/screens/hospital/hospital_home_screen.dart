@@ -98,9 +98,11 @@ class _HospitalHomeScreenState extends State<HospitalHomeScreen> {
                 Container(
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: HospitalTone.reception.fill,
+                    color: HospitalTone.reception(context).fill,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: HospitalTone.reception.border),
+                    border: Border.all(
+                      color: HospitalTone.reception(context).border,
+                    ),
                   ),
                   child: label,
                 ),
@@ -248,10 +250,17 @@ class _TaskButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final reception = task.service == HospitalService.reception;
     final ink = reception ? HospitalTone.navy : HospitalTone.teal;
-    final tone = reception ? HospitalTone.reception : HospitalTone.payment;
+    final tone = reception
+        ? HospitalTone.reception(context)
+        : HospitalTone.payment(context);
     final tile = layout == HospitalLayout.tiles;
     // 좁은 폭에서도 업무명이 한 줄에 남도록 줄 배치의 동그라미는 원래 아이콘 자리만큼만 쓴다.
-    final icon = HospitalTone.iconDot(task.icon, ink, size: tile ? 52 : 34);
+    final icon = HospitalTone.iconDot(
+      context,
+      task.icon,
+      ink,
+      size: tile ? 52 : 34,
+    );
     final text = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: tile

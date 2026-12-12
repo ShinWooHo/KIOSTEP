@@ -113,7 +113,7 @@ class _DepartmentChoice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
-    final tone = ToneColors.brand(primary);
+    final tone = PracticePalette.of(context).brand(primary);
     final name = Text(
       department.name,
       textAlign: tile ? TextAlign.center : TextAlign.start,

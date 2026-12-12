@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../classic/widgets/notebook_theme.dart' as blue;
+import '../core/app_settings.dart';
+
 import 'notebook_paper.dart';
 
 /// 일반 앱 화면이나 안내창 한 개에만 적용한다. 새로 여는 연습 라우트에는 전달되지 않는다.
@@ -23,6 +26,9 @@ class NotebookTheme extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (useClassicUi(context)) {
+      return Theme(data: blue.NotebookTheme.dataOf(context), child: child);
+    }
     final base = Theme.of(context);
     final scheme = base.colorScheme.copyWith(
       primary: NotebookPaper.pen,

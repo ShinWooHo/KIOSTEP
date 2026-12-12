@@ -94,9 +94,14 @@ mixin StepKiosk<T extends StatefulWidget> on State<T> {
         style: base.outlinedButtonTheme.style?.copyWith(
           foregroundColor: WidgetStatePropertyAll(color),
           side: WidgetStatePropertyAll(
-            BorderSide(color: ToneColors.brand(color).border, width: 1.5),
+            BorderSide(
+              color: PracticePalette.of(context).brand(color).border,
+              width: 1.5,
+            ),
           ),
-          backgroundColor: WidgetStatePropertyAll(ToneColors.brand(color).fill),
+          backgroundColor: WidgetStatePropertyAll(
+            PracticePalette.of(context).brand(color).fill,
+          ),
         ),
       ),
     );
@@ -247,7 +252,7 @@ class CountRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
-    final tone = ToneColors.brand(primary);
+    final tone = PracticePalette.of(context).brand(primary);
     Widget button(IconData icon, String tip, VoidCallback? onTap) => SizedBox(
       width: 56,
       height: 56,
@@ -337,19 +342,25 @@ class KioskCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
-    final tone = ToneColors.brand(primary);
+    final tone = PracticePalette.of(context).brand(primary);
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        boxShadow: ToneColors.hardShadow,
+        boxShadow: PracticePalette.of(context).shadow,
       ),
       child: Material(
         color: selected ? tone.fill : Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: selected
-              ? BorderSide(color: primary, width: 3)
-              : const BorderSide(color: ToneColors.ink, width: 2),
+              ? BorderSide(
+                  color: primary,
+                  width: PracticePalette.of(context).isClassic ? 2.5 : 3,
+                )
+              : BorderSide(
+                  color: tone.border,
+                  width: PracticePalette.of(context).isClassic ? 1.2 : 2,
+                ),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

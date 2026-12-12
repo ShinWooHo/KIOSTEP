@@ -63,7 +63,7 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
   Color get _color => _brand.color;
 
   /// 가게 색을 옅게 푼 카드 바탕·테두리(연습 방식 화면과 같은 느낌).
-  ToneColors get _tone => ToneColors.brand(_color);
+  ToneColors get _tone => PracticePalette.of(context).brand(_color);
 
   /// 아래 큰 단추: 그림자 없이 둥글게. 색은 [frame]이 가게 색으로 정한다.
   ButtonStyle get _bottomStyle => ElevatedButton.styleFrom(
@@ -146,7 +146,7 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
         backgroundColor: ToneColors.paper,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        shape: _dialogShape(_color),
+        shape: _dialogShape(context, _color),
         title: const Text(
           '라지 세트로 바꾸시겠어요?',
           style: TextStyle(
@@ -379,7 +379,10 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
             color: b.color,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
-              side: BorderSide(color: ToneColors.brand(b.color).border, width: 1.5),
+              side: BorderSide(
+                color: PracticePalette.of(context).brand(b.color).border,
+                width: 1.5,
+              ),
             ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -1012,9 +1015,9 @@ class _FastfoodKioskState extends State<FastfoodKiosk> with StepKiosk {
 }
 
 /// 안내창 모양: 종이색 바탕, 둥근 모서리, 가게 색을 옅게 푼 얇은 테두리.
-ShapeBorder _dialogShape(Color color) => RoundedRectangleBorder(
+ShapeBorder _dialogShape(BuildContext context, Color color) => RoundedRectangleBorder(
   borderRadius: BorderRadius.circular(20),
-  side: BorderSide(color: ToneColors.brand(color).border),
+  side: BorderSide(color: PracticePalette.of(context).brand(color).border),
 );
 
 /// 안내창 아래 글자 단추. [filled]면 가게 색으로 채운다.
@@ -1041,7 +1044,7 @@ class _SetOrSingleDialog extends StatelessWidget {
       child: OutlinedButton(
         style: OutlinedButton.styleFrom(
           foregroundColor: color,
-          backgroundColor: ToneColors.brand(color).fill,
+          backgroundColor: PracticePalette.of(context).brand(color).fill,
           side: BorderSide(color: color, width: 2),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           shape: RoundedRectangleBorder(
@@ -1087,7 +1090,7 @@ class _SetOrSingleDialog extends StatelessWidget {
       backgroundColor: ToneColors.paper,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      shape: _dialogShape(color),
+      shape: _dialogShape(context, color),
       title: Text(
         burger.name,
         style: const TextStyle(
@@ -1180,12 +1183,14 @@ class _SetOptionsDialogState extends State<_SetOptionsDialog> {
                   // 고른 것은 가게 색, 나머지는 옅은 바탕에 얇은 테두리.
                   backgroundColor: item.id == picked.id
                       ? widget.color
-                      : ToneColors.brand(widget.color).fill,
+                      : PracticePalette.of(context).brand(widget.color).fill,
                   foregroundColor: item.id == picked.id ? Colors.white : widget.color,
                   side: BorderSide(
                     color: item.id == picked.id
                         ? widget.color
-                        : ToneColors.brand(widget.color).border,
+                        : PracticePalette.of(context)
+                              .brand(widget.color)
+                              .border,
                     width: 1.5,
                   ),
                   shape: const StadiumBorder(),
@@ -1210,7 +1215,7 @@ class _SetOptionsDialogState extends State<_SetOptionsDialog> {
       backgroundColor: ToneColors.paper,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      shape: _dialogShape(widget.color),
+      shape: _dialogShape(context, widget.color),
       title: Text(
         '${widget.burger.name} 세트',
         style: const TextStyle(

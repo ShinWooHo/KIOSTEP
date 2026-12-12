@@ -859,8 +859,8 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
             alignment: Alignment.centerLeft,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: _soft.fill,
-                border: Border.all(color: _soft.border),
+                color: _cinemaTone(context).fill,
+                border: Border.all(color: _cinemaTone(context).border),
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Padding(
@@ -1133,7 +1133,7 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
             decoration: BoxDecoration(
               color: _ivory,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: _soft.border),
+              border: Border.all(color: _cinemaTone(context).border),
             ),
             child: Semantics(
               liveRegion: true,
@@ -1181,7 +1181,7 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
             builder: (_, progress, _) => LinearProgressIndicator(
               value: progress,
               color: _wine,
-              backgroundColor: _soft.fill,
+              backgroundColor: _cinemaTone(context).fill,
               minHeight: 8,
               semanticsLabel: method.processing,
             ),

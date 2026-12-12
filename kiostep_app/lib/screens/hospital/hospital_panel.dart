@@ -10,15 +10,15 @@ abstract final class HospitalTone {
   static const slate = Color(0xff364753);
   static const terminal = Color(0xff243646);
   // 바탕은 원래 창구 색(옅은 하늘·옅은 민트)을 그대로 쓰고 테두리만 고유색에서 만든다.
-  static final reception = ToneColors(
+  static ToneColors reception(BuildContext context) => ToneColors(
     navy,
     const Color(0xffeef4f9),
-    ToneColors.brand(navy).border,
+    PracticePalette.of(context).brand(navy).border,
   );
-  static final payment = ToneColors(
+  static ToneColors payment(BuildContext context) => ToneColors(
     teal,
     const Color(0xffebf5f1),
-    ToneColors.brand(teal).border,
+    PracticePalette.of(context).brand(teal).border,
   );
 
   /// 매장 색을 흰 바탕에 옅게 푼 색(크림색과 섞으면 파랑이 잿빛이 된다).
@@ -32,14 +32,14 @@ abstract final class HospitalTone {
   static const sheet = Color(0xFFFDFDFD);
 
   /// 아이콘을 담는 옅은 동그라미.
-  static Widget iconDot(IconData icon, Color color, {double size = 44}) =>
+  static Widget iconDot(BuildContext context, IconData icon, Color color, {double size = 44}) =>
       Container(
         width: size,
         height: size,
         decoration: BoxDecoration(
           color: sheet,
           shape: BoxShape.circle,
-          border: Border.all(color: ToneColors.brand(color).border),
+          border: Border.all(color: PracticePalette.of(context).brand(color).border),
         ),
         child: Icon(icon, color: color, size: size * .6),
       );
@@ -64,7 +64,7 @@ class HospitalPanel extends StatelessWidget {
             decoration: BoxDecoration(
               color: HospitalTone.sheet,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: HospitalTone.reception.border),
+              border: Border.all(color: HospitalTone.reception(context).border),
             ),
             child: child,
           ),

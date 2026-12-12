@@ -21,30 +21,30 @@ class NotebookTheme extends StatelessWidget {
     textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
   );
 
-  @override
-  Widget build(BuildContext context) {
+  static ThemeData dataOf(BuildContext context) {
     final base = AppTheme.light();
-    return Theme(
-      data: base.copyWith(
-        platform: Theme.of(context).platform,
-        appBarTheme: base.appBarTheme.copyWith(
-          toolbarHeight: MediaQuery.textScalerOf(context).scale(24) > 30
-              ? 80
-              : 64,
-        ),
-        // 공통 화면에는 가로 한 줄에 여러 개가 오는 버튼도 있다.
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: base.elevatedButtonTheme.style?.copyWith(
-            minimumSize: const WidgetStatePropertyAll(
-              Size(0, AppTheme.buttonHeight),
-            ),
+    return base.copyWith(
+      platform: Theme.of(context).platform,
+      appBarTheme: base.appBarTheme.copyWith(
+        toolbarHeight: MediaQuery.textScalerOf(context).scale(24) > 30
+            ? 80
+            : 64,
+      ),
+      // 공통 화면에는 가로 한 줄에 여러 개가 오는 버튼도 있다.
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: base.elevatedButtonTheme.style?.copyWith(
+          minimumSize: const WidgetStatePropertyAll(
+            Size(0, AppTheme.buttonHeight),
           ),
         ),
-        outlinedButtonTheme: OutlinedButtonThemeData(style: outlined()),
       ),
-      child: child,
+      outlinedButtonTheme: OutlinedButtonThemeData(style: outlined()),
     );
   }
+
+  @override
+  Widget build(BuildContext context) =>
+      Theme(data: dataOf(context), child: child);
 }
 
 Future<T?> showNotebookDialog<T>({

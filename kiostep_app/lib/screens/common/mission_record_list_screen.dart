@@ -1,5 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../classic/widgets/stat_widgets.dart'
+    as blue
+    show statGreen, statOrange;
+import '../../core/app_settings.dart';
 import '../../core/app_theme.dart';
 import '../../data/auth_repository.dart';
 import '../../data/cinema_presets.dart';
@@ -10,6 +14,11 @@ import '../../data/models.dart';
 import '../../widgets/stat_widgets.dart';
 import '../../widgets/notebook_paper.dart';
 import 'mission_history_screen.dart';
+
+Color _successColor(BuildContext context) =>
+    useClassicUi(context) ? blue.statGreen : statGreen;
+Color _failureColor(BuildContext context) =>
+    useClassicUi(context) ? blue.statOrange : statOrange;
 
 /// F-MS02 내 미션 기록. 로그인한 회원이 한 미션을 최근 것부터 하나씩 보여 준다.
 /// 맨 위에서 업종(카페, 기차 등)을 고르면 그 업종의 기록만 보인다.
@@ -148,10 +157,10 @@ class _MissionRecordListScreenState extends State<MissionRecordListScreen> {
                   ),
                   RecordText(
                     '성공 $wins회',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.w800,
-                      color: statGreen,
+                      color: _successColor(context),
                     ),
                   ),
                 ],
@@ -190,10 +199,10 @@ class _MissionRecordListScreenState extends State<MissionRecordListScreen> {
                   header: true,
                   child: RecordText(
                     recordDateText(date),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
-                      color: statGreen,
+                      color: _successColor(context),
                     ),
                   ),
                 ),
@@ -335,7 +344,7 @@ class _MissionRecordEntryState extends State<MissionRecordEntry> {
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
-                    color: wrong ? statOrange : NotebookPaper.ink,
+                    color: wrong ? _failureColor(context) : NotebookPaper.ink,
                   ),
                 ),
                 RecordText(details, style: _small),
@@ -351,7 +360,7 @@ class _MissionRecordEntryState extends State<MissionRecordEntry> {
   Widget build(BuildContext context) {
     final r = widget.record;
     final (type, title) = recordMission(r);
-    final color = r.success ? statGreen : statOrange;
+    final color = r.success ? _successColor(context) : _failureColor(context);
     final goal = r.goal?.trim();
     final reasons = [
       for (final line in (r.failReason ?? '').split('\n'))
@@ -444,9 +453,9 @@ class _MissionRecordEntryState extends State<MissionRecordEntry> {
                   for (final reason in reasons)
                     RecordText(
                       '틀린 곳 · $reason',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
-                        color: statOrange,
+                        color: _failureColor(context),
                         height: 1.4,
                       ),
                     ),

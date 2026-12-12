@@ -27,7 +27,8 @@ class MissionResultBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ok = grade.success;
-    final tone = ok ? ToneColors.practice : ToneColors.retry;
+    final palette = PracticePalette.of(context);
+    final tone = ok ? palette.practice : palette.retry;
     final min = grade.elapsedSec ~/ 60;
     final sec = grade.elapsedSec % 60;
     const body = TextStyle(fontSize: 20, height: 1.4, color: ToneColors.ink);

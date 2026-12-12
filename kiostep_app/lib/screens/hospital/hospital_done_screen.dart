@@ -191,13 +191,14 @@ class _HospitalDoneScreenState extends State<HospitalDoneScreen> {
             decoration: BoxDecoration(
               color: HospitalTone.sheet,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: HospitalTone.reception.border),
+              border: Border.all(color: HospitalTone.reception(context).border),
             ),
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
                 children: [
                   HospitalTone.iconDot(
+                    context,
                     Icons.receipt_long,
                     AppTheme.primary,
                     size: 72,
@@ -211,7 +212,10 @@ class _HospitalDoneScreenState extends State<HospitalDoneScreen> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  Divider(height: 28, color: HospitalTone.reception.border),
+                  Divider(
+                    height: 28,
+                    color: HospitalTone.reception(context).border,
+                  ),
                   KoreanGuideText(
                     detail,
                     textAlign: TextAlign.center,
