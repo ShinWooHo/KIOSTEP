@@ -97,6 +97,33 @@ class CreditServiceTest {
                 memberId, mission.id(), "cafe", true, 30, null, orderId));
     }
 
+    /** 미션대로 주문하고, [pay]로 결제했다고 결과를 보낸다(결제 수단을 보내는 지금 앱). */
+    private MissionResultResponse solvePaying(Long memberId, GeneratedMissionResponse mission, String pay) {
+        Long orderId = cafeService.createOrder(new OrderRequest(
+                mission.dining(),
+                mission.lines().stream()
+                        .map(l -> new OrderRequest.Line(l.menuItemId(), l.temperature(), null, l.quantity()))
+                        .toList(),
+                memberId)).orderId();
+        return missionService.saveResult(new MissionResultRequest(
+                memberId, mission.id(), "cafe", true, 30, null, orderId, "TOUCH", null, null, null,
+                null, null, null, null, pay));
+    }
+
+    @Test
+    void F_CR02_카페_미션은_주문이_맞아도_미션과_다른_결제_수단으로_내면_크레딧을_주지_않는다() {
+        Long id = member("credit31", 0);
+        GeneratedMissionResponse mission = missionGenerator.generateCafe("mega", id, true);
+        assertThat(mission.pay()).isIn("card", "phone", "coupon");
+        String otherPay = "card".equals(mission.pay()) ? "coupon" : "card";
+
+        assertThat(solvePaying(id, mission, otherPay).credit()).isNull();
+        assertThat(balance(id)).isZero();
+        // 미션이 정한 결제 수단으로 내면 받는다.
+        assertThat(solvePaying(id, mission, mission.pay()).credit()).isEqualTo("EARNED");
+        assertThat(balance(id)).isEqualTo(100);
+    }
+
     private int balance(Long memberId) {
         return creditService.getCredit(memberId).balance();
     }
@@ -215,7 +242,16 @@ class CreditServiceTest {
                 t.adults(), t.children(), t.seniors(),
                 t.kind() == null ? "normal" : t.kind(),
                 t.departBeforeHour() == null ? 14 : t.departBeforeHour() - 1,
-                t.departure(), t.departTime());
+                t.departure(), t.departTime(), t.pay());
+    }
+
+    /** [ticket]과 같은 표인데 결제 수단만 [pay]인 표. */
+    private static MissionResultRequest.TrainTicket paidWith(
+            MissionResultRequest.TrainTicket ticket, String pay) {
+        return new MissionResultRequest.TrainTicket(
+                ticket.arrival(), ticket.date(), ticket.adults(), ticket.children(),
+                ticket.seniors(), ticket.kind(), ticket.departHour(), ticket.departure(),
+                ticket.departTime(), pay);
     }
 
     private MissionResultResponse buy(Long memberId, GeneratedMissionResponse mission,
@@ -263,6 +299,10 @@ class CreditServiceTest {
                 right.arrival(), right.date(), right.adults(), right.children(),
                 right.seniors(), right.kind(), right.departHour(), otherDeparture,
                 right.departTime())).credit()).isNull();
+        // 표는 맞는데 미션과 다른 결제 수단으로 낸 표
+        assertThat(right.pay()).isIn("card", "phone", "coupon");
+        String otherPay = "card".equals(right.pay()) ? "phone" : "card";
+        assertThat(buy(id, mission, paidWith(right, otherPay)).credit()).isNull();
         // 산 표를 보내지 않은 결과(예전 앱)
         assertThat(buy(id, mission, null).credit()).isNull();
         // 오늘의 미션이 아닌 기차 미션
@@ -335,10 +375,11 @@ class CreditServiceTest {
             case "fastfood" -> String.join("|", (String) s.get("brand"), (String) s.get("dining"),
                     (String) s.get("burger"), Boolean.TRUE.equals(s.get("set")) ? "1" : "0",
                     s.get("side") == null ? "-" : (String) s.get("side"),
-                    s.get("drink") == null ? "-" : (String) s.get("drink"));
+                    s.get("drink") == null ? "-" : (String) s.get("drink"),
+                    (String) s.get("pay"));
             case "cinema" -> String.join("|", (String) s.get("movie"), (String) s.get("time"),
                     String.valueOf(s.get("adults")), String.valueOf(s.get("teens")),
-                    String.valueOf(s.get("seniors")));
+                    String.valueOf(s.get("seniors")), (String) s.get("pay"));
             default -> String.join("|", (String) s.get("flightId"),
                     s.get("seat") == null ? "-" : (String) s.get("seat"), String.valueOf(s.get("bags")),
                     (String) s.get("idMethod"));
@@ -379,12 +420,38 @@ class CreditServiceTest {
     }
 
     @Test
+    @Sql(statements = """
+            insert into cinema_movie (snapshot_date, rank_no, title, open_date, audience, poster_url)
+            values ('2026-11-10', 2, '결제 검증 영화', '2026-11-01', 300, 'https://image.tmdb.org/t/p/w500/test.jpg');
+            """)
     void F_CR02_패스트푸드_영화관_공항_미션은_한_일이_정답과_다르면_크레딧을_주지_않는다() {
         Long id = member("credit23", 0);
         GeneratedMissionResponse f = extraMissionGenerator.generateFastfood(id, true);
 
         assertThat(finish(id, f, answerOf(f) + "x").credit()).isNull();
         assertThat(finish(id, f, null).credit()).isNull();
+        // 패스트푸드는 주문이 맞아도 미션과 다른 결제 수단으로 내면 안 된다.
+        String rightFood = answerOf(f);
+        String paid = (String) f.extra().spec().get("pay");
+        assertThat(paid).isIn("card", "phone", "coupon");
+        assertThat(rightFood).endsWith("|" + paid);
+        String otherPay = "card".equals(paid) ? "coupon" : "card";
+        assertThat(finish(id, f, rightFood.substring(0, rightFood.lastIndexOf('|') + 1) + otherPay)
+                .credit()).isNull();
+        // 지시문 끝과 한 줄 글 끝에 무엇으로 결제할지 적혀 있다.
+        assertThat(f.goal()).contains(" 결제는 ").endsWith("로 하세요.");
+        assertThat(f.extra().texts()).last().asString().endsWith("로 결제하기");
+        // 영화관도 예매가 맞아도 미션과 다른 결제 수단으로 내면 안 된다.
+        GeneratedMissionResponse c = extraMissionGenerator.generateCinema(id, true);
+        String rightMovie = answerOf(c);
+        String moviePay = (String) c.extra().spec().get("pay");
+        assertThat(moviePay).isIn("card", "phone", "coupon");
+        String otherMoviePay = "card".equals(moviePay) ? "coupon" : "card";
+        assertThat(finish(id, c, rightMovie.substring(0, rightMovie.lastIndexOf('|') + 1) + otherMoviePay)
+                .credit()).isNull();
+        assertThat(c.goal()).contains("예매하세요. 결제는 ").endsWith("로 하세요.");
+        assertThat(c.extra().texts()).last().asString().endsWith("로 결제하기");
+        assertThat(c.hints()).last().asString().startsWith("결제 화면에서 ");
         GeneratedMissionResponse practice = extraMissionGenerator.generateAirport(id, false);
         assertThat(finish(id, practice, answerOf(practice)).credit()).isNull();
         // 공항은 미션이 정한 본인 확인 방법(여권·예약번호·전자항공권)과 다르게 하면 안 된다.
@@ -395,6 +462,9 @@ class CreditServiceTest {
         assertThat(finish(id, air, otherMethod).credit()).isNull();
 
         assertThat(balance(id)).isZero();
+        // 결제 수단을 보내지 않는 예전 앱의 답(마지막 칸이 없는 글)은 그대로 받아 준다.
+        assertThat(finish(id, c, rightMovie.substring(0, rightMovie.lastIndexOf('|'))).credit())
+                .isEqualTo("EARNED");
     }
 
     @Test

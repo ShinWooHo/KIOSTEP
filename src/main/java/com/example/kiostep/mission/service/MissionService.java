@@ -82,6 +82,7 @@ public class MissionService {
      * 크레딧을 줄 만한 결과인지 서버가 직접 확인한다. 앱이 보낸 "성공"만 믿지 않는다.
      * 이 회원이 오늘 받은 오늘의 미션이고, 제한 시간 안이며,
      * 카페는 이 회원의 주문이, 기차는 산 표가, 병원은 한 업무와 본인 확인이 미션의 정답과 맞아야 한다.
+     * 미션이 결제 수단을 정했으면 그 수단으로 냈어야 한다(결제 수단을 보내지 않는 예전 앱은 보지 않는다).
      */
     private boolean solvedDailyMission(MissionResultRequest request, Member member, CafeOrder order) {
         if (member == null) {
@@ -105,7 +106,7 @@ public class MissionService {
         }
         if (mission.isExtra()) {
             // 패스트푸드·영화관·공항: 앱이 보낸 '한 일'이 남겨 둔 정답과 글자 그대로 같아야 한다.
-            return mission.getAnswer().equals(request.answer());
+            return sameExtraAnswer(mission.getAnswer(), request.answer());
         }
         if (order == null || order.getMember() == null
                 || !order.getMember().getId().equals(member.getId())) {
@@ -115,8 +116,27 @@ public class MissionService {
                 .map(l -> new GeneratedMission.Part(
                         l.getMenuItemId(), l.getTemperature(), l.getQuantity()))
                 .toList());
+        String wantPay = mission.cafePay();
         return order.getDining().name().equals(mission.getDining())
-                && ordered.equals(mission.getAnswer());
+                && ordered.equals(mission.cafeMenuAnswer())
+                && (wantPay == null || request.pay() == null || wantPay.equals(request.pay()));
+    }
+
+    /**
+     * 패스트푸드·영화관·공항에서 한 일이 정답과 같은지.
+     * 정답의 마지막 칸이 결제 수단일 때, 결제 수단을 보내지 않는 예전 앱의 답(마지막 칸이 없는 글)도 받아 준다.
+     * 다른 결제 수단을 적어 보낸 답은 받지 않는다.
+     */
+    static boolean sameExtraAnswer(String want, String did) {
+        if (did == null) {
+            return false;
+        }
+        if (want.equals(did)) {
+            return true;
+        }
+        int cut = want.lastIndexOf('|');
+        return cut > 0 && MissionPay.isCode(want.substring(cut + 1))
+                && want.substring(0, cut).equals(did);
     }
 
     /**
@@ -124,6 +144,7 @@ public class MissionService {
      * 열차 종류와 출발 시각은 미션이 정했을 때만 본다(앱의 채점 기준과 같다).
      * 출발역을 보내지 않는 예전 앱은 늘 서울에서 떠났으므로 서울로 본다.
      * 미션이 떠나는 시각을 정했으면 그 시각의 열차여야 한다(시각을 보내지 않는 예전 앱은 시만 본다).
+     * 미션이 결제 수단을 정했으면 그 수단으로 냈어야 한다(결제 수단을 보내지 않는 예전 앱은 보지 않는다).
      */
     private static boolean boughtRightTicket(GeneratedMission mission,
                                              MissionResultRequest.TrainTicket ticket) {
@@ -143,7 +164,8 @@ public class MissionService {
                 && (want.kind() == null || want.kind().equals(ticket.kind()))
                 && (want.departBeforeHour() == null || ticket.departHour() < want.departBeforeHour())
                 && (want.departFromHour() == null || ticket.departHour() >= want.departFromHour())
-                && (want.departTime() == null || leavesAt(want.departTime(), ticket));
+                && (want.departTime() == null || leavesAt(want.departTime(), ticket))
+                && (want.pay() == null || ticket.pay() == null || want.pay().equals(ticket.pay()));
     }
 
     /** 산 표의 열차가 [time]("09:12")에 떠나는지. */

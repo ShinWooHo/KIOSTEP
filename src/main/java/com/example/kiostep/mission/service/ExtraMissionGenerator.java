@@ -25,8 +25,8 @@ import org.springframework.web.server.ResponseStatusException;
  *
  * 세 업종 모두 정답을 서버가 무작위로 뽑고, 지시문과 한 줄 글은 정답에서 그대로 만든다.
  * 정답은 "값|값|값" 한 줄 글로 남겨 두고, 앱이 보낸 '한 일'과 글자 그대로 견줘 크레딧을 준다(F-CR02).
- * - 패스트푸드: 가게|매장·포장|버거|세트 여부|사이드|음료  (세트가 이 업종의 특징이다)
- * - 영화관: 영화 제목|상영 시각|일반|청소년|경로             (상영작은 KOBIS 공공데이터)
+ * - 패스트푸드: 가게|매장·포장|버거|세트 여부|사이드|음료|결제 수단  (세트가 이 업종의 특징이다)
+ * - 영화관: 영화 제목|상영 시각|일반|청소년|경로|결제 수단    (상영작은 KOBIS 공공데이터)
  * - 공항: 편명|좌석 위치|부칠 짐 수|본인 확인 방법           (출발편은 인천공항 공공데이터)
  * 앱의 메뉴(lib/data/extra_missions.dart)와 번호·이름이 같아야 한다.
  */
@@ -109,6 +109,8 @@ public class ExtraMissionGenerator {
         Item side = !set ? null : level == 1 ? SIDES.get(0) : SIDES.get(1 + random.nextInt(SIDES.size() - 1));
         Item drink = !set ? null : level == 1 ? DRINKS.get(0) : DRINKS.get(1 + random.nextInt(DRINKS.size() - 1));
         String where = takeOut ? "포장해 가세요." : "매장에서 드세요.";
+        // 마지막 결제 화면에서 무엇으로 낼지(카드 결제 / 휴대폰 결제 / 쿠폰 사용).
+        MissionPay pay = MissionPay.pick(random);
 
         String goal;
         List<String> texts = new ArrayList<>();
@@ -132,9 +134,12 @@ public class ExtraMissionGenerator {
             hints.add("세트를 고르면 사이드와 음료를 바꾸는 화면이 나와요.");
         }
         texts.add(takeOut ? "포장해 가세요" : "매장에서 드세요");
+        goal = goal + " " + pay.sentence();
+        texts.add(pay.text());
+        hints.add(pay.hint());
 
         String answer = String.join("|", brand.id(), takeOut ? "TAKE_OUT" : "DINE_IN", burger.id(),
-                set ? "1" : "0", set ? side.id() : "-", set ? drink.id() : "-");
+                set ? "1" : "0", set ? side.id() : "-", set ? drink.id() : "-", pay.code);
         Map<String, Object> spec = new LinkedHashMap<>();
         spec.put("brand", brand.id());
         spec.put("dining", takeOut ? "TAKE_OUT" : "DINE_IN");
@@ -142,6 +147,7 @@ public class ExtraMissionGenerator {
         spec.put("set", set);
         spec.put("side", set ? side.id() : null);
         spec.put("drink", set ? drink.id() : null);
+        spec.put("pay", pay.code);
 
         String title = burger.name() + (set ? " 세트" : " 단품") + (takeOut ? " 포장" : " 매장");
         return save(FASTFOOD, memberId, daily, title, brand.name() + "에 점심을 먹으러 왔어요.", goal,
@@ -167,9 +173,12 @@ public class ExtraMissionGenerator {
         String people = peopleText(adults, teens, seniors);
 
         int totalPrice = screening.total(adults, teens, seniors);
-        String goal = "'" + movie.title() + "' " + timeText(time) + " 상영을 " + people + "으로 예매하세요.";
+        // 마지막 결제 화면에서 무엇으로 낼지(카드 결제 / 휴대폰 결제 / 쿠폰 사용).
+        MissionPay pay = MissionPay.pick(random);
+        String goal = "'" + movie.title() + "' " + timeText(time) + " 상영을 " + people + "으로 예매하세요. "
+                + pay.sentence();
         List<String> texts = List.of("'" + movie.title() + "' 보기", timeText(time) + " 상영", people,
-                "자리 " + (adults + teens + seniors) + "개 고르기");
+                "자리 " + (adults + teens + seniors) + "개 고르기", pay.text());
         List<String> hints = new ArrayList<>();
         hints.add("영화를 고른 뒤 상영 시각을 누르세요.");
         if (seniors > 0) {
@@ -177,9 +186,10 @@ public class ExtraMissionGenerator {
         }
         hints.add("자리는 사람 수만큼 눌러야 다음으로 갈 수 있어요. 회색 자리는 이미 팔린 자리예요.");
         hints.add("결제 전에 총액이 " + String.format(java.util.Locale.KOREA, "%,d원", totalPrice) + "인지 확인하세요.");
+        hints.add(pay.hint());
 
         String answer = String.join("|", movie.title(), time,
-                String.valueOf(adults), String.valueOf(teens), String.valueOf(seniors));
+                String.valueOf(adults), String.valueOf(teens), String.valueOf(seniors), pay.code);
         Map<String, Object> spec = new LinkedHashMap<>();
         spec.put("movie", movie.title());
         spec.put("time", time);
@@ -189,6 +199,7 @@ public class ExtraMissionGenerator {
         spec.put("adults", adults);
         spec.put("teens", teens);
         spec.put("seniors", seniors);
+        spec.put("pay", pay.code);
 
         return save(CINEMA, memberId, daily, "'" + movie.title() + "' 예매",
                 seniors > 0 ? "부부가 같이 영화를 보러 왔어요." : teens > 0 ? "손주와 영화를 보러 왔어요." : "혼자 영화를 보러 왔어요.",

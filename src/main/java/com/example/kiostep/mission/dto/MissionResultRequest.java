@@ -14,6 +14,7 @@ import java.util.List;
  * hospital: 병원 미션에서 한 일(병원 미션이 아니면 null)
  * answer: 패스트푸드·영화관·공항 미션에서 한 일을 "값|값|값"으로 적은 글(그 밖에는 null)
  * missionTitle, missionGoal, placeName: 기록 화면에 보여 줄 미션 제목, 목표 문장, 가게 이름(없으면 null)
+ * pay: 카페 미션에서 고른 결제 수단(card | phone | coupon). 보내지 않는 예전 앱이나 다른 업종은 null
  */
 public record MissionResultRequest(
         Long memberId,
@@ -30,8 +31,20 @@ public record MissionResultRequest(
         @Size(max = 300) String answer,
         @Size(max = 100) String missionTitle,
         @Size(max = 300) String missionGoal,
-        @Size(max = 30) String placeName
+        @Size(max = 30) String placeName,
+        @Pattern(regexp = "card|phone|coupon") String pay
 ) {
+
+    /** 결제 수단 없이 저장할 때(예전 앱, 카페가 아닌 업종). */
+    public MissionResultRequest(Long memberId, String missionId, String businessType,
+                                Boolean success, int elapsedSec, String failReason,
+                                Long cafeOrderId, String inputMode, List<Step> steps,
+                                TrainTicket train, HospitalVisit hospital, String answer,
+                                String missionTitle, String missionGoal, String placeName) {
+        this(memberId, missionId, businessType, success, elapsedSec, failReason,
+                cafeOrderId, inputMode, steps, train, hospital, answer,
+                missionTitle, missionGoal, placeName, null);
+    }
 
     /** 미션 제목·목표·가게 없이 저장할 때(예전 앱, 테스트). */
     public MissionResultRequest(Long memberId, String missionId, String businessType,
@@ -103,6 +116,7 @@ public record MissionResultRequest(
      * @param departHour 고른 열차가 떠나는 시(0~23)
      * @param departure  출발역 이름(지금 계신 곳). 예전 앱은 보내지 않는다(null이면 서울)
      * @param departTime 고른 열차가 떠나는 시각("09:12"). 예전 앱은 보내지 않는다(null이면 시만 본다)
+     * @param pay        고른 결제 수단(card | phone | coupon). 예전 앱은 보내지 않는다(null이면 보지 않는다)
      */
     public record TrainTicket(
             @NotBlank @Size(max = 20) String arrival,
@@ -113,8 +127,15 @@ public record MissionResultRequest(
             @Pattern(regexp = "fast|normal") String kind,
             @Min(0) @Max(23) int departHour,
             @Size(max = 20) String departure,
-            @Pattern(regexp = "\\d{2}:\\d{2}") String departTime
-    ) {}
+            @Pattern(regexp = "\\d{2}:\\d{2}") String departTime,
+            @Pattern(regexp = "card|phone|coupon") String pay
+    ) {
+        /** 결제 수단을 보내지 않는 표(예전 앱, 테스트). */
+        public TrainTicket(String arrival, LocalDate date, int adults, int children, int seniors,
+                           String kind, int departHour, String departure, String departTime) {
+            this(arrival, date, adults, children, seniors, kind, departHour, departure, departTime, null);
+        }
+    }
 
     /** 한 단계의 기록. */
     public record Step(

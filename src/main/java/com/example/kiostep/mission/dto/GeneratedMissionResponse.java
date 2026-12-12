@@ -18,6 +18,8 @@ import java.util.List;
  * @param train        기차: 사야 할 표. 기차가 아니면 null
  * @param hospital     병원: 해야 할 업무. 병원이 아니면 null
  * @param extra        패스트푸드·영화관·공항: 정답 값과 한 줄 글. 그 밖에는 null
+ * @param pay          카페: 결제 화면에서 골라야 하는 결제 수단(card | phone | coupon). 그 밖에는 null
+ *                     (기차는 train.pay, 패스트푸드·영화관은 extra.spec의 pay에 들어 있다)
  */
 public record GeneratedMissionResponse(
         String id,
@@ -36,8 +38,19 @@ public record GeneratedMissionResponse(
         int credit,
         Train train,
         Hospital hospital,
-        Extra extra
+        Extra extra,
+        String pay
 ) {
+    /** 결제 수단을 따로 적지 않는 응답(카페가 아닌 업종). */
+    public GeneratedMissionResponse(
+            String id, String businessType, String brand, String brandName, String title,
+            String situation, String goal, String level, Integer timeLimitSec, List<String> hints,
+            String dining, List<Line> lines, boolean aiWritten, int credit, Train train,
+            Hospital hospital, Extra extra) {
+        this(id, businessType, brand, brandName, title, situation, goal, level, timeLimitSec,
+                hints, dining, lines, aiWritten, credit, train, hospital, extra, null);
+    }
+
     /** 패스트푸드·영화관·공항 미션이 아닌 응답(카페, 기차, 병원). */
     public GeneratedMissionResponse(
             String id, String businessType, String brand, String brandName, String title,
@@ -105,6 +118,7 @@ public record GeneratedMissionResponse(
      * @param departure        출발역 이름. 앱은 이 역을 '지금 계신 곳'으로 보여 준다
      * @param departTime       타야 하는 열차가 떠나는 시각("09:12"). 시각을 정하지 않았으면 null
      * @param departFromHour   이 시각(시)이나 그 뒤에 떠나는 열차여야 한다(12면 낮 12시 정각부터). 아무 때나 괜찮으면 null
+     * @param pay              써야 하는 결제 수단(card | phone | coupon)
      */
     public record Train(
             String arrival,
@@ -117,6 +131,7 @@ public record GeneratedMissionResponse(
             List<String> texts,
             String departure,
             String departTime,
-            Integer departFromHour
+            Integer departFromHour,
+            String pay
     ) {}
 }

@@ -31,10 +31,12 @@ class MissionGeneratorTest {
     void F_MS03_만든_미션은_한_카페의_실제_메뉴로_채점할_수_있고_지시문과_정답이_맞는다() {
         Set<String> seenLevels = new HashSet<>();
         Set<String> seenBrands = new HashSet<>();
+        Set<String> seenPays = new HashSet<>();
         for (int i = 0; i < 90; i++) {
             GeneratedMissionResponse m = missionGenerator.generateCafe(null, null, false);
             seenLevels.add(m.level());
             seenBrands.add(m.brand());
+            seenPays.add(m.pay());
 
             assertThat(m.id()).startsWith("ai-cafe-").hasSizeLessThanOrEqualTo(30);
             assertThat(m.businessType()).isEqualTo("cafe");
@@ -46,7 +48,16 @@ class MissionGeneratorTest {
                     .endsWith("DINE_IN".equals(m.dining()) ? " 매장" : " 포장");
             assertThat(m.dining()).isIn("DINE_IN", "TAKE_OUT");
             assertThat(m.situation()).isNotBlank().endsWith("요.");
-            assertThat(m.goal()).endsWith("DINE_IN".equals(m.dining()) ? "매장에서 드세요." : "포장해 가세요.");
+            // 지시문은 매장/포장 다음에, 무엇으로 결제할지로 끝난다. 도움말 끝에도 결제 단추가 적혀 있다.
+            String payBy = switch (m.pay()) {
+                case "card" -> "카드로";
+                case "phone" -> "휴대폰으로";
+                default -> "쿠폰으로";
+            };
+            assertThat(m.goal()).endsWith(
+                    ("DINE_IN".equals(m.dining()) ? "매장에서 드세요." : "포장해 가세요.")
+                            + " 결제는 " + payBy + " 하세요.");
+            assertThat(m.hints()).last().asString().startsWith("결제 화면에서 \"").endsWith(" 누르세요.");
             assertThat(m.lines()).isNotEmpty().hasSizeLessThanOrEqualTo(3);
             assertThat(m.lines()).extracting(GeneratedMissionResponse.Line::menuItemId)
                     .doesNotHaveDuplicates();

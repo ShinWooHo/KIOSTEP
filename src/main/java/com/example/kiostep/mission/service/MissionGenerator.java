@@ -22,7 +22,7 @@ import tools.jackson.databind.JsonNode;
 /**
  * F-MS03 카페 미션 만들기.
  *
- * 정답(어느 카페에서 무엇을 몇 개, 따뜻하게/차갑게, 매장/포장)은 서버가 그 카페 메뉴에서 무작위로 뽑는다.
+ * 정답(어느 카페에서 무엇을 몇 개, 따뜻하게/차갑게, 매장/포장, 결제 수단)은 서버가 그 카페 메뉴에서 무작위로 뽑는다.
  * AI에게는 카페에 오게 된 '상황' 한 문장만 맡긴다(제목은 주문 내용으로 만든다).
  * 주문 내용 문장은 정답에서 그대로 만들기 때문에, 화면의 지시문과 채점 기준이 어긋나지 않는다.
  * 만든 미션과 정답은 DB에 남겨, 크레딧을 줄 때 서버가 실제 주문과 다시 맞춰 본다(F-CR02).
@@ -118,8 +118,11 @@ public class MissionGenerator {
 
         // 지시문의 주문 부분. 정답에서 그대로 만든다.
         String particle = hasFinalConsonant(phrases.get(phrases.size() - 1)) ? "을" : "를";
+        // 마지막 결제 화면에서 무엇으로 낼지(카드 결제 / 휴대폰 결제 / 쿠폰 사용).
+        MissionPay pay = MissionPay.pick(random);
         String order = joinKorean(phrases) + particle
-                + (takeOut ? " 포장해 가세요." : " 매장에서 드세요.");
+                + (takeOut ? " 포장해 가세요." : " 매장에서 드세요.")
+                + " " + pay.sentence();
 
         Theme theme = THEMES.get(random.nextInt(THEMES.size()));
         // AI 문장이 기준에 안 맞으면 한 번 더 물어보고, 그래도 안 되면 정해 둔 문장을 쓴다.
@@ -141,6 +144,7 @@ public class MissionGenerator {
         if (lines.stream().anyMatch(l -> l.quantity() > 1)) {
             hints.add("여러 개는 수량의 + 버튼으로 늘리세요.");
         }
+        hints.add(pay.hint());
 
         String id = "ai-cafe-" + System.currentTimeMillis() / 1000 + random.nextInt(10, 100);
         String dining = takeOut ? "TAKE_OUT" : "DINE_IN";
@@ -148,16 +152,16 @@ public class MissionGenerator {
         boolean rewarded = daily && member != null;
         generatedMissionRepository.save(new GeneratedMission(
                 id, member, brand, dining, level.timeLimitSec,
-                GeneratedMission.answerOf(lines.stream()
+                GeneratedMission.cafeAnswer(lines.stream()
                         .map(l -> new GeneratedMission.Part(
                                 l.menuItemId(), l.temperature(), l.quantity()))
-                        .toList()),
+                        .toList(), pay.code),
                 rewarded));
         return new GeneratedMissionResponse(
                 id, "cafe", brand, brandName, title(picked.get(0), lines, takeOut), situation, order,
                 level.code, level.timeLimitSec,
                 hints, dining, lines, written.isPresent(),
-                rewarded ? creditService.dailyMissionCredit() : 0, null);
+                rewarded ? creditService.dailyMissionCredit() : 0, null, null, null, pay.code);
     }
 
     /** 메뉴 칸(카테고리) 이름. 예: "커피", "디저트" */

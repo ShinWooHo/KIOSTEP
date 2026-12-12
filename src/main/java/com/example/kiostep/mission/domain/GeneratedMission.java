@@ -91,15 +91,16 @@ public class GeneratedMission {
      * @param departure        출발역 이름(미션을 하는 '지금 계신 곳')
      * @param departTime       타야 하는 열차가 떠나는 시각("09:12"). 시각을 정하지 않았으면 null
      * @param departFromHour   이 시각(시)이나 그 뒤에 떠나야 한다(12면 낮 12시 정각부터). 아무 때나 괜찮으면 null
+     * @param pay              써야 하는 결제 수단(card | phone | coupon). 아무거나 괜찮으면 null
      */
     public record TrainAnswer(String arrival, int dayOffset, int adults, int children, int seniors,
                               String kind, Integer departBeforeHour, String departure,
-                              String departTime, Integer departFromHour) {
+                              String departTime, Integer departFromHour, String pay) {
 
         /** 출발역을 적지 않던 때의 미션은 서울에서 떠났다. */
         public static final String OLD_DEPARTURE = "서울";
 
-        /** 예: "대전|1|1|0|0|fast|12|부산|-|-"(낮 12시 전), "대전|1|1|0|0|-|-|부산|-|12"(낮 12시 이후) */
+        /** 예: "대전|1|1|0|0|fast|12|부산|-|-|card"(낮 12시 전, 카드), "대전|1|1|0|0|-|-|부산|-|12|phone"(낮 12시 이후, 휴대폰) */
         public String text() {
             return String.join("|", arrival, String.valueOf(dayOffset), String.valueOf(adults),
                     String.valueOf(children), String.valueOf(seniors),
@@ -107,13 +108,15 @@ public class GeneratedMission {
                     departBeforeHour == null ? "-" : String.valueOf(departBeforeHour),
                     departure,
                     departTime == null ? "-" : departTime,
-                    departFromHour == null ? "-" : String.valueOf(departFromHour));
+                    departFromHour == null ? "-" : String.valueOf(departFromHour),
+                    pay == null ? "-" : pay);
         }
 
         /**
          * {@link #text}가 만든 글을 읽는다. 출발역이 없는 예전 글(7칸)은 서울 출발로,
          * 출발 시각이 없는 글(8칸)은 시각을 정하지 않은 것으로,
-         * "몇 시 이후"가 없는 글(9칸)은 그 조건이 없는 것으로 읽는다.
+         * "몇 시 이후"가 없는 글(9칸)은 그 조건이 없는 것으로,
+         * 결제 수단이 없는 글(10칸)은 아무 수단으로 내도 되는 것으로 읽는다.
          */
         public static TrainAnswer parse(String text) {
             String[] p = text.split("\\|");
@@ -123,7 +126,8 @@ public class GeneratedMission {
                     "-".equals(p[6]) ? null : Integer.valueOf(p[6]),
                     p.length > 7 ? p[7] : OLD_DEPARTURE,
                     p.length > 8 && !"-".equals(p[8]) ? p[8] : null,
-                    p.length > 9 && !"-".equals(p[9]) ? Integer.valueOf(p[9]) : null);
+                    p.length > 9 && !"-".equals(p[9]) ? Integer.valueOf(p[9]) : null,
+                    p.length > 10 && !"-".equals(p[10]) ? p[10] : null);
         }
     }
 
@@ -180,6 +184,29 @@ public class GeneratedMission {
 
     /** 메뉴 한 가지를 몇 개 담는지. temperature는 hot | iced, 온도를 고르지 않는 메뉴면 null. */
     public record Part(String menuItemId, String temperature, int quantity) {}
+
+    /** 카페 정답에서 담을 메뉴와 결제 수단을 가르는 글자. 메뉴 번호에는 쓰이지 않는다. */
+    private static final String PAY_MARK = "@";
+
+    /**
+     * 카페 미션의 정답 글. 담아야 할 메뉴 뒤에 결제 수단을 붙인다.
+     * 예: "mega-americano|iced=2;mega-potato|-=1@phone"
+     */
+    public static String cafeAnswer(List<Part> parts, String pay) {
+        return pay == null ? answerOf(parts) : answerOf(parts) + PAY_MARK + pay;
+    }
+
+    /** 카페 정답에서 담아야 할 메뉴만({@link #answerOf}가 만든 글). */
+    public String cafeMenuAnswer() {
+        int at = answer.lastIndexOf(PAY_MARK);
+        return at < 0 ? answer : answer.substring(0, at);
+    }
+
+    /** 카페 정답의 결제 수단(card | phone | coupon). 결제 수단을 정하지 않은 예전 미션이면 null. */
+    public String cafePay() {
+        int at = answer.lastIndexOf(PAY_MARK);
+        return at < 0 ? null : answer.substring(at + PAY_MARK.length());
+    }
 
     /**
      * 담은 메뉴를 순서와 상관없이 견줄 수 있는 글로 바꾼다. 같은 메뉴·같은 온도는 수량을 합친다.

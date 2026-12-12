@@ -145,7 +145,7 @@ class TrainMissionTimetableTest {
             String kindLabel = "fast".equals(t.kind()) ? "빠른 열차" : "보통 열차";
             assertThat(m.goal())
                     .contains(route + " 가는 " + leaves + "에 떠나는 " + kindLabel + " 표를 ")
-                    .endsWith("으로 사세요.")
+                    .contains("으로 사세요. 결제는 ")
                     .doesNotContain("분에 떠나는");
             assertThat(t.texts()).contains(kindLabel, leaves + "에 출발");
             assertThat(m.title()).endsWith(route + " 가는 " + kindLabel);

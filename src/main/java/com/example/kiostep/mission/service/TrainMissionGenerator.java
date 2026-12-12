@@ -23,7 +23,7 @@ import org.springframework.stereotype.Service;
 /**
  * F-MS03 기차 미션 만들기. 카페 미션과 같은 방식이다.
  *
- * 정답(도착역, 날짜, 인원, 열차 종류)은 서버가 무작위로 뽑는다.
+ * 정답(도착역, 날짜, 인원, 열차 종류, 결제 수단)은 서버가 무작위로 뽑는다.
  * AI에게는 기차를 타러 오게 된 '상황' 한 문장만 맡긴다.
  * 지시문과 한 줄 글은 정답에서 그대로 만들기 때문에, 화면의 지시문과 채점 기준이 어긋나지 않는다.
  * 출발역과 도착역은 [ROUTES]에서 함께 고른다. 날마다 오전 11시 전에도 빠른 열차(KTX)가 다니는 구간이다.
@@ -32,6 +32,7 @@ import org.springframework.stereotype.Service;
  * 어느 쪽으로 낼지와 열차 종류는 저장해 둔 실제 시간표를 보고, 그날 그 구간에 그때 떠나며 자리가 남은
  * 열차가 있는 것으로만 정한다. 앱의 열차 목록도 같은 시간표를 보여 주므로 고를 열차가 목록에 꼭 있다.
  * 시간표가 없을 때(가져오기 전)는 전/이후를 반반으로 내고, 예전처럼 어려움 단계에만 "빠른 열차" 조건을 건다.
+ * 마지막에 무엇으로 결제할지도 미션마다 정한다(카드 결제 / 휴대폰 결제 / 쿠폰 사용, {@link MissionPay}).
  * 만든 미션은 정답과 함께 남겨 두어, 크레딧이 걸린 오늘의 미션을 서버가 다시 채점할 수 있게 한다(F-CR02).
  */
 @Service
@@ -180,11 +181,13 @@ public class TrainMissionGenerator {
         String hour = hourText(NOON_HOUR);
         // 예: "낮 12시 전", "낮 12시 이후"
         String leaves = hour + (beforeNoon ? " 전" : " 이후");
+        // 마지막 결제 화면에서 무엇으로 낼지.
+        MissionPay pay = MissionPay.pick(random);
 
         // 지시문과 한 줄 글. 정답에서 그대로 만든다.
         String goal = when + " " + departure + "에서 " + arrival + " 가는 " + leaves + "에 떠나는 "
                 + (kindLabel == null ? "기차표를 " : kindLabel + " 표를 ")
-                + peopleLabel + "으로 사세요.";
+                + peopleLabel + "으로 사세요. " + pay.sentence();
 
         List<String> texts = new ArrayList<>();
         texts.add(departure + "에서 " + arrival + " 가는 표");
@@ -194,6 +197,7 @@ public class TrainMissionGenerator {
             texts.add(kindLabel);
         }
         texts.add(leaves + "에 출발");
+        texts.add(pay.text());
 
         List<String> hints = new ArrayList<>();
         hints.add("처음 화면에서 지금 계신 곳이 " + departure + "역인지 보고 \"승차권 사기\"를 누르세요.");
@@ -211,6 +215,7 @@ public class TrainMissionGenerator {
                         + hour + " 정각이나 그 뒤에 떠나는 열차는 안 돼요."
                 : "열차 목록에서 출발 시각을 보고 " + hour + " 이후에 떠나는 열차를 고르세요. "
                         + hour + " 전에 떠나는 열차는 안 돼요. 안 보이면 \"다음 열차\"를 누르세요.");
+        hints.add(pay.hint());
 
         String title = when + " " + departure + "에서 " + arrival
                 + (kindLabel == null ? " 가는 표" : " 가는 " + kindLabel);
@@ -228,7 +233,7 @@ public class TrainMissionGenerator {
                 id, member, level.timeLimitSec,
                 new GeneratedMission.TrainAnswer(
                         arrival, dayOffset, party.adults(), party.children(), party.seniors(),
-                        kind, departBeforeHour, departure, departTime, departFromHour),
+                        kind, departBeforeHour, departure, departTime, departFromHour, pay.code),
                 rewarded));
         return new GeneratedMissionResponse(
                 id, "train", null, null, title, situation, goal,
@@ -236,7 +241,7 @@ public class TrainMissionGenerator {
                 rewarded ? creditService.dailyMissionCredit() : 0,
                 new GeneratedMissionResponse.Train(
                         arrival, dayOffset, party.adults(), party.children(), party.seniors(),
-                        kind, departBeforeHour, texts, departure, departTime, departFromHour));
+                        kind, departBeforeHour, texts, departure, departTime, departFromHour, pay.code));
     }
 
     /** 빠른 열차(KTX 계열)인지. 앱이 열차 종류를 나누는 기준과 같다. */

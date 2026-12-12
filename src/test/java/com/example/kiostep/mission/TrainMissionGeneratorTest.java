@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.kiostep.mission.domain.GeneratedMission;
 import com.example.kiostep.mission.dto.GeneratedMissionResponse;
+import com.example.kiostep.mission.service.MissionPay;
 import com.example.kiostep.mission.service.TrainMissionGenerator;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -38,6 +39,7 @@ class TrainMissionGeneratorTest {
         Set<Integer> seenDays = new HashSet<>();
         Set<String> seenDepartures = new HashSet<>();
         Set<Boolean> seenBeforeNoon = new HashSet<>();
+        Set<MissionPay> seenPays = new HashSet<>();
         for (int i = 0; i < 80; i++) {
             GeneratedMissionResponse m = trainMissionGenerator.generateTrain();
             GeneratedMissionResponse.Train t = m.train();
@@ -102,6 +104,13 @@ class TrainMissionGeneratorTest {
             assertThat(m.goal()).contains(route + " 가는 " + leaves + "에 떠나는 ");
             assertThat(t.texts()).contains(leaves + "에 출발");
             assertThat(String.join(" ", m.hints())).contains(leaves + "에 떠나는 열차를 고르세요");
+            // 마지막에 무엇으로 결제할지도 지시문·한 줄 글·도움말에 적혀 있다.
+            MissionPay pay = java.util.Arrays.stream(MissionPay.values())
+                    .filter(p -> p.code.equals(t.pay())).findFirst().orElseThrow();
+            seenPays.add(pay);
+            assertThat(m.goal()).endsWith("으로 사세요. " + pay.sentence());
+            assertThat(t.texts()).last().isEqualTo(pay.text());
+            assertThat(m.hints()).last().isEqualTo(pay.hint());
             // 상황 문장에는 출발역과 도착역이 나오지 않는다.
             assertThat(m.situation()).isNotBlank().endsWith("요.")
                     .doesNotContain(t.arrival()).doesNotContain(t.departure());
@@ -115,24 +124,29 @@ class TrainMissionGeneratorTest {
         assertThat(seenDepartures).hasSizeGreaterThan(1);
         // 낮 12시 전 미션과 이후 미션이 모두 나온다.
         assertThat(seenBeforeNoon).containsExactlyInAnyOrder(true, false);
+        // 결제 수단도 카드·휴대폰·쿠폰이 모두 나온다.
+        assertThat(seenPays).containsExactlyInAnyOrder(MissionPay.values());
     }
 
     @Test
     void 기차_정답_글은_출발역과_시각까지_읽고_예전_글은_서울_출발_시각_없음으로_읽는다() {
         GeneratedMission.TrainAnswer answer =
-                new GeneratedMission.TrainAnswer("대전", 1, 1, 0, 0, "fast", null, "부산", "09:12", null);
-        assertThat(answer.text()).isEqualTo("대전|1|1|0|0|fast|-|부산|09:12|-");
+                new GeneratedMission.TrainAnswer("대전", 1, 1, 0, 0, "fast", null, "부산", "09:12", null, null);
+        assertThat(answer.text()).isEqualTo("대전|1|1|0|0|fast|-|부산|09:12|-|-");
         assertThat(GeneratedMission.TrainAnswer.parse(answer.text())).isEqualTo(answer);
 
         // 낮 12시 전 미션과 낮 12시 이후 미션
         GeneratedMission.TrainAnswer before =
-                new GeneratedMission.TrainAnswer("대전", 1, 1, 0, 0, "fast", 12, "부산", null, null);
-        assertThat(before.text()).isEqualTo("대전|1|1|0|0|fast|12|부산|-|-");
+                new GeneratedMission.TrainAnswer("대전", 1, 1, 0, 0, "fast", 12, "부산", null, null, "card");
+        assertThat(before.text()).isEqualTo("대전|1|1|0|0|fast|12|부산|-|-|card");
         assertThat(GeneratedMission.TrainAnswer.parse(before.text())).isEqualTo(before);
         GeneratedMission.TrainAnswer after =
-                new GeneratedMission.TrainAnswer("대전", 1, 1, 0, 0, null, null, "부산", null, 12);
-        assertThat(after.text()).isEqualTo("대전|1|1|0|0|-|-|부산|-|12");
+                new GeneratedMission.TrainAnswer("대전", 1, 1, 0, 0, null, null, "부산", null, 12, "phone");
+        assertThat(after.text()).isEqualTo("대전|1|1|0|0|-|-|부산|-|12|phone");
         assertThat(GeneratedMission.TrainAnswer.parse(after.text())).isEqualTo(after);
+
+        // 결제 수단이 없던 글(10칸)은 아무 수단으로 내도 된다.
+        assertThat(GeneratedMission.TrainAnswer.parse("대전|1|1|0|0|-|-|부산|-|12").pay()).isNull();
 
         // "몇 시 이후"가 없던 글(9칸)
         GeneratedMission.TrainAnswer exact = GeneratedMission.TrainAnswer.parse("대전|1|1|0|0|fast|-|부산|09:12");
