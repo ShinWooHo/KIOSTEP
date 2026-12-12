@@ -72,6 +72,7 @@ class HospitalConfirmScreen extends StatelessWidget {
       if (service == HospitalService.reception) ...[
         ListTile(
           leading: HospitalTone.iconDot(
+            context,
             Icons.calendar_month,
             HospitalTone.navy,
           ),
@@ -129,7 +130,7 @@ class HospitalConfirmScreen extends StatelessWidget {
         if (visit.layout == HospitalLayout.grouped || details.isEmpty) ...[
           ...summary,
           if (details.isNotEmpty)
-            Divider(color: HospitalTone.reception.border),
+            Divider(color: HospitalTone.reception(context).border),
           ...details,
         ] else
           HospitalChoices(
@@ -156,7 +157,7 @@ class _PaymentSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = HospitalTone.payment;
+    final tone = HospitalTone.payment(context);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: tone.fill,
@@ -489,7 +490,7 @@ class HospitalStep extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             header,
-            Divider(height: 24, color: HospitalTone.reception.border),
+            Divider(height: 24, color: HospitalTone.reception(context).border),
             for (var index = 0; index < children.length; index++) ...[
               if (index > 0) const SizedBox(height: 12),
               children[index],

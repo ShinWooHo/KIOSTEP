@@ -194,7 +194,7 @@ class _CafeMenuScreenState extends State<CafeMenuScreen> {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: cafeLayoutTone(_layout).border),
+          side: BorderSide(color: cafeLayoutTone(context, _layout).border),
         ),
         title: const Text(
           '담은 메뉴를 모두 지울까요?',

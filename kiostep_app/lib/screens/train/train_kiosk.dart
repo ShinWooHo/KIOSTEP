@@ -19,7 +19,7 @@ const Color _mutedColor = ToneColors.mutedInk;
 
 /// 기차 발매기 색(진한 파랑)은 그대로 두고, 카드 바탕·테두리만 옅게 푼 톤.
 ToneColors trainTone(BuildContext context) =>
-    ToneColors.brand(Theme.of(context).colorScheme.primary);
+    PracticePalette.of(context).brand(Theme.of(context).colorScheme.primary);
 
 /// 고를 수 없는 단추·칸의 바탕, 테두리, 글자색(따뜻한 회색).
 const Color trainOffFill = Color(0xFFEEEEEE);
@@ -272,15 +272,15 @@ class TrainStepBar extends StatelessWidget {
         child: Row(
           children: [
             for (var i = 0; i < trainStepLabels.length; i++)
-              Expanded(child: _stepCell(i + 1)),
+              Expanded(child: _stepCell(context, i + 1)),
           ],
         ),
       ),
     );
   }
 
-  Widget _stepCell(int n) {
-    const tone = ToneColors.practice;
+  Widget _stepCell(BuildContext context, int n) {
+    final tone = PracticePalette.of(context).practice;
     final done = n < current;
     final now = n == current;
     return Column(
@@ -340,7 +340,7 @@ class TrainSummaryBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = done
-        ? ToneColors.brand(_doneColor)
+        ? PracticePalette.of(context).brand(_doneColor)
         : trainTone(context);
     final line = BorderSide(color: tone.border);
     return Container(

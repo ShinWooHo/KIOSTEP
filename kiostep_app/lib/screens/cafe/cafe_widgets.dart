@@ -21,16 +21,21 @@ ToneColors cafeTone(BuildContext context) {
   final accent = theme.colorScheme.primary;
   final sign = theme.appBarTheme.backgroundColor ?? accent;
   final onSign = theme.appBarTheme.foregroundColor ?? accent;
-  return _soften(accent, sign, onSign);
+  return _soften(context, accent, sign, onSign);
 }
 
 /// [cafeTone]과 같지만 테마 대신 화면 구성에서 바로 만든다.
-ToneColors cafeLayoutTone(CafeKioskLayout layout) =>
-    _soften(layout.color, layout.brandColor, layout.onBrand);
+ToneColors cafeLayoutTone(BuildContext context, CafeKioskLayout layout) =>
+    _soften(context, layout.color, layout.brandColor, layout.onBrand);
 
-ToneColors _soften(Color accent, Color sign, Color onSign) {
+ToneColors _soften(
+  BuildContext context,
+  Color accent,
+  Color sign,
+  Color onSign,
+) {
   final source = HSLColor.fromColor(sign).saturation < .15 ? onSign : sign;
-  final soft = ToneColors.brand(source);
+  final soft = PracticePalette.of(context).brand(source);
   // 노랑처럼 밝은 색은 테두리가 너무 옅어, 진한 매장 색을 조금 섞는다.
   return ToneColors(accent, soft.fill, Color.lerp(soft.border, accent, .14)!);
 }
@@ -217,13 +222,15 @@ class KioskPanel extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        boxShadow: ToneColors.hardShadow,
+        boxShadow: PracticePalette.of(context).shadow,
       ),
       child: Material(
         color: tinted ? tone.fill : color,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: ToneColors.ink, width: 2),
+          side: PracticePalette.of(context).isClassic
+              ? BorderSide(color: tone.border, width: 1.3)
+              : const BorderSide(color: ToneColors.ink, width: 2),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

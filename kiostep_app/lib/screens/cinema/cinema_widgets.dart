@@ -11,7 +11,8 @@ const _paper = Color(0xFFF7F7F7);
 const _card = Color(0xff302a30); // 어두운 바탕 위 카드(와인빛이 살짝 도는 색)
 const _line = Color(0xff4d443b); // 어두운 바탕 위 얇은 금빛 테두리
 const _ivory = Color(0xFFFDFDFD); // 밝은 바탕 위 카드
-final _soft = ToneColors.brand(_wine); // 밝은 바탕 위 와인빛 옅은 바탕·테두리
+ToneColors _cinemaTone(BuildContext context) =>
+    PracticePalette.of(context).brand(_wine); // 밝은 바탕 위 와인빛 옅은 바탕·테두리
 
 /// 색이 찬 동그라미 안의 아이콘(연습 방식 화면의 동그란 화살표와 같은 모양).
 class _CinemaDot extends StatelessWidget {
@@ -535,7 +536,9 @@ class _ShowtimeTile extends StatelessWidget {
       color: onTap == null ? const Color(0xFFEDEDED) : _ivory,
       shape: RoundedRectangleBorder(
         side: BorderSide(
-          color: onTap == null ? const Color(0xffe0d8ce) : _soft.border,
+          color: onTap == null
+              ? const Color(0xffe0d8ce)
+              : _cinemaTone(context).border,
           width: 1.2,
         ),
         borderRadius: BorderRadius.circular(14),
@@ -568,7 +571,7 @@ class _ShowtimeTile extends StatelessWidget {
                     clock,
                     Divider(
                       height: 18,
-                      color: _soft.border.withValues(alpha: .6),
+                      color: _cinemaTone(context).border.withValues(alpha: .6),
                     ),
                     fare,
                   ],
@@ -657,7 +660,7 @@ class _TicketSummary extends StatelessWidget {
       decoration: BoxDecoration(
         color: _ivory,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _soft.border, width: 1.2),
+        border: Border.all(color: _cinemaTone(context).border, width: 1.2),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(

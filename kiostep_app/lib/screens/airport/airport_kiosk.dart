@@ -30,7 +30,8 @@ class AirportKiosk extends StatefulWidget {
 
 /// 공항 키오스크 고유색과, 그 색을 옅게 푼 카드 바탕·테두리.
 const _brandColor = Color(0xFF0B4F8A);
-final _tone = ToneColors.brand(_brandColor);
+ToneColors _airportTone(BuildContext context) =>
+    PracticePalette.of(context).brand(_brandColor);
 
 /// 넓은 안내 상자 바탕. 파랑을 크림색에 풀면 회색빛이 돌아, 흰 바탕에 옅게 푼다.
 final _softFill = Color.lerp(Colors.white, _brandColor, .07)!;
@@ -39,7 +40,8 @@ final _softFill = Color.lerp(Colors.white, _brandColor, .07)!;
 const _alert = Color(0xFF9A4A3C);
 
 /// 자리 배치도: 고를 수 있는 자리 테두리, 고를 수 없는 자리(따뜻한 회색).
-final _seatBorder = Color.lerp(_tone.border, _brandColor, .45)!;
+Color _seatBorder(BuildContext context) =>
+    Color.lerp(_airportTone(context).border, _brandColor, .45)!;
 const _takenFill = Color(0xFFEDEAE3);
 const _takenBorder = Color(0xFFDDD8CE);
 
@@ -1258,7 +1260,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
       fontSize: 18,
       fontWeight: on ? FontWeight.bold : FontWeight.normal,
       color: on ? _color : ToneColors.mutedInk,
-      backgroundColor: on ? ToneColors.credit.fill : null,
+      backgroundColor: on ? PracticePalette.of(context).credit.fill : null,
     );
     // 키패드까지 한 번에 그려 둔다(ListView는 화면 밖 키를 안 그린다).
     return SingleChildScrollView(
@@ -1276,7 +1278,10 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: Colors.white,
-              border: Border.all(color: _tone.border, width: 1.2),
+              border: Border.all(
+                color: _airportTone(context).border,
+                width: 1.2,
+              ),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Column(
@@ -1333,7 +1338,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
             key: const ValueKey('lookup-display'),
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
             decoration: BoxDecoration(
-              color: _notFound ? ToneColors.retry.fill : _softFill,
+              color: _notFound ? PracticePalette.of(context).retry.fill : _softFill,
               border: Border.all(
                 color: _notFound ? _alert : _color,
                 width: 2,
@@ -1411,7 +1416,10 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
                           minimumSize: Size.zero,
                           backgroundColor: Colors.white,
                           foregroundColor: ToneColors.ink,
-                          side: BorderSide(color: _tone.border, width: 1.2),
+                          side: BorderSide(
+                            color: _airportTone(context).border,
+                            width: 1.2,
+                          ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -1463,7 +1471,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
                 children: [
                   ToneDot(
                     icon: Icons.verified_user,
-                    color: ToneColors.practice.accent,
+                    color: PracticePalette.of(context).practice.accent,
                     size: 34,
                   ),
                   const SizedBox(width: 10),
@@ -1483,7 +1491,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
                   ),
                 ],
               ),
-              Divider(height: 24, color: _tone.border),
+              Divider(height: 24, color: _airportTone(context).border),
               _row(_t('성', 'Surname', '姓', '姓'), _surname),
               _row(_t('이름', 'Given name', '名', '名'), _givenName),
               _row(
@@ -1500,7 +1508,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: _softFill,
-            border: Border.all(color: _tone.border),
+            border: Border.all(color: _airportTone(context).border),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Text(
@@ -1654,9 +1662,11 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
             for (final (icon, label) in items)
               Container(
                 decoration: BoxDecoration(
-                  color: ToneColors.credit.fill,
+                  color: PracticePalette.of(context).credit.fill,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: ToneColors.credit.border),
+                  border: Border.all(
+                    color: PracticePalette.of(context).credit.border,
+                  ),
                 ),
                 padding: const EdgeInsets.all(6),
                 child: Column(
@@ -1667,9 +1677,11 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
                       width: 50,
                       height: 50,
                       decoration: BoxDecoration(
-                        color: ToneColors.retry.fill,
+                        color: PracticePalette.of(context).retry.fill,
                         shape: BoxShape.circle,
-                        border: Border.all(color: ToneColors.retry.border),
+                        border: Border.all(
+                          color: PracticePalette.of(context).retry.border,
+                        ),
                       ),
                       child: Icon(icon, size: 30, color: _alert),
                     ),
@@ -1695,7 +1707,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: _softFill,
-            border: Border.all(color: _tone.border),
+            border: Border.all(color: _airportTone(context).border),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Text(
@@ -1744,7 +1756,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
                   side: BorderSide(
                     color: taken
                         ? _takenBorder
-                        : (picked ? _color : _seatBorder),
+                        : (picked ? _color : _seatBorder(context)),
                     width: picked ? 2.5 : 1.5,
                   ),
                 ),
@@ -1871,7 +1883,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
             legend(_color, _color, _t('내 자리', 'My seat', 'お客様の座席', '我的座位')),
             legend(
               Colors.white,
-              _seatBorder,
+              _seatBorder(context),
               _t('빈자리', 'Empty', '空席', '空位'),
             ),
             legend(
@@ -1890,7 +1902,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
               top: Radius.circular(60),
               bottom: Radius.circular(16),
             ),
-            border: Border.all(color: _tone.border),
+            border: Border.all(color: _airportTone(context).border),
           ),
           child: Column(
             children: [
@@ -2009,7 +2021,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: _softFill,
-            border: Border.all(color: _tone.border),
+            border: Border.all(color: _airportTone(context).border),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Text(
@@ -2050,7 +2062,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              Divider(height: 22, color: _tone.border),
+              Divider(height: 22, color: _airportTone(context).border),
               _row(
                 _t('탑승객', 'Passenger', '搭乗者', '乘客'),
                 '$_surname $_givenName',
@@ -2132,15 +2144,17 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: ToneColors.credit.fill,
-                border: Border.all(color: ToneColors.credit.border),
+                color: PracticePalette.of(context).credit.fill,
+                border: Border.all(
+                  color: PracticePalette.of(context).credit.border,
+                ),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Row(
                 children: [
                   ToneDot(
                     icon: Icons.luggage,
-                    color: ToneColors.credit.accent,
+                    color: PracticePalette.of(context).credit.accent,
                     size: 42,
                   ),
                   const SizedBox(width: 10),
@@ -2249,7 +2263,10 @@ class _LangChip extends StatelessWidget {
       color: selected ? color : _softFill,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
-        side: BorderSide(color: selected ? color : _tone.border, width: 1.5),
+        side: BorderSide(
+          color: selected ? color : _airportTone(context).border,
+          width: 1.5,
+        ),
       ),
       child: InkWell(
         customBorder: const StadiumBorder(),
@@ -2396,7 +2413,7 @@ class _BoardingPass extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: ToneColors.paper,
-        border: Border.all(color: _tone.border, width: 1.2),
+        border: Border.all(color: _airportTone(context).border, width: 1.2),
         borderRadius: BorderRadius.circular(16),
       ),
       clipBehavior: Clip.antiAlias,
@@ -2492,7 +2509,9 @@ class _BoardingPass extends StatelessWidget {
                     horizontal: 2,
                     vertical: 8,
                   ),
-                  color: i.isEven ? _tone.border : Colors.transparent,
+                  color: i.isEven
+                      ? _airportTone(context).border
+                      : Colors.transparent,
                 ),
               ),
             ),

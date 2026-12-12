@@ -21,7 +21,7 @@ class NumberPad extends StatelessWidget {
     // 화면에 입혀진 색(카페 매장 색 등)을 따른다. 기본값은 AppTheme.primary와 같다.
     final primary = Theme.of(context).colorScheme.primary;
     // 그 색을 옅게 푼 바탕과 얇은 테두리(그림자 없음).
-    final tone = ToneColors.brand(primary);
+    final tone = PracticePalette.of(context).brand(primary);
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(14),
     );

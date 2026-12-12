@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../classic/widgets/notebook_paper.dart' as classic_paper;
+import '../classic/widgets/practice_tone.dart' as blue;
+import '../core/app_settings.dart';
 import 'notebook_paper.dart';
 
 /// 연습 방식 고르기 화면(수채화 그림, 크림색 종이, 세이지·피치 카드)과 같은 톤.
@@ -64,6 +67,43 @@ class ToneColors {
   ];
 }
 
+/// 같은 연습을 두 화면에서 진행할 때 그 화면의 색과 테두리를 제공한다.
+class PracticePalette {
+  const PracticePalette._(
+    this.isClassic,
+    this.practice,
+    this.mission,
+    this.retry,
+    this.credit,
+  );
+  final bool isClassic;
+  final ToneColors practice, mission, retry, credit;
+
+  static const _standard = PracticePalette._(
+    false,
+    ToneColors.practice,
+    ToneColors.mission,
+    ToneColors.retry,
+    ToneColors.credit,
+  );
+  static final _blue = PracticePalette._(
+    true,
+    _tone(blue.ToneColors.practice),
+    _tone(blue.ToneColors.mission),
+    _tone(blue.ToneColors.retry),
+    _tone(blue.ToneColors.credit),
+  );
+  static ToneColors _tone(blue.ToneColors value) =>
+      ToneColors(value.accent, value.fill, value.border);
+
+  static PracticePalette of(BuildContext context) =>
+      useClassicUi(context) ? _blue : _standard;
+
+  ToneColors brand(Color color) =>
+      isClassic ? _tone(blue.ToneColors.brand(color)) : ToneColors.brand(color);
+  List<BoxShadow> get shadow => isClassic ? const [] : ToneColors.hardShadow;
+}
+
 /// 둥근 모서리, 옅은 바탕, 얇은 테두리 카드.
 class ToneCard extends StatelessWidget {
   const ToneCard({
@@ -85,9 +125,10 @@ class ToneCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = PracticePalette.of(context);
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(ToneColors.radius),
-      side: BorderSide(color: tone.border, width: 2),
+      side: BorderSide(color: tone.border, width: palette.isClassic ? 1 : 2),
     );
     final card = Material(
       color: fill ?? tone.fill,
@@ -106,7 +147,7 @@ class ToneCard extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(ToneColors.radius),
-        boxShadow: ToneColors.hardShadow,
+        boxShadow: palette.shadow,
       ),
       child: card,
     );
@@ -140,18 +181,32 @@ class ToneDot extends StatelessWidget {
 /// 그림 스티커(연습하기 공책, 미션하기 클립보드).
 class ToneSticker extends StatelessWidget {
   const ToneSticker.mission({super.key, this.size = 56})
-    : asset = 'assets/illustrations/modes/mission.webp';
+    : _mission = true;
   const ToneSticker.practice({super.key, this.size = 56})
-    : asset = 'assets/illustrations/modes/practice.webp';
+    : _mission = false;
 
-  final String asset;
+  final bool _mission;
+  String get asset => _mission
+      ? 'assets/illustrations/modes/mission.webp'
+      : 'assets/illustrations/modes/practice.webp';
   final double size;
 
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: size,
-    child: Image.asset(asset, fit: BoxFit.contain, excludeFromSemantics: true),
-  );
+  Widget build(BuildContext context) {
+    if (useClassicUi(context)) {
+      return _mission
+          ? blue.ToneSticker.mission(size: size)
+          : blue.ToneSticker.practice(size: size);
+    }
+    return SizedBox.square(
+      dimension: size,
+      child: Image.asset(
+        asset,
+        fit: BoxFit.contain,
+        excludeFromSemantics: true,
+      ),
+    );
+  }
 }
 
 /// 업종 그림(연습 방식 화면 맨 위의 수채화). 아래쪽이 종이에 스며들듯 흐려진다.
@@ -253,15 +308,18 @@ class ToneDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final classic = useClassicUi(context);
     return Dialog(
-      backgroundColor: ToneColors.paper,
+      backgroundColor: classic ? blue.ToneColors.paper : ToneColors.paper,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       constraints: const BoxConstraints(maxWidth: 520),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-        side: const BorderSide(color: Color(0xFF111111), width: 2),
+        borderRadius: BorderRadius.circular(classic ? 18 : 24),
+        side: classic
+            ? const BorderSide(color: classic_paper.NotebookPaper.rule)
+            : const BorderSide(color: Color(0xFF111111), width: 2),
       ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),

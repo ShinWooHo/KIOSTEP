@@ -225,7 +225,7 @@ class _Box extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tone = ToneColors.brand(AppTheme.primary);
+    final tone = PracticePalette.of(context).brand(AppTheme.primary);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: active ? HospitalTone.tint(tone.accent, .06) : HospitalTone.sheet,

@@ -147,7 +147,7 @@ class _PayTerminalDialogState<T> extends State<PayTerminalDialog<T>> {
   @override
   Widget build(BuildContext context) {
     final primary = widget.color;
-    final tone = ToneColors.brand(primary);
+    final tone = PracticePalette.of(context).brand(primary);
     final hint = _hint;
     final theme = Theme.of(context);
     // 결제기 그림은 테마의 주 색을 쓴다. 가게 색으로 맞춘다.
