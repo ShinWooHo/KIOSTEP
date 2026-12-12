@@ -17,6 +17,8 @@ const _green = Color(0xFF1E6B45);
 const _greenSoft = Color(0xFFE6F2EA);
 const _orange = Color(0xFFB5541A);
 const _orangeSoft = Color(0xFFEFEFEF);
+const _failSoft = Color(0xFFFBEDE4);
+const _graySoft = Color(0xFFF4F5F7);
 const _line = Color(0xFFDDE1E7);
 const _track = Color(0xFFEDEFF2);
 
@@ -403,83 +405,137 @@ class ReportTrendPage extends StatelessWidget {
 
   final MissionReport report;
 
-  /// 걸린 시간 변화: 미션마다 막대 하나(성공은 초록, 실패는 주황).
+  /// 걸린 시간 변화: 업종별로 묶고 미션마다 한 줄(성공은 초록, 실패는 주황).
+  /// 실패한 미션은 실수한 단계와 실패한 까닭을 밑에 적고,
+  /// 묶음 끝에 그 업종에서 성공한 미션끼리 견준 한 줄을 적는다.
   Widget _trend() {
-    final trend = report.trend;
-    final longest = trend.fold(1, (m, r) => math.max(m, r.elapsedSec));
-    final change = report.timeChange;
+    final longest = report.trend.fold(1, (m, r) => math.max(m, r.elapsedSec));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: 86,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+        for (final (i, g) in report.timeGroups.indexed) ...[
+          if (i > 0) const SizedBox(height: 12),
+          Row(
             children: [
-              for (final r in trend)
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            _took(r.elapsedSec),
-                            maxLines: 1,
-                            style: const TextStyle(fontSize: 11, color: _muted),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Container(
-                          height: math.max(6, 62 * r.elapsedSec / longest),
-                          decoration: BoxDecoration(
-                            color: r.success ? _green : _orange,
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(4),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+              Expanded(
+                child: Text(
+                  g.place,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
+              ),
+              Text(
+                '${g.total}번 중 ${g.success}번 성공',
+                style: const TextStyle(fontSize: 12, color: _muted),
+              ),
             ],
           ),
-        ),
-        Container(height: 1, color: _line),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            const Text('처음', style: TextStyle(fontSize: 12, color: _muted)),
-            const Spacer(),
-            _legend(_green, '성공'),
-            const SizedBox(width: 10),
-            _legend(_orange, '실패'),
-            const Spacer(),
-            const Text('최근', style: TextStyle(fontSize: 12, color: _muted)),
-          ],
-        ),
-        if (change != null) ...[
-          const SizedBox(height: 6),
-          Text(
-            '처음 ${_took(trend.first.elapsedSec)} → 최근 ${_took(trend.last.elapsedSec)} · $change',
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          for (final r in g.records) _timeRow(r, longest),
+          Container(
+            margin: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.fromLTRB(9, 6, 9, 6),
+            decoration: BoxDecoration(
+              color: g.canCompare ? _penSoft : _graySoft,
+              borderRadius: BorderRadius.circular(7),
+            ),
+            child: Text(
+              g.change,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: g.canCompare ? FontWeight.w800 : FontWeight.w500,
+                color: g.canCompare ? _pen : _muted,
+              ),
+            ),
           ),
         ],
       ],
     );
   }
 
-  Widget _legend(Color color, String label) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Container(width: 9, height: 9, color: color),
-      const SizedBox(width: 4),
-      Text(label, style: const TextStyle(fontSize: 12, color: _muted)),
-    ],
-  );
+  /// 미션 한 줄: 날짜, 이름·매장, 걸린 시간·결과, 시간 막대.
+  Widget _timeRow(MissionRecord r, int longest) {
+    final color = r.success ? _green : _orange;
+    final steps = MissionReport.mistakeStepsOf(r);
+    final reason = r.failReason?.trim() ?? '';
+    return Padding(
+      padding: const EdgeInsets.only(top: 7),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                '${r.createdAt.month}월 ${r.createdAt.day}일',
+                style: const TextStyle(fontSize: 12.5, color: _muted),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  MissionReport.nameOf(r),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '${_took(r.elapsedSec)} · ${r.success ? '성공' : '실패'}',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: Stack(
+              children: [
+                Container(height: 6, color: _track),
+                FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: (r.elapsedSec / longest).clamp(0.04, 1.0),
+                  child: Container(height: 6, color: color),
+                ),
+              ],
+            ),
+          ),
+          if (!r.success && (steps.isNotEmpty || reason.isNotEmpty)) ...[
+            const SizedBox(height: 4),
+            Container(
+              padding: const EdgeInsets.fromLTRB(8, 5, 8, 5),
+              decoration: BoxDecoration(
+                color: _failSoft,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    if (steps.isNotEmpty)
+                      TextSpan(
+                        text: '${steps.join(' · ')} 단계',
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    if (steps.isNotEmpty && reason.isNotEmpty)
+                      const TextSpan(text: '  '),
+                    if (reason.isNotEmpty) TextSpan(text: reason),
+                  ],
+                ),
+                style: const TextStyle(fontSize: 12.5, color: _orange),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
   Widget _mode(ReportMode m) {
     final used = m.total > 0;
@@ -542,7 +598,7 @@ class ReportTrendPage extends StatelessWidget {
       children: [
         _Section(
           title: '걸린 시간 변화',
-          note: '최근 ${r.trend.length}번',
+          note: '최근 ${r.trend.length}번 · 업종별',
           child: _trend(),
         ),
         _Section(

@@ -94,6 +94,40 @@ class ReportPlace {
   int get successRate => total == 0 ? 0 : (success * 100 / total).round();
 }
 
+/// 걸린 시간 변화에서 한 업종의 미션 묶음.
+class ReportTimeGroup {
+  const ReportTimeGroup(this.place, this.records);
+
+  /// 업종 이름(카페, 기차…). 모르는 업종이면 '기타'.
+  final String place;
+
+  /// 그 업종의 미션(오래된 것부터).
+  final List<MissionRecord> records;
+
+  int get total => records.length;
+  int get success => records.where((r) => r.success).length;
+
+  /// 성공한 미션이 두 번 넘어야 처음과 최근을 견줄 수 있다.
+  bool get canCompare => success >= 2;
+
+  /// 그 업종에서 성공한 미션끼리 견준 한 줄.
+  /// 실패한 미션은 끝까지 하지 않아 시간이 짧을 수 있어서 견주지 않는다.
+  String get change {
+    final ok = records.where((r) => r.success).toList();
+    if (ok.isEmpty) return '성공하면 걸린 시간을 견줄 수 있어요';
+    if (ok.length == 1) return '한 번 더 성공하면 시간 변화를 볼 수 있어요';
+    const took = MissionReport.took;
+    final first = ok.first.elapsedSec;
+    final last = ok.last.elapsedSec;
+    final diff = first > last
+        ? '${took(first - last)} 빨라졌어요'
+        : first < last
+        ? '${took(last - first)} 더 걸렸어요'
+        : '걸린 시간이 같아요';
+    return '처음 ${took(first)} → 최근 ${took(last)} · $diff';
+  }
+}
+
 /// 카카오톡으로 보내는 미션 통계 보고서의 내용.
 ///
 /// 서버가 준 미션 기록([MissionRecord])만으로 계산한다. 그래서 요약 쪽의 숫자와
@@ -277,15 +311,41 @@ class MissionReport {
       ? records
       : records.sublist(records.length - maxTrend);
 
-  /// 처음과 최근을 견준 한 줄. 두 번 넘게 해야 나온다.
-  String? get timeChange {
-    final t = trend;
-    if (t.length < 2) return null;
-    final diff = t.first.elapsedSec - t.last.elapsedSec;
-    if (diff > 0) return '처음보다 ${took(diff)} 빨라졌어요';
-    if (diff < 0) return '처음보다 ${took(-diff)} 더 걸렸어요';
-    return '처음과 걸린 시간이 같아요';
+  /// 걸린 시간 변화: 최근 [maxTrend]개를 업종별로 묶은 것(최근에 한 업종부터).
+  /// 업종이 다르면 걸리는 시간이 달라서 업종끼리만 견준다.
+  List<ReportTimeGroup> get timeGroups {
+    final byPlace = <String, List<MissionRecord>>{};
+    for (final r in trend) {
+      byPlace.putIfAbsent(r.type?.label ?? '기타', () => []).add(r);
+    }
+    return [for (final e in byPlace.entries) ReportTimeGroup(e.key, e.value)]
+      ..sort(
+        (a, b) => b.records.last.createdAt.compareTo(a.records.last.createdAt),
+      );
   }
+
+  /// 견줄 수 있는 업종(성공 두 번 이상)마다 한 줄.
+  /// 예) "카페 · 처음 1분 50초 → 최근 1분 · 50초 빨라졌어요"
+  List<String> get timeChanges => [
+    for (final g in timeGroups)
+      if (g.canCompare) '${g.place} · ${g.change}',
+  ];
+
+  /// 미션 이름과 매장. 이름이 없는 예전 기록은 "카페 미션"처럼 적는다.
+  static String nameOf(MissionRecord r) {
+    final title = r.title?.trim() ?? '';
+    final place = r.placeName?.trim() ?? '';
+    return [
+      title.isNotEmpty ? title : '${r.type?.label ?? '기타'} 미션',
+      if (place.isNotEmpty) place,
+    ].join(' · ');
+  }
+
+  /// 실수한 단계 이름(단계 순서대로).
+  static List<String> mistakeStepsOf(MissionRecord r) => [
+    for (final s in r.steps)
+      if (s.mistakes > 0) s.name,
+  ];
 
   /// 미션별 기록 쪽에 보여 주는 기록(최근 것부터, 최대 [maxCards]개).
   List<MissionRecord> get latest => records.reversed.take(maxCards).toList();

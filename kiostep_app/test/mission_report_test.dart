@@ -204,7 +204,26 @@ void main() {
   test('걸린 시간 변화, 방식별 기록, 추천, 미션별 기록', () {
     final r = report();
     expect(r.trend.length, 8);
-    expect(r.timeChange, '처음보다 1분 35초 빨라졌어요');
+    // 같은 업종의 성공한 미션끼리만 견준다(최근에 성공한 업종부터).
+    // 맨 처음 기록인 실패한 카페(2분 30초)와 맨 끝 병원(55초)은 견주지 않는다.
+    expect(r.timeChanges, [
+      '카페 · 처음 1분 50초 → 최근 1분 · 50초 빨라졌어요',
+      '기차 · 처음 2분 10초 → 최근 1분 35초 · 35초 빨라졌어요',
+    ]);
+    // 걸린 시간 변화는 업종별로 묶는다(최근에 한 업종부터, 묶음 안은 오래된 것부터).
+    final groups = r.timeGroups;
+    expect(groups.map((g) => g.place), ['병원', '카페', '기차', '패스트푸드']);
+    final cafe = groups[1];
+    expect((cafe.total, cafe.success), (3, 2));
+    expect(cafe.records.first.title, '아이스 아메리카노 한 잔');
+    expect(cafe.change, '처음 1분 50초 → 최근 1분 · 50초 빨라졌어요');
+    // 성공이 한 번뿐인 업종은 견주지 않고 안내한다.
+    expect(groups[3].canCompare, isFalse);
+    expect(groups[3].change, '한 번 더 성공하면 시간 변화를 볼 수 있어요');
+    // 실패한 미션에 붙이는 이름·매장과 실수한 단계.
+    final failed = cafe.records.first;
+    expect(MissionReport.nameOf(failed), '아이스 아메리카노 한 잔 · 메가MGC커피');
+    expect(MissionReport.mistakeStepsOf(failed), ['메뉴', '옵션']);
 
     final voice = r.modeOf(InputMode.voice), touch = r.modeOf(InputMode.touch);
     expect((voice.total, voice.success, voice.mistakes), (3, 2, 1));
@@ -222,12 +241,69 @@ void main() {
     expect(r.moreCount, 4);
   });
 
+  test('걸린 시간은 같은 업종의 성공한 미션끼리만 견준다', () {
+    Map<String, dynamic> rec(String type, bool success, int sec, int day) =>
+        _record(
+          type: type,
+          title: '미션',
+          place: '연습 매장',
+          success: success,
+          sec: sec,
+          mode: 'TOUCH',
+          at: '2026-12-${day.toString().padLeft(2, '0')}T10:00:00',
+        );
+    MissionReport of(List<Map<String, dynamic>> list) => MissionReport.from(
+      list.map(MissionRecord.fromJson).toList(),
+      name: '김연습',
+    );
+
+    // 카페는 10분, 공항은 1분 걸렸다. 업종이 달라 견주지 않는다.
+    // 금방 끝난 실패(20초)도 "빨라졌어요"라고 하지 않는다.
+    final mixed = [
+      rec('cafe', true, 600, 1),
+      rec('airport', true, 60, 2),
+      rec('cafe', false, 20, 3),
+    ];
+    expect(of(mixed).timeChanges, isEmpty);
+    final cafe = of(mixed).timeGroups.firstWhere((g) => g.place == '카페');
+    expect(cafe.change, '한 번 더 성공하면 시간 변화를 볼 수 있어요');
+    // 실패만 있으면 성공하라고 안내한다.
+    expect(
+      of([rec('cinema', false, 30, 1)]).timeGroups.single.change,
+      '성공하면 걸린 시간을 견줄 수 있어요',
+    );
+
+    // 카페를 한 번 더 성공하면 카페끼리만 견준다.
+    final again = [...mixed, rec('cafe', true, 480, 4)];
+    expect(of(again).timeChanges, ['카페 · 처음 10분 → 최근 8분 · 2분 빨라졌어요']);
+
+    // 더 걸렸을 때와 같을 때.
+    expect(
+      of([rec('train', true, 60, 1), rec('train', true, 90, 2)]).timeChanges,
+      ['기차 · 처음 1분 → 최근 1분 30초 · 30초 더 걸렸어요'],
+    );
+    expect(
+      of([rec('train', true, 60, 1), rec('train', true, 60, 2)]).timeChanges,
+      ['기차 · 처음 1분 → 최근 1분 · 걸린 시간이 같아요'],
+    );
+
+    // 이름이 없는 예전 기록은 업종 이름으로 적는다.
+    final old = MissionRecord(
+      missionId: 'old',
+      success: true,
+      elapsedSec: 30,
+      createdAt: DateTime(2026, 11, 27),
+      type: BusinessType.cafe,
+    );
+    expect(MissionReport.nameOf(old), '카페 미션');
+  });
+
   test('한 번뿐이거나 실수가 없으면 그에 맞는 말을 한다', () {
     final r = MissionReport.from([
       MissionRecord.fromJson(_records.last),
     ], name: '김연습');
     expect(r.period, '12월 11일');
-    expect(r.timeChange, isNull);
+    expect(r.timeChanges, isEmpty);
     expect(r.mistakeSpots, isEmpty);
     expect(r.slowSteps, isEmpty);
     expect(r.headline, contains('아주 잘하고 있어요!'));
@@ -434,9 +510,21 @@ void main() {
     expect(find.text('실수가 많았던 곳'), findsOneWidget);
     expect(find.text('카페 · 메뉴'), findsNWidgets(2)); // 실수, 오래 걸린 단계
     expect(find.text('3번'), findsOneWidget);
-    // 요약 2: 시간 변화와 추천
+    // 요약 2: 업종별 걸린 시간. 실패한 미션은 실수한 단계와 까닭이 붙는다.
     expect(
-      find.textContaining('처음보다 1분 35초 빨라졌어요', skipOffstage: false),
+      find.text('처음 1분 50초 → 최근 1분 · 50초 빨라졌어요', skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(
+      find.text('아이스 아메리카노 한 잔 · 메가MGC커피', skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(
+        '메뉴 · 옵션 단계  아이스로 골라야 해요.',
+        findRichText: true,
+        skipOffstage: false,
+      ),
       findsOneWidget,
     );
     expect(find.text('다음 연습 추천', skipOffstage: false), findsOneWidget);
