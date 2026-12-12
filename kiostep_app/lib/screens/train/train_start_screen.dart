@@ -9,6 +9,7 @@ import '../../data/train_repository.dart';
 import '../../widgets/practice_tone.dart';
 import 'arrival_screen.dart';
 import 'train_kiosk.dart';
+import 'train_reserved_screen.dart';
 
 /// 기차 키오스크 첫 화면: 지금 계신 곳(출발역)을 보여 주고 할 일을 고른다.
 /// 실제 역 발매기처럼 출발역은 묻지 않는다. 미션이면 미션의 출발역,
@@ -24,7 +25,6 @@ class _TrainStartScreenState extends State<TrainStartScreen> {
   /// 이번에 '지금 계신 곳'으로 쓰는 역 이름.
   late final String _hereName =
       currentMission.value?.trainGoal?.departure ?? TrainPracticeStation.next();
-  static const String _onlyBuy = '연습에서는 승차권 사기만 할 수 있어요.';
 
   Station? _here;
 
@@ -58,15 +58,12 @@ class _TrainStartScreenState extends State<TrainStartScreen> {
     ));
   }
 
-  /// "예약한 승차권 찾기": 연습에서는 안 되는 기능이라 알려만 준다.
+  /// "예약한 승차권 찾기": 승차권 사기로 산 표를 날짜별로 보여 주는 화면으로 간다.
   void _findReserved() {
-    sayChoice(context, '예약한 승차권 찾기',
-        sentence: '예약한 승차권 찾기를 선택했어요. $_onlyBuy');
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(_onlyBuy, style: TextStyle(fontSize: 20)),
-      ),
-    );
+    sayChoice(context, '예약한 승차권 찾기');
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => const TrainReservedListScreen(),
+    ));
   }
 
   /// 말로 고르기. "예약한 승차권"에도 '승차권'이 들어 있어서 예약을 먼저 본다.
@@ -88,7 +85,7 @@ class _TrainStartScreenState extends State<TrainStartScreen> {
     final here = _here;
     final tone = trainTone(context);
     return TrainKioskScaffold(
-      guide: '무엇을 하시겠어요? 표를 사려면 승차권 사기를 눌러 주세요.',
+      guide: '표를 사려면 승차권 사기, 사 둔 표를 뽑으려면 예약한 승차권 찾기를 눌러 주세요.',
       onVoice: _onVoice,
       body: CustomScrollView(
         slivers: [

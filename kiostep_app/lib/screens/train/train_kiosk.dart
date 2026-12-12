@@ -130,6 +130,17 @@ void leaveTrainKiosk(BuildContext context) {
   WidgetsBinding.instance.addPostFrameCallback((_) => _leaving = false);
 }
 
+/// 예약한 승차권을 뽑은 뒤 기차 첫 화면("승차권 사기 / 예약한 승차권 찾기")으로 돌아간다.
+/// 승차권 화면과 그 아래 예약번호 화면, 두 화면을 닫는다.
+void backToTrainStart(BuildContext context) {
+  sayChoice(context, '', sentence: '첫 화면으로 돌아가요. 미션은 승차권 사기로 해요.');
+  _leaving = true;
+  Navigator.of(context)
+    ..pop()
+    ..pop();
+  WidgetsBinding.instance.addPostFrameCallback((_) => _leaving = false);
+}
+
 /// 기차 키오스크 화면 공통 틀.
 /// 위: 단계 줄, 고른 내용 줄 / 가운데: [body] / 아래: [bottom].
 /// [layout]이 고른 내용 줄을 아래로 두면 [body]와 [bottom] 사이에 놓는다.
@@ -146,6 +157,7 @@ class TrainKioskScaffold extends StatelessWidget {
     this.onVoice,
     this.onConfirm,
     this.canGoBack = true,
+    this.backBlockedText = '결제가 끝나서 뒤로 갈 수 없어요',
     this.layout = TrainKioskLayout.standard,
   });
 
@@ -171,6 +183,9 @@ class TrainKioskScaffold extends StatelessWidget {
 
   /// 결제가 끝난 화면처럼 뒤로 가면 안 되는 곳은 false.
   final bool canGoBack;
+
+  /// 뒤로 갈 수 없는 화면에서 뒤로 가려 할 때 읽어 주는 말.
+  final String backBlockedText;
 
   /// 이번 연습의 발매기 화면 구성.
   final TrainKioskLayout layout;
@@ -201,7 +216,7 @@ class TrainKioskScaffold extends StatelessWidget {
       canPop: canGoBack,
       onPopInvokedWithResult: (didPop, _) {
         if (!voiceOn || _leaving) return;
-        voice.speakTap(didPop ? '이전 화면으로 돌아가요' : '결제가 끝나서 뒤로 갈 수 없어요');
+        voice.speakTap(didPop ? '이전 화면으로 돌아가요' : backBlockedText);
       },
       child: KioskScaffold(
         title: '승차권 발매기',
