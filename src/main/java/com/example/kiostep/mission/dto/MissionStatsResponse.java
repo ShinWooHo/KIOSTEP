@@ -19,8 +19,8 @@ public record MissionStatsResponse(
     /** 도전 횟수, 성공 횟수, 평균 걸린 시간(초). */
     public record Summary(int total, int success, int avgSec) {}
 
-    /** 도전 한 번. */
-    public record Attempt(int elapsedSec, boolean success, LocalDate date) {}
+    /** 도전 한 번. businessType은 업종(cafe, train…)으로, 앱이 같은 업종끼리만 걸린 시간을 견주는 데 쓴다. */
+    public record Attempt(int elapsedSec, boolean success, LocalDate date, String businessType) {}
 
     /** 한 주(그 주 월요일)의 도전 횟수와 성공 횟수. */
     public record Week(LocalDate weekStart, int total, int success) {}

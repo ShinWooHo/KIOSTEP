@@ -71,7 +71,8 @@ public class MissionStatsService {
     private List<Attempt> recent(List<MissionResult> results) {
         return results.subList(Math.max(0, results.size() - 10), results.size()).stream()
                 .map(r -> new Attempt(r.getElapsedSec(), r.isSuccess(),
-                        r.getCreatedAt() == null ? null : r.getCreatedAt().toLocalDate()))
+                        r.getCreatedAt() == null ? null : r.getCreatedAt().toLocalDate(),
+                        r.getBusinessType()))
                 .toList();
     }
 
