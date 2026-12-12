@@ -41,7 +41,13 @@ class _Microphone extends FakeVoiceService {
 }
 
 void main() {
-  testWidgets('영화 이름의 발음 차이와 붙여 말한 세 좌석을 알아듣고 미션 입장권을 발급한다', (tester) async {
+  Future<void> bookByVoice(
+    WidgetTester tester,
+    List<String> seats,
+    String seatUtterance,
+    String methodLabel,
+    List<String> paymentWords,
+  ) async {
     final microphone = _Microphone();
     final originalVoice = voice;
     voice = microphone;
@@ -56,7 +62,7 @@ void main() {
     final mission = generatedExtraMissionFromJson(BusinessType.cinema, {
       'id': 'ai-cinema-voice-seats',
       'title': '세 명 예매',
-      'goal': '일반 3명, C1, C2, C3 좌석으로 예매하세요.',
+      'goal': '일반 3명, ${seats.join(', ')} 좌석으로 예매하세요.',
       'level': 'hard',
       'extra': {
         'spec': {
@@ -66,11 +72,11 @@ void main() {
           'hall': 4,
           'totalPrice': 36000,
           'adults': 3,
-          'seats': ['C1', 'C2', 'C3'],
+          'seats': seats,
         },
       },
     });
-    expect(mission.cinemaGoal!.seats, ['C1', 'C2', 'C3']);
+    expect(mission.cinemaGoal!.seats, seats);
     startMission(mission);
     await tester.pumpWidget(
       AppSettingsScope(
@@ -97,17 +103,69 @@ void main() {
     await say('오후 2시');
     await say('일반 세 명');
     await say('다음');
-    await say('c1c2c3');
-    expect(find.text('3석 · 결제하기'), findsOneWidget);
-    expect(find.text('C1  ·  C2  ·  C3'), findsOneWidget);
-    await say('결제할게요');
-    expect(find.text('카드 결제'), findsOneWidget);
-    await say('카드 결제');
+    await say(seatUtterance);
+    expect(find.text('3석 · 좌석선택'), findsOneWidget);
+    expect(find.text(seats.join('  ·  ')), findsOneWidget);
+    await say('좌석 선택');
+    expect(find.text('예매 내역 확인'), findsOneWidget);
+    expect(find.text(seats.join(', ')), findsOneWidget);
+    await say('결제 수단 선택');
+    for (final label in ['카드 결제', '휴대폰 결제', 'QR 간편결제', '영화관람권']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    for (final words in paymentWords) {
+      await say(words);
+    }
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     expect(find.text('입장권 (연습)'), findsOneWidget);
     expect(find.text('미션 성공!'), findsOneWidget);
+    final receiptLabel = methodLabel == '영화관람권'
+        ? '영화관람권 사용 완료'
+        : '$methodLabel 완료';
+    expect(find.text(receiptLabel), findsOneWidget);
     expect(find.text('36,000원'), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
+  }
+
+  testWidgets(
+    '영화 이름의 발음 차이와 붙여 말한 세 좌석을 알아듣고 미션 입장권을 발급한다',
+    (tester) => bookByVoice(
+      tester,
+      ['C1', 'C2', 'C3'],
+      'c1c2c3',
+      '카드 결제',
+      ['체크카드', '카드 꽂기', '카드 뽑기'],
+    ),
+  );
+  testWidgets(
+    'AE로 받아쓴 A2를 미션 좌석으로 예매한다',
+    (tester) => bookByVoice(
+      tester,
+      ['A1', 'A2', 'A3'],
+      'A1, AE, A3',
+      '휴대폰 결제',
+      ['애플 페이로 할게요', '휴대폰 대기'],
+    ),
+  );
+  testWidgets(
+    '22로 받아쓴 E2를 미션 좌석으로 예매한다',
+    (tester) => bookByVoice(
+      tester,
+      ['E1', 'E2', 'E3'],
+      '21, 22, 23',
+      'QR 간편결제',
+      ['휴대폰으로 큐알 결제', '스캔'],
+    ),
+  );
+  testWidgets(
+    '26으로 받아쓴 E6를 미션 좌석으로 예매한다',
+    (tester) => bookByVoice(
+      tester,
+      ['E5', 'E6', 'E7'],
+      'E5, 26, E7',
+      '영화관람권',
+      ['관람권', '번호 사팔이육', '관람권 사용'],
+    ),
+  );
 }

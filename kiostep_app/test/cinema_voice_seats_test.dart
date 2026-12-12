@@ -37,6 +37,36 @@ void main() {
     expect(cinemaSeatsFromSpeech('다시 한 번'), isEmpty);
   });
 
+  test('숫자로 받아쓴 E열과 E로 받아쓴 2번을 위치에 따라 구분한다', () {
+    for (var column = 1; column <= 8; column++) {
+      expect(cinemaSeatsFromSpeech('2$column'), ['E$column']);
+    }
+    for (final row in ['A', 'B', 'C', 'D', 'E', 'F']) {
+      for (final words in ['${row}2', '$row 이', '${row}E', '$row E번']) {
+        expect(cinemaSeatsFromSpeech(words), ['${row}2'], reason: words);
+      }
+    }
+    for (final words in ['E6', '2 6', '2열 6번', '이 육', '2 육']) {
+      expect(cinemaSeatsFromSpeech(words), ['E6'], reason: words);
+    }
+    expect(cinemaSeatsFromSpeech('이 열 이 번'), ['E2']);
+    expect(cinemaSeatsFromSpeech('에이 이 번'), ['A2']);
+    expect(cinemaSeatsFromSpeech('A2E6'), ['A2', 'E6']);
+    expect(cinemaSeatsFromSpeech('AE, 22, 26 그리고 C2'), [
+      'A2',
+      'E2',
+      'E6',
+      'C2',
+    ]);
+    expect(cinemaSeatsFromSpeech('22 E2 26 E6'), ['E2', 'E6']);
+    expect(cinemaSeatsFromSpeech('A E6'), ['E6']);
+    expect(cinemaSeatsFromSpeech('C26'), ['C26']);
+    expect(cinemaSeatsFromSpeech('A 26'), ['A26']);
+    for (final words in ['2번', '26명', '126', '2026', '다시 한 번']) {
+      expect(cinemaSeatsFromSpeech(words), isEmpty, reason: words);
+    }
+  });
+
   testWidgets('연결된 좌석 발화는 함께 선택하고 매진·인원 초과는 기존 선택을 보존한다', (tester) async {
     final previousVoice = voice;
     final microphone = _SeatVoice();
@@ -102,8 +132,10 @@ void main() {
     expect(find.text('자리를 2개 더 골라 주세요'), findsOneWidget);
     await say('뒤쪽 ${free.take(3).join().toLowerCase()}');
     expect(find.text(free.take(3).join('  ·  ')), findsOneWidget);
-    expect(find.text('3석 · 결제하기'), findsOneWidget);
+    expect(find.text('3석 · 좌석선택'), findsOneWidget);
     await say('결제');
+    expect(find.text('예매 내역 확인'), findsOneWidget);
+    await say('다음');
     expect(find.text('카드 결제'), findsOneWidget);
   });
 }

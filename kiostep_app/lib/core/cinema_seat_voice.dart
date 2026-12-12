@@ -39,11 +39,18 @@ const _spokenNumbers = {
   '포': '4',
 };
 
+const _rowGap = r'\s*(?:열\s*)?[-.]?\s*';
+final _numberWords = _spokenNumbers.keys.join('|');
+// 'A E'의 E는 2번이지만, 'A E6'의 E는 다음 좌석의 행이다.
+final _eAsTwo = 'e(?![a-z0-9]|$_rowGap(?:\\d(?!\\d)|$_numberWords))';
+
 final _seatCode = RegExp(
   // '다시 한 번'의 '시 한'이나 영어 단어의 마지막 글자를 좌석으로 읽지 않는다.
   r'((?<![a-z])[a-z]|에이|에프|에푸|비|씨|(?<![가-힣])시|디|이)'
-  r'\s*(?:열\s*)?[-.]?\s*'
-  '(\\d+|${_spokenNumbers.keys.join('|')})',
+  '$_rowGap(\\d+|$_numberWords|$_eAsTwo)'
+  // 숫자 2를 E열로 읽을 때는 한 자리 번호만 받는다. '126', '26명'은 좌석이 아니다.
+  '|(?<![a-z0-9])2$_rowGap(\\d|$_numberWords|$_eAsTwo)'
+  r'(?!\d|\s*(?:명|장|시|분|원))',
   caseSensitive: false,
 );
 
@@ -51,11 +58,10 @@ final _seatCode = RegExp(
 List<String> cinemaSeatsFromSpeech(String heard) {
   final seats = <String>{};
   for (final match in _seatCode.allMatches(heard)) {
-    final row = match.group(1)!;
-    final number = match.group(2)!;
-    seats.add(
-      '${_spokenRows[row] ?? row.toUpperCase()}${_spokenNumbers[number] ?? number}',
-    );
+    final row = match.group(1) ?? 'E';
+    final number = (match.group(2) ?? match.group(3)!).toLowerCase();
+    final column = number == 'e' ? '2' : _spokenNumbers[number] ?? number;
+    seats.add('${_spokenRows[row] ?? row.toUpperCase()}$column');
   }
   return seats.toList();
 }
