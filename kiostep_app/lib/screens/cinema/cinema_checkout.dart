@@ -4,7 +4,7 @@ const _choiceDuration = Duration(milliseconds: 420);
 const _approvalDuration = Duration(milliseconds: 1500);
 const _ejectDuration = Duration(milliseconds: 350);
 const _trainingVoucher = '4826';
-const _choiceOutline = Color(0xff898489);
+const _amountOutline = Color(0xff898489);
 
 enum _TerminalPhase { ready, processing, takeCard, ejecting }
 
@@ -130,7 +130,7 @@ class _CheckoutAmount extends StatelessWidget {
     decoration: BoxDecoration(
       color: light ? _paper : _theater,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: light ? _choiceOutline : _line, width: 1.2),
+      border: Border.all(color: light ? _amountOutline : _line, width: 1.2),
     ),
     child: Wrap(
       alignment: WrapAlignment.spaceBetween,
@@ -180,16 +180,14 @@ class _TenderChoice extends StatelessWidget {
       curve: Curves.easeOutCubic,
       onEnd: onAnimationEnd,
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: selected ? _wine : _choiceOutline,
-          width: selected ? 3 : 1.5,
-        ),
+        color: selected ? _soft.fill : Colors.white,
+        borderRadius: BorderRadius.circular(ToneColors.radius),
+        border: Border.all(color: ToneColors.ink, width: 2),
+        boxShadow: selected ? const [] : ToneColors.hardShadow,
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(ToneColors.radius),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
