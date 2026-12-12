@@ -10,7 +10,7 @@ import 'package:kiostep_app/data/mission_models.dart';
 import 'package:kiostep_app/data/mock/mock_missions.dart';
 import 'package:kiostep_app/screens/fastfood/fastfood_kiosk.dart';
 import 'package:material_ui/material_ui.dart'
-    show Icons, MaterialApp, MediaQuery, Scrollable, TextScaler;
+    show Icons, MaterialApp, MediaQuery, Scrollable, TextScaler, ValueKey;
 
 /// 패스트푸드 키오스크 화면 구성: 열 때마다 바뀌고, 어느 구성이든 끝까지 주문할 수 있다.
 void main() {
@@ -146,7 +146,18 @@ void main() {
         await tap(tester, find.text('아니요, 그대로'));
         await tap(tester, find.textContaining('주문하기'));
         await tap(tester, find.textContaining('결제하기'));
-        await tap(tester, find.text('카드 결제'));
+        // 결제 수단은 세 가지다. 작은 화면에서는 목록을 내려야 보인다.
+        expect(find.text('카드 결제'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('쿠폰 사용'),
+          80,
+          scrollable: find.byType(Scrollable).last,
+        );
+        expect(tester.takeException(), isNull);
+        await tap(tester, find.text('휴대폰 결제'));
+        // 결제기 창이 화면에 넘치지 않고, 휴대폰 그림을 눌러 대면 주문이 끝난다.
+        expect(tester.takeException(), isNull);
+        await tap(tester, find.byKey(const ValueKey('pay-device')));
         await tester.pump(const Duration(seconds: 2));
         await tester.pumpAndSettle();
         expect(find.text('미션 성공!'), findsOneWidget);

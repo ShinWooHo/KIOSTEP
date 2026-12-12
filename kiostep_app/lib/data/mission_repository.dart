@@ -113,6 +113,7 @@ class MissionRepository {
     TrainBookingDraft? trainTicket,
     HospitalVisit? hospitalVisit,
     String? answer,
+    PayMethod? pay,
     List<MissionStepRecord> steps = const [],
   }) async {
     final ticket = trainTicket == null ? null : _trainTicketJson(trainTicket);
@@ -135,6 +136,8 @@ class MissionRepository {
           'hospital': ?visit,
           // 패스트푸드·영화관·공항에서 한 일. 서버가 미션의 정답과 글자 그대로 견준다.
           'answer': ?answer,
+          // 카페 미션에서 고른 결제 방법. 서버가 미션의 결제 방법과 견준다.
+          'pay': ?pay?.code,
           // 시작할 때 고르지 않고, 실제로 마이크를 썼는지로 정한다.
           'inputMode': inputModeOf(steps).code,
           'steps': [for (final s in steps) s.toJson()],
@@ -233,6 +236,8 @@ class MissionRepository {
       'kind': d.kind?.name,
       'departHour': int.tryParse(train.departTime.split(':').first) ?? 23,
       'departTime': train.departTime,
+      // 고른 결제 방법(card | phone | coupon). 미션이 정한 방법과 같아야 한다.
+      'pay': d.payMethod?.code,
     };
   }
 
@@ -313,6 +318,8 @@ const String generatedMissionIdPrefix = 'ai-';
 Mission generatedCafeMissionFromJson(Map<String, dynamic> json) {
   final lines = json['lines'] as List;
   final takeOut = json['dining'] == 'TAKE_OUT';
+  // 결제 방법을 보내지 않는 예전 서버의 미션은 아무 방법으로 내도 된다.
+  final pay = PayMethod.byCode(json['pay']);
   return Mission(
     id: json['id'] as String,
     type: BusinessType.cafe,
@@ -326,6 +333,7 @@ Mission generatedCafeMissionFromJson(Map<String, dynamic> json) {
         ? [
             for (final l in lines) l['text'] as String,
             takeOut ? '포장해 가세요' : '매장에서 드세요',
+            ?pay?.missionStep,
           ]
         : const [],
     level: switch (json['level']) {
@@ -354,6 +362,7 @@ Mission generatedCafeMissionFromJson(Map<String, dynamic> json) {
             },
           ),
       ],
+      pay: pay,
     ),
   );
 }
@@ -383,6 +392,8 @@ CinemaGoal _cinemaGoalFromSpec(String id, Map<String, dynamic> spec) {
     seniors: seniors,
     seats: seats,
     serverChecksSeats: supplied != null,
+    // 결제 방법을 보내지 않는 예전 서버의 미션은 아무 방법으로 내도 된다.
+    pay: PayMethod.byCode(spec['pay']),
   );
 }
 
@@ -431,6 +442,8 @@ Mission generatedExtraMissionFromJson(
             set: spec['set'] as bool? ?? false,
             side: spec['side'] as String?,
             drink: spec['drink'] as String?,
+            // 결제 방법을 보내지 않는 예전 서버의 미션은 아무 방법으로 내도 된다.
+            pay: PayMethod.byCode(spec['pay']),
           ),
     cinemaGoal: cinemaGoal,
     airportGoal: type != BusinessType.airport
@@ -526,6 +539,8 @@ Mission generatedTrainMissionFromJson(Map<String, dynamic> json) {
       // 출발역을 보내지 않는 예전 서버의 미션은 서울에서 떠난다.
       departure: train['departure'] as String? ?? '서울',
       departTime: train['departTime'] as String?,
+      // 결제 방법을 보내지 않는 예전 서버의 미션은 아무 방법으로 내도 된다.
+      pay: PayMethod.byCode(train['pay']),
     ),
   );
 }

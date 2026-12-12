@@ -90,13 +90,16 @@ class Mission {
   final List<String> steps;
 }
 
-/// 카페 미션 정답: 매장/포장과 담아야 할 메뉴.
+/// 카페 미션 정답: 매장/포장, 담아야 할 메뉴, 결제 방법.
 class CafeMissionGoal {
-  const CafeMissionGoal({this.dining, required this.lines});
+  const CafeMissionGoal({this.dining, required this.lines, this.pay});
 
   /// 골라야 하는 매장/포장. null이면 아무거나 괜찮다.
   final DiningOption? dining;
   final List<CafeMissionLine> lines;
+
+  /// 결제 화면에서 골라야 하는 결제 방법. null이면 아무거나 괜찮다(예전 서버의 미션).
+  final PayMethod? pay;
 }
 
 /// 카페 미션에서 담아야 할 메뉴 한 가지.
@@ -124,7 +127,7 @@ class CafeMissionLine {
       [if (temperature != null) temperature!.label, menuName].join(' ');
 }
 
-/// 기차 미션 정답: 도착역, 날짜, 인원(그리고 필요하면 열차 종류·출발 시각).
+/// 기차 미션 정답: 도착역, 날짜, 인원, 결제 방법(그리고 필요하면 열차 종류·출발 시각).
 /// 출발역은 발매기가 '지금 계신 곳'으로 정해 두므로 채점하지 않는다.
 class TrainMissionGoal {
   const TrainMissionGoal({
@@ -138,6 +141,7 @@ class TrainMissionGoal {
     this.departFromHour,
     this.departure = '서울',
     this.departTime,
+    this.pay,
   });
 
   /// 출발역 이름(예: 부산). 미션을 하는 동안 발매기의 '지금 계신 곳'이 된다.
@@ -168,6 +172,9 @@ class TrainMissionGoal {
   /// 이 시각("09:12")에 떠나는 열차여야 한다. null이면 시각을 정하지 않은 미션이다.
   /// 지금 서버는 이 값을 보내지 않는다(예전에 만든 미션을 읽을 때만 쓰인다).
   final String? departTime;
+
+  /// 써야 하는 결제 방법. null이면 아무거나 괜찮다(결제 방법을 정하지 않던 예전 미션).
+  final PayMethod? pay;
 
   /// [departTime]을 읽는 글로. 예) "09:12" → "오전 9시 12분", "14:05" → "오후 2시 5분"
   String? get departTimeText {
@@ -249,13 +256,15 @@ class MissionGrade {
   bool get success => reasons.isEmpty;
 }
 
-/// 카페 미션 채점. 담은 메뉴·수량·옵션, 매장/포장, 제한 시간을 본다.
+/// 카페 미션 채점. 담은 메뉴·수량·옵션, 매장/포장, 결제 방법, 제한 시간을 본다.
+/// [pay]는 결제 화면에서 고른 결제 방법이다.
 /// 채점 기준이 없는 미션이면 null.
 MissionGrade? gradeCafeMission(
     Mission mission,
     CafeOrder order,
-    int elapsedSec,
-    ) {
+    int elapsedSec, {
+    PayMethod? pay,
+    }) {
   final goal = mission.cafeGoal;
   if (goal == null) return null;
 
@@ -291,6 +300,11 @@ MissionGrade? gradeCafeMission(
     reasons.add('미션보다 더 많이 담았어요.');
     wrongSteps.add('메뉴');
   }
+  final wantPay = goal.pay;
+  if (wantPay != null && pay != wantPay) {
+    reasons.add(wantPay.wrongReason(pay));
+    wrongSteps.add('결제');
+  }
   final limit = mission.timeLimitSec;
   if (limit != null && elapsedSec > limit) {
     reasons.add('제한 시간 ${limit ~/ 60}분을 넘겼어요.');
@@ -302,7 +316,7 @@ MissionGrade? gradeCafeMission(
   );
 }
 
-/// 기차 미션 채점. 도착역, 날짜, 열차 종류, 인원, 출발 시각, 제한 시간을 본다.
+/// 기차 미션 채점. 도착역, 날짜, 열차 종류, 인원, 출발 시각, 결제 방법, 제한 시간을 본다.
 /// [today]는 미션을 하는 날(테스트에서 날짜를 정할 때 쓴다).
 /// 채점 기준이 없는 미션이면 null.
 MissionGrade? gradeTrainMission(
@@ -374,6 +388,12 @@ MissionGrade? gradeTrainMission(
       '${goal.departTimeText ?? time}에 떠나는 열차를 골라야 해요. (고른 열차: ${train.departTime})',
     );
     wrongSteps.add('열차');
+  }
+
+  final pay = goal.pay;
+  if (pay != null && draft.payMethod != pay) {
+    reasons.add(pay.wrongReason(draft.payMethod));
+    wrongSteps.add('결제');
   }
 
   final limit = mission.timeLimitSec;

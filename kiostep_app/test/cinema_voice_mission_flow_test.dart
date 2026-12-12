@@ -103,8 +103,11 @@ void main() {
     await say('결제할게요');
     expect(find.text('카드 결제'), findsOneWidget);
     await say('카드 결제');
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
+    // 말로 고르면 결제기 동작(카드 꽂기 → 결제 중 → 카드 뽑기)이 저절로 이어진다.
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+    }
     expect(find.text('입장권 (연습)'), findsOneWidget);
     expect(find.text('미션 성공!'), findsOneWidget);
     expect(find.text('36,000원'), findsOneWidget);

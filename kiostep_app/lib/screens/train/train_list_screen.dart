@@ -111,7 +111,7 @@ class _TrainListScreenState extends State<TrainListScreen> {
     });
   }
 
-  /// 다음 화면: 결제(고른 내용 확인 → 카드 / 현금).
+  /// 다음 화면: 결제(고른 내용 확인 → 카드 / 휴대폰 / 쿠폰).
   void _goNext() {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => TrainPayScreen(draft: _draft),

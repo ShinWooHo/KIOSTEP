@@ -99,7 +99,7 @@ void main() {
     await tap(tester, '모두 1명 · 확인');
     await tap(tester, '일반실');
     await tap(tester, 'KTX 101 · 일반실 · 확인');
-    await tap(tester, '카드');
+    await tap(tester, '카드 결제');
     final card = tester.getCenter(find.byType(Draggable<String>));
     final slot = tester.getCenter(find.text('카드 넣는 곳'));
     await tester.timedDragFrom(card, slot - card, const Duration(milliseconds: 600));

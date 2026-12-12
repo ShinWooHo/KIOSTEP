@@ -11,8 +11,11 @@ import '../../data/cinema_seat_inventory.dart';
 import '../../data/extra_missions.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
+import '../../data/models.dart';
 import '../../widgets/kiosk_card_grid.dart';
 import '../../widgets/notebook_theme.dart';
+import '../../widgets/pay_icon.dart';
+import '../../widgets/pay_terminal_dialog.dart';
 import '../../widgets/practice_tone.dart';
 import '../../widgets/step_kiosk.dart';
 import 'cinema_voice_title.dart';
@@ -317,7 +320,10 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
     say('${_b.seats.join(', ')} 자리를 골랐어요.');
   }
 
-  Future<void> _pay() async {
+  /// 결제 수단을 고르면 결제기 창이 뜬다. 카드는 꽂았다 뽑고, 휴대폰은 대고,
+  /// 쿠폰은 바코드를 비춰야 예매가 끝난다. 창에서 "결제 취소"를 누르면 수단을 다시 고른다.
+  /// 결제기 창은 눌러서만 쓸 수 있어, 말로 골랐을 때([byVoice])는 동작이 저절로 이어진다.
+  Future<void> _pay(PayMethod method, {bool byVoice = false}) async {
     if (_paying) return;
     if (!_b.movie!.canBook(_b.screening!, _now)) {
       _nextStart?.cancel();
@@ -326,19 +332,33 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
       return;
     }
     final attempt = ++_paymentAttempt;
-    say('카드 결제를 선택했어요. 카드를 꽂아 주세요.');
-    setState(() => _paying = true);
+    _paying = true;
+    // 미션 중이면 결제 수단을 누른 순간까지를 걸린 시간으로 본다.
     final mission = currentMission.value;
+    final elapsedSec = missionElapsedSec;
+    final paid = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => PayTerminalDialog<bool>(
+        method: method,
+        amount: _b.totalPrice,
+        color: _wine,
+        auto: byVoice,
+        work: () async => true,
+      ),
+    );
+    // 창이 떠 있는 동안 다른 단계로 옮겨졌으면(상영 시작 등) 이 결제는 버린다.
+    if (!mounted || attempt != _paymentAttempt) return;
+    _paying = false;
+    if (paid != true) return;
+    _b.pay = method;
     final grade = mission == null
         ? null
-        : gradeCinemaMission(mission, _b, missionElapsedSec);
-    await Future<void>.delayed(const Duration(milliseconds: 1400));
-    if (!mounted || attempt != _paymentAttempt) return;
+        : gradeCinemaMission(mission, _b, elapsedSec);
     setState(() {
       _grade = grade;
       _ticketNumber =
           'KS-${DateTime.now().microsecondsSinceEpoch.toRadixString(36).toUpperCase()}';
-      _paying = false;
       finished = true;
     });
     say('결제가 끝났어요. 입장권을 받아 주세요.');
@@ -469,8 +489,14 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
         }
         return false;
       default:
-        if (VoiceMatch.hasAny(heard, ['카드', '결제', '꽂'])) {
-          await _pay();
+        // "카드로 할게요", "삼성페이", "쿠폰 쓸게요".
+        final method = PayMethod.fromVoice(heard);
+        if (method != null) {
+          await _pay(method, byVoice: true);
+          return true;
+        }
+        if (VoiceMatch.hasAny(heard, ['결제', '꽂'])) {
+          say('카드 결제, 휴대폰 결제, 쿠폰 사용 중에서 말씀해 주세요.');
           return true;
         }
         return false;
@@ -529,7 +555,7 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
       ),
     ),
     _ => (
-      _paying ? '카드 승인 중이에요.' : '예매 내역을 확인하고 카드를 꽂아 주세요.',
+      '예매 내역을 확인하고 결제 수단을 눌러 주세요.',
       _payBody(),
       null,
     ),
@@ -925,64 +951,66 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
     width: 560,
     children: [
       _TicketSummary(booking: _b, date: _date, hall: _hall),
-      const SizedBox(height: 16),
-      Material(
-        color: _theater,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: _line, width: 1.2),
+      const SizedBox(height: 18),
+      const Text(
+        '결제 수단을 선택해 주세요',
+        style: TextStyle(
+          fontSize: 22,
+          fontWeight: FontWeight.w800,
+          color: ToneColors.ink,
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Semantics(
-          button: true,
-          enabled: !_paying,
-          child: InkWell(
-            onTap: _paying ? null : _pay,
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  if (_paying)
-                    const SizedBox.square(
-                      dimension: 52,
-                      child: Padding(
-                        padding: EdgeInsets.all(6),
-                        child: CircularProgressIndicator(color: _gold),
+      ),
+      const SizedBox(height: 12),
+      for (final m in PayMethod.values) ...[
+        Material(
+          color: _theater,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: _line, width: 1.2),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Semantics(
+            button: true,
+            child: InkWell(
+              onTap: () => _pay(m),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 16,
+                ),
+                child: Row(
+                  children: [
+                    _CinemaDot(payIcon(m), size: 52),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            m.label,
+                            style: const TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                          Text(
+                            m.subtitle,
+                            style: const TextStyle(fontSize: 18, color: _dim),
+                          ),
+                        ],
                       ),
-                    )
-                  else
-                    const _CinemaDot(Icons.credit_card, size: 52),
-                  const SizedBox(height: 6),
-                  Text(
-                    _paying ? '카드 승인 중' : '카드 결제',
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _paying ? '잠시만 기다려 주세요.' : '이곳을 누르면 카드 삽입을 연습해요.',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 16, color: _dim),
-                  ),
-                  const SizedBox(height: 14),
-                  Container(
-                    width: 126,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: Colors.black,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: _gold.withValues(alpha: .7)),
-                    ),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    const _CinemaDot(Icons.arrow_forward_rounded, size: 36),
+                  ],
+                ),
               ),
             ),
           ),
         ),
-      ),
+        const SizedBox(height: 12),
+      ],
     ],
   );
 

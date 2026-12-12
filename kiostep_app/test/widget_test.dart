@@ -43,7 +43,7 @@ Future<void> toMode(WidgetTester tester, String category) async {
 }
 
 void main() {
-  testWidgets('기차: 승차권 사기 → 도착역 → 날짜 → 종류 → 인원 → 열차 → 카드 → 승차권', (
+  testWidgets('기차: 승차권 사기 → 도착역 → 날짜 → 종류 → 인원 → 열차 → 카드 결제 → 승차권', (
     tester,
   ) async {
     // 연습의 출발역은 들어올 때마다 바뀌므로 여기서는 서울로 고정한다.
@@ -71,7 +71,7 @@ void main() {
     await tap(tester, '일반실');
     await tap(tester, 'KTX 101 · 일반실 · 확인');
 
-    await tap(tester, '카드');
+    await tap(tester, '카드 결제');
     // 카드를 끌어서 "카드 넣는 곳"에 놓는다.
     final card = tester.getCenter(find.byType(Draggable<String>));
     final slot = tester.getCenter(find.text('카드 넣는 곳'));

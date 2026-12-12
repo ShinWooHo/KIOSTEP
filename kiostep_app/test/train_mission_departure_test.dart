@@ -86,11 +86,11 @@ void main() {
     await openMissionList(tester);
     expect(find.text('부산에서 대전까지'), findsOneWidget);
     expect(
-      find.text('내일 부산에서 대전 가는 낮 12시 전에 떠나는 기차표를 어른 1명으로 사세요.'),
+      find.text('내일 부산에서 대전 가는 낮 12시 전에 떠나는 기차표를 어른 1명으로 사세요. 결제는 카드로 하세요.'),
       findsOneWidget,
     );
     expect(
-      find.text('내일 부산에서 동대구 가는 낮 12시 이후에 떠나는 기차표를 경로 2명으로 사세요.'),
+      find.text('내일 부산에서 동대구 가는 낮 12시 이후에 떠나는 기차표를 경로 2명으로 사세요. 결제는 휴대폰으로 하세요.'),
       findsOneWidget,
     );
     expect(find.textContaining('서울에서'), findsNothing);
@@ -121,7 +121,7 @@ void main() {
       await tap(tester, '모두 1명 · 확인');
       await tap(tester, '일반실');
       await tap(tester, 'KTX 101 · 일반실 · 확인');
-      await tap(tester, '카드');
+      await tap(tester, '카드 결제');
       final card = tester.getCenter(find.byType(Draggable<String>));
       final slot = tester.getCenter(find.text('카드 넣는 곳'));
       await tester.timedDragFrom(

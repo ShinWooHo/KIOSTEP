@@ -714,7 +714,9 @@ class _TicketSummary extends StatelessWidget {
               runSpacing: 4,
               children: [
                 Text(
-                  ticketNumber != null ? '카드 결제 완료' : '결제 금액',
+                  ticketNumber != null
+                      ? '${booking.pay?.label ?? '결제'} 완료'
+                      : '결제 금액',
                   style: const TextStyle(fontSize: 17, color: ToneColors.ink),
                 ),
                 Text(

@@ -52,6 +52,12 @@ List<Mission> cinemaPresetMissions(List<Movie> movies, DateTime now) {
       MissionLevel.normal => (cinemaCouplePreset, '부부 영화 나들이', 0, 0, 2, 240),
       MissionLevel.hard => (cinemaFamilyPreset, '세 명이 나란히 영화 보기', 1, 2, 0, 300),
     };
+    // 마지막 결제 화면에서 무엇으로 낼지. 미션마다 다른 결제 방법을 연습한다.
+    final pay = switch (level) {
+      MissionLevel.easy => PayMethod.card,
+      MissionLevel.normal => PayMethod.phone,
+      MissionLevel.hard => PayMethod.coupon,
+    };
     final seats = CinemaSeatInventory.adjacentSeats(
       adults + teens + seniors,
       random,
@@ -66,6 +72,7 @@ List<Mission> cinemaPresetMissions(List<Movie> movies, DateTime now) {
       seniors: seniors,
       seats: seats,
       totalPrice: show.total(adults, teens, seniors),
+      pay: pay,
     );
     final time = showTimeText(show.time);
     return Mission(
@@ -74,17 +81,19 @@ List<Mission> cinemaPresetMissions(List<Movie> movies, DateTime now) {
       level: level,
       title: title,
       goal:
-          "'${movie.title}' $time 상영을 ${goal.peopleText}으로 예매하세요. 지정 좌석은 ${seats.join(', ')}입니다.",
+          "'${movie.title}' $time 상영을 ${goal.peopleText}으로 예매하세요. 지정 좌석은 ${seats.join(', ')}입니다. ${pay.missionSentence}",
       steps: [
         "'${movie.title}' 보기",
         '$time 상영',
         goal.peopleText,
         '${seats.join(', ')} 좌석 고르기',
+        pay.missionStep,
       ],
       hints: [
         seniors > 0
             ? '인원 화면에서 일반은 0명으로 줄이고 경로를 2명으로 올리세요.'
             : '영화를 고른 뒤 상영 시각을 누르세요.',
+        pay.missionHint,
       ],
       timeLimitSec: limit,
       cinemaGoal: goal,

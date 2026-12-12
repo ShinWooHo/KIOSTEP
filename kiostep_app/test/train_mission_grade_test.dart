@@ -30,6 +30,7 @@ void main() {
     int seniors = 0,
     TrainKind kind = TrainKind.fast,
     String departTime = '09:00',
+    PayMethod? pay = PayMethod.card,
   }) =>
       TrainBookingDraft()
         ..departure = const Station(id: 'seoul', name: '서울')
@@ -39,7 +40,8 @@ void main() {
         ..adults = adults
         ..children = children
         ..seniors = seniors
-        ..train = train(departTime);
+        ..train = train(departTime)
+        ..payMethod = pay;
 
   test('미션대로 표를 사면 성공', () {
     final grade = gradeTrainMission(
@@ -69,7 +71,13 @@ void main() {
   test('인원이 다르면 지금 고른 인원과 함께 알려 준다', () {
     final grade = gradeTrainMission(
       mission('train2'),
-      draft(arrival: '동대구', date: DateTime(2026, 11, 30), adults: 2, departTime: '13:00'),
+      draft(
+        arrival: '동대구',
+        date: DateTime(2026, 11, 30),
+        adults: 2,
+        departTime: '13:00',
+        pay: PayMethod.phone,
+      ),
       60,
       today: today,
     )!;
@@ -85,6 +93,7 @@ void main() {
         date: DateTime(2026, 12, 1),
         children: 1,
         departTime: '08:00',
+        pay: PayMethod.coupon,
       ),
       100,
       today: today,
@@ -101,6 +110,7 @@ void main() {
         children: 1,
         kind: TrainKind.normal,
         departTime: '12:00',
+        pay: PayMethod.coupon,
       ),
       100,
       today: today,
@@ -138,6 +148,7 @@ void main() {
         seniors: goal.seniors,
         kind: goal.kind ?? TrainKind.normal,
         departTime: departTime,
+        pay: goal.pay,
       );
       // 맞는 쪽이면 어느 열차든 된다. 낮 12시 정각은 "이후" 쪽이다.
       for (final ok in before ? morning : afternoon) {
@@ -153,6 +164,62 @@ void main() {
     }
   });
 
+  test('정해 둔 기차 미션은 결제 수단까지 정해져 있고, 다른 수단으로 내면 결제 단계가 틀린 것이다', () {
+    final missions = MockMissions.all.where((m) => m.trainGoal != null).toList();
+    expect(
+      [for (final m in missions) m.trainGoal!.pay],
+      [PayMethod.card, PayMethod.phone, PayMethod.coupon],
+    );
+    for (final m in missions) {
+      final pay = m.trainGoal!.pay!;
+      // 목표 문장 끝에 무엇으로 낼지 적혀 있고, 도움말도 있다.
+      expect(m.goal, endsWith(pay.missionSentence));
+      expect(m.hints, contains(pay.missionHint));
+    }
+
+    // 표는 맞게 샀지만 카드로 내야 하는데 휴대폰으로 냈다.
+    final grade = gradeTrainMission(
+      mission('train1'),
+      draft(arrival: '대전', date: DateTime(2026, 11, 30), pay: PayMethod.phone),
+      40,
+      today: today,
+    )!;
+    expect(grade.success, isFalse);
+    expect(grade.reasons.single, '결제는 카드로 해야 해요. (고른 것: 휴대폰 결제)');
+    expect(grade.wrongSteps, ['결제']);
+
+    // 결제 수단을 정하지 않은 미션(예전 서버)은 아무 수단으로 내도 된다.
+    const old = Mission(
+      id: 'old',
+      type: BusinessType.train,
+      title: '',
+      goal: '',
+      level: MissionLevel.easy,
+      trainGoal: TrainMissionGoal(arrival: '대전', dayOffset: 1, adults: 1),
+    );
+    expect(
+      gradeTrainMission(
+        old,
+        draft(arrival: '대전', date: DateTime(2026, 11, 30), pay: PayMethod.coupon),
+        40,
+        today: today,
+      )!.success,
+      isTrue,
+    );
+  });
+
+  test('결제 수단을 말로 알아듣는다', () {
+    expect(PayMethod.fromVoice('카드로 할게요'), PayMethod.card);
+    expect(PayMethod.fromVoice('휴대폰 결제요'), PayMethod.phone);
+    expect(PayMethod.fromVoice('삼성 페이'), PayMethod.phone);
+    expect(PayMethod.fromVoice('쿠폰 쓸게요'), PayMethod.coupon);
+    expect(PayMethod.fromVoice('기프티콘 있어요'), PayMethod.coupon);
+    expect(PayMethod.fromVoice('현금이요'), isNull);
+    expect(PayMethod.byCode('phone'), PayMethod.phone);
+    expect(PayMethod.byCode(null), isNull);
+    expect(PayMethod.byCode('cash'), isNull);
+  });
+
   test('제한 시간을 넘기면 표가 맞아도 실패하고, 틀린 단계는 없다', () {
     final grade = gradeTrainMission(
       mission('train2'),
@@ -162,6 +229,7 @@ void main() {
         adults: 0,
         seniors: 2,
         departTime: '13:00',
+        pay: PayMethod.phone,
       ),
       241,
       today: today,
@@ -190,6 +258,7 @@ void main() {
           ),
         ),
       30,
+      pay: PayMethod.card,
     )!;
     expect(grade.wrongSteps, ['방법', '메뉴']);
   });
