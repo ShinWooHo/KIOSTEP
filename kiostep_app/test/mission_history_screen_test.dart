@@ -260,6 +260,60 @@ void main() {
     }
   });
 
+  test('성공한 미션이 여러 업종이면 같은 업종끼리만 걸린 시간을 견준다', () {
+    MissionAttempt attempt(int sec, bool success, BusinessType type) =>
+        MissionAttempt(
+          elapsedSec: sec,
+          success: success,
+          date: DateTime(2026, 12, 1),
+          type: type,
+        );
+    // 카페는 10분, 공항은 1분 걸렸다. 금방 끝난 카페 실패(20초)는 견주지 않는다.
+    final times = RecentMissionTimes([
+      attempt(600, true, BusinessType.cafe),
+      attempt(60, true, BusinessType.airport),
+      attempt(20, false, BusinessType.cafe),
+      attempt(480, true, BusinessType.cafe),
+    ]);
+    expect(times.mixed, isTrue);
+    expect(times.measurements, isEmpty);
+    expect(times.assessment, RecentMissionTimes.byTypeNote);
+    expect(times.byType.map((g) => g.label), ['카페', '공항']);
+    expect(times.byType.first.measurements, [('첫 성공', 600), ('최근 성공', 480)]);
+    expect(times.byType.first.assessment, '이전보다 2분 짧게 걸렸어요.');
+    expect(times.byType.last.measurements, [('성공 시간', 60)]);
+    expect(times.byType.last.assessment, '한 번 더 성공하면 시간 변화를 확인할 수 있어요.');
+    expect(times.spoken, contains('카페. 첫 성공 10분. 최근 성공 8분. 이전보다 2분 짧게 걸렸어요.'));
+    expect(times.spoken, isNot(contains('9분')));
+
+    // 성공이 한 업종뿐이면 예전처럼 하나로 견준다.
+    final one = RecentMissionTimes([
+      attempt(90, true, BusinessType.train),
+      attempt(30, false, BusinessType.cafe),
+      attempt(70, true, BusinessType.train),
+    ]);
+    expect(one.mixed, isFalse);
+    expect(one.measurements, [('첫 성공', 90), ('최근 성공', 70)]);
+    expect(one.assessment, '이전보다 20초 짧게 걸렸어요.');
+
+    // 업종을 보내지 않는 예전 서버의 기록도 하나로 견준다.
+    final old = MissionAttempt.fromJson(const {
+      'elapsedSec': 40,
+      'success': true,
+      'date': '2026-12-01',
+    });
+    expect(old.type, isNull);
+    expect(
+      MissionAttempt.fromJson(const {
+        'elapsedSec': 40,
+        'success': true,
+        'date': '2026-12-01',
+        'businessType': 'airport',
+      }).type,
+      BusinessType.airport,
+    );
+  });
+
   testWidgets('전체와 여섯 업종은 상세 요청에 그대로 전달되고 뒤로 가면 기록 필터와 위치가 복원된다', (
       tester,
       ) async {

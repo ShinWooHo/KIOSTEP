@@ -1,4 +1,5 @@
 import 'mission_models.dart';
+import 'models.dart';
 
 /// F-MS04 서버가 모아 준 내 미션 통계(GET /api/missions/stats).
 class MissionStats {
@@ -107,16 +108,23 @@ class MissionAttempt {
     required this.elapsedSec,
     required this.success,
     required this.date,
+    this.type,
   });
 
   final int elapsedSec;
   final bool success;
   final DateTime date;
 
+  /// 업종. 업종을 보내지 않는 예전 서버에서는 null.
+  final BusinessType? type;
+
   factory MissionAttempt.fromJson(Map<String, dynamic> json) => MissionAttempt(
     elapsedSec: json['elapsedSec'] as int,
     success: json['success'] as bool,
     date: DateTime.parse(json['date'] as String),
+    type: BusinessType.values
+        .where((t) => t.name == json['businessType'])
+        .firstOrNull,
   );
 }
 
