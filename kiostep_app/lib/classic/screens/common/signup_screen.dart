@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:material_ui/material_ui.dart';
+// 다음 화면은 설정을 보고 모양을 고르는 화면으로 연다(직관적인 화면을 끄면 바로 새 화면이 되게).
+import 'package:kiostep_app/screens/common/home_screen.dart' as screens;
 import 'package:kiostep_app/widgets/start_preferences.dart';
 
 import 'package:kiostep_app/data/auth_repository.dart';
@@ -12,7 +14,6 @@ import '../../widgets/notebook_text_field.dart';
 
 import 'package:kiostep_app/screens/common/face_check_dialog.dart';
 
-import 'home_screen.dart';
 
 /// F-M01 회원가입. 서버(DB)에 회원을 저장한다.
 ///
@@ -148,9 +149,12 @@ class _SignupScreenState extends State<SignupScreen> {
         takePhoto: widget.takePhoto,
       );
       if (!mounted) return;
-      // 본인 확인 뒤, 소리 안내와 화면 모양(새 화면 / 직관적인 화면)을 고른다.
-      await askStartPreferences(context);
-      if (!mounted) return;
+      // 본인 확인을 통과한 사람에게만 화면 모양(새 화면 / 직관적인 화면)을 묻는다.
+      // 소리 안내는 얼굴 확인 창에서 이미 물었다. 통과하지 못했으면 묻지 않고 새 화면으로 시작한다.
+      if (verified) {
+        await askStartPreferences(context);
+        if (!mounted) return;
+      }
       // 가입한 회원으로 바로 로그인해 둔다. 다시 아이디와 비밀번호를 적지 않아도 된다.
       AuthRepository.current = verified ? member.withAgeVerified() : member;
       final credit = verified
@@ -177,7 +181,7 @@ class _SignupScreenState extends State<SignupScreen> {
       if (!mounted) return;
       // 로그인했을 때와 같이, 오늘의 미션이 있는 첫 화면으로 간다.
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const HomeScreen()),
+        MaterialPageRoute(builder: (_) => const screens.HomeScreen()),
         (route) => route.isFirst,
       );
     } on AuthException catch (e) {

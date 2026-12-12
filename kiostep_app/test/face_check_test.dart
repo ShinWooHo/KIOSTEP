@@ -103,16 +103,15 @@ Future<void> signup(
 Future<void> tap(WidgetTester tester, String text) async {
   await tester.tap(find.text(text));
   await tester.pumpAndSettle();
-  // 본인 확인 뒤 묻는 소리 안내·화면 모양은 따로 확인하는 테스트 말고는 "아니요"로 넘긴다.
+  // 본인 확인을 통과한 뒤 묻는 화면 모양은 따로 확인하는 테스트 말고는 "아니요"로 넘긴다.
   await answerStartQuestions(tester);
 }
 
 Future<void> answerStartQuestions(
   WidgetTester tester, {
-  bool voice = false,
   bool classic = false,
 }) async {
-  for (final (key, yes) in [('ask-voice', voice), ('ask-classic-ui', classic)]) {
+  for (final (key, yes) in [('ask-classic-ui', classic)]) {
     final dialog = find.byKey(ValueKey(key));
     if (dialog.evaluate().isEmpty) continue;
     await tester.tap(
@@ -169,7 +168,7 @@ void main() {
     expect(find.text('처음이에요'), findsNothing);
   });
 
-  testWidgets('F-A01 쉰 살 이상으로 보이면 음성 안내를 권하고, 켜 달라고 하면 켠다', (tester) async {
+  testWidgets('F-A01 나이 확인을 통과하면 음성 안내를 권하고, 켜 달라고 하면 켠다', (tester) async {
     await signup(tester, senior);
     await tap(tester, '카메라로 확인하기');
     expect(find.text('음성 안내를 켜 드릴까요?'), findsOneWidget);
@@ -200,11 +199,34 @@ void main() {
     expect(canEarn, findsNothing);
   });
 
-  testWidgets('F-A01 50세 아래 회원은 크레딧을 모을 수 없는 까닭을 알려 준다', (tester) async {
-    await signup(tester, mismatch, birthYear: '${DateTime.now().year - 45}');
+  testWidgets('F-A01 55세 아래 회원은 크레딧을 모을 수 없는 까닭을 알려 준다', (tester) async {
+    await signup(tester, mismatch, birthYear: '${DateTime.now().year - 50}');
     await tap(tester, '카메라로 확인하기');
-    expect(find.text('크레딧은 50세 이상 회원만 모을 수 있어요.'), findsOneWidget);
+    expect(find.text('크레딧은 55세 이상 회원만 모을 수 있어요.'), findsOneWidget);
     expect(find.text('적어 주신 출생연도와 얼굴이 맞지 않아 보여요.'), findsNothing);
+  });
+
+  testWidgets('F-A01 나이 확인을 통과하지 못하면 음성 안내도 직관적인 화면도 묻지 않는다', (tester) async {
+    // 20세가 20세처럼 보여도 서버는 확인해 주지 않는다(55세 이상이 반드시).
+    await signup(tester, mismatch, birthYear: '${DateTime.now().year - 20}');
+    await tester.tap(find.text('카메라로 확인하기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('건너뛰기'));
+    await tester.pumpAndSettle();
+    expect(find.text('음성 안내를 켜 드릴까요?'), findsNothing);
+    expect(find.byKey(const ValueKey('ask-classic-ui')), findsNothing);
+    expect(find.text('가입이 끝났어요'), findsOneWidget);
+    expect(settings.voiceGuideEnabled, isFalse);
+    expect(settings.classicUi, isFalse); // 기본은 새 화면
+  });
+
+  testWidgets('F-A01 얼굴 확인을 건너뛰면 아무것도 묻지 않고 새 화면으로 시작한다', (tester) async {
+    await signup(tester, senior);
+    await tester.tap(find.text('건너뛰기'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ask-classic-ui')), findsNothing);
+    expect(find.text('가입이 끝났어요'), findsOneWidget);
+    expect(settings.classicUi, isFalse);
   });
 
   testWidgets('F-A01 얼굴 확인을 건너뛰어도 크레딧을 못 쌓는다고 알려 준다', (tester) async {
@@ -225,26 +247,33 @@ void main() {
     expect(cannotEarn, findsOneWidget);
   });
 
-  testWidgets('본인 확인 뒤 소리 안내와 직관적인 화면을 고르면 그대로 켜진다', (tester) async {
-    await signup(tester, young);
+  testWidgets('나이 확인을 통과하면 소리 안내와 직관적인 화면을 물어보고, 고른 대로 켜진다', (tester) async {
+    await signup(tester, senior);
     await tester.tap(find.text('카메라로 확인하기'));
     await tester.pumpAndSettle();
-    expect(find.text('소리로 안내해 드릴까요?'), findsOneWidget);
-    await answerStartQuestions(tester, voice: true, classic: true);
+    expect(find.text('음성 안내를 켜 드릴까요?'), findsOneWidget);
+    await tester.tap(find.text('네, 켜 주세요'));
+    await tester.pumpAndSettle();
+    // 소리 안내는 한 번만 묻는다.
+    expect(find.text('음성 안내를 켜 드릴까요?'), findsNothing);
+    expect(find.text('소리로 안내해 드릴까요?'), findsNothing);
+    expect(find.text('직관적인 화면으로 할까요?'), findsOneWidget);
+    await answerStartQuestions(tester, classic: true);
     expect(settings.voiceGuideEnabled, isTrue);
     expect(settings.classicUi, isTrue);
     expect(find.text('가입이 끝났어요'), findsOneWidget);
   });
 
-  testWidgets('기본은 새 화면이고, 음성 안내를 이미 켰으면 다시 묻지 않는다', (tester) async {
+  testWidgets('음성 안내를 사양해도 다시 묻지 않고, 화면은 기본인 새 화면 그대로다', (tester) async {
     await signup(tester, senior);
     await tester.tap(find.text('카메라로 확인하기'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('네, 켜 주세요'));
+    await tester.tap(find.text('괜찮아요'));
     await tester.pumpAndSettle();
     expect(find.text('소리로 안내해 드릴까요?'), findsNothing);
     expect(find.text('직관적인 화면으로 할까요?'), findsOneWidget);
     await answerStartQuestions(tester);
+    expect(settings.voiceGuideEnabled, isFalse);
     expect(settings.classicUi, isFalse);
   });
 

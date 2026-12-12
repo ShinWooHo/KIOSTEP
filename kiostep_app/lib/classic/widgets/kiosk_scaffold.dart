@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+// 다음 화면은 설정을 보고 모양을 고르는 화면으로 연다(직관적인 화면을 끄면 바로 새 화면이 되게).
+import 'package:kiostep_app/screens/common/settings_screen.dart' as screens;
 
 import 'package:kiostep_app/core/app_settings.dart';
 import 'package:kiostep_app/core/app_theme.dart';
@@ -15,7 +17,6 @@ import 'package:kiostep_app/widgets/korean_guide_text.dart';
 
 import 'notebook_paper.dart';
 import 'practice_tone.dart';
-import '../screens/common/settings_screen.dart';
 
 /// 모든 화면이 공통으로 쓰는 틀.
 /// - 상단: 제목, 음성 안내 켜기·끄기, 환경설정(톱니바퀴)
@@ -297,7 +298,7 @@ class _KioskScaffoldState extends State<KioskScaffold> {
               icon: const Icon(Icons.settings),
               onPressed: () => Navigator.of(
                 context,
-              ).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
+              ).push(MaterialPageRoute(builder: (_) => const screens.SettingsScreen())),
             ),
           ],
         ),

@@ -3,6 +3,7 @@ import 'package:kiostep_app/classic/screens/common/mission_select_screen.dart' a
 import 'package:kiostep_app/core/app_settings.dart';
 
 import '../../core/practice_flow.dart';
+import '../../data/airport_presets.dart';
 import '../../data/cinema_presets.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
@@ -58,14 +59,21 @@ class _MissionSelectScreenState extends State<MissionSelectScreen> {
   }
 
   void _loadMissions() {
-    if (widget.type == BusinessType.cinema) {
+    // 영화관과 공항은 오늘 실제 상영표·출발편(공공데이터)으로 기본 미션을 만든다.
+    if (widget.type == BusinessType.cinema ||
+        widget.type == BusinessType.airport) {
       _presets = _loadPresets();
     } else {
+      _presets = null;
       _missions = MockMissions.of(widget.type);
     }
   }
 
   Future<List<Mission>> _loadPresets() async {
+    if (widget.type == BusinessType.airport) {
+      final flights = await _repository.fetchFlights();
+      return airportPresetMissions(flights, DateTime.now());
+    }
     final (movies, _) = await _repository.fetchMovies();
     return cinemaPresetMissions(movies, DateTime.now());
   }
@@ -213,7 +221,7 @@ class _MissionSelectScreenState extends State<MissionSelectScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          if (type == BusinessType.cinema)
+          if (_presets != null)
             FutureBuilder<List<Mission>>(
               future: _presets,
               builder: (context, snapshot) {
@@ -233,9 +241,11 @@ class _MissionSelectScreenState extends State<MissionSelectScreen> {
                             ),
                           ),
                           const SizedBox(width: 14),
-                          const Expanded(
+                          Expanded(
                             child: Text(
-                              '최신 상영표를 불러오는 중이에요.',
+                              type == BusinessType.airport
+                                  ? '오늘 출발하는 항공편을 불러오는 중이에요.'
+                                  : '최신 상영표를 불러오는 중이에요.',
                               style: TextStyle(
                                 fontSize: 19,
                                 fontWeight: FontWeight.w700,
@@ -264,9 +274,11 @@ class _MissionSelectScreenState extends State<MissionSelectScreen> {
                                 color: ToneColors.retry.accent,
                               ),
                               const SizedBox(width: 12),
-                              const Expanded(
+                              Expanded(
                                 child: Text(
-                                  '예매 가능한 영화 회차를 찾지 못했어요.',
+                                  type == BusinessType.airport
+                                      ? '체크인할 수 있는 항공편을 찾지 못했어요.'
+                                      : '예매 가능한 영화 회차를 찾지 못했어요.',
                                   style: TextStyle(
                                     fontSize: 19,
                                     fontWeight: FontWeight.w700,

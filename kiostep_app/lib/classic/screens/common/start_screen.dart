@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+// 다음 화면은 설정을 보고 모양을 고르는 화면으로 연다(직관적인 화면을 끄면 바로 새 화면이 되게).
+import 'package:kiostep_app/screens/common/login_screen.dart' as screens;
+import 'package:kiostep_app/screens/common/signup_screen.dart' as screens;
 
 import 'package:kiostep_app/core/app_theme.dart';
 
-import 'login_screen.dart';
-import 'signup_screen.dart';
 
 class StartScreen extends StatelessWidget {
   const StartScreen({super.key});
@@ -64,7 +65,7 @@ class StartScreen extends StatelessWidget {
                       ElevatedButton(
                         onPressed: () => Navigator.of(context).push(
                           MaterialPageRoute(
-                            builder: (_) => const LoginScreen(),
+                            builder: (_) => const screens.LoginScreen(),
                           ),
                         ),
                         child: const Text('시작하기'),
@@ -73,7 +74,7 @@ class StartScreen extends StatelessWidget {
                       OutlinedButton(
                         onPressed: () => Navigator.of(context).push(
                           MaterialPageRoute(
-                            builder: (_) => const SignupScreen(),
+                            builder: (_) => const screens.SignupScreen(),
                           ),
                         ),
                         child: const Text(

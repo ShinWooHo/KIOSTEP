@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+// 다음 화면은 설정을 보고 모양을 고르는 화면으로 연다(직관적인 화면을 끄면 바로 새 화면이 되게).
+import 'package:kiostep_app/screens/common/mission_select_screen.dart' as screens;
 
 import 'package:kiostep_app/core/practice_flow.dart';
 import 'package:kiostep_app/data/models.dart';
@@ -17,7 +19,6 @@ import 'package:kiostep_app/screens/cafe/cafe_dining_screen.dart';
 import 'package:kiostep_app/screens/hospital/hospital_home_screen.dart';
 import 'package:kiostep_app/screens/train/train_start_screen.dart';
 
-import 'mission_select_screen.dart';
 
 /// 업종별 연습 첫 화면 (연습하기·미션하기 공통).
 /// 카페는 어느 카페인지부터 고른다. 카페가 정해진 미션을 하는 중이면 그 카페로 바로 들어간다.
@@ -44,7 +45,7 @@ Route<void> practiceModeRoute(BusinessType type, PracticeMode mode) =>
         (_) => practiceFirstScreen(type),
       ),
       PracticeMode.mission => MaterialPageRoute<void>(
-        builder: (_) => MissionSelectScreen(
+        builder: (_) => screens.MissionSelectScreen(
           type: type,
           startFlow: (_) => practiceFirstScreen(type),
         ),

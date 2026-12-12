@@ -7,12 +7,13 @@ import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
 import '../../widgets/practice_tone.dart';
 import '../../widgets/step_kiosk.dart';
+import 'passport_scanner.dart';
 
 /// 공항 셀프 체크인 키오스크 연습.
 ///
 /// 인천공항의 공용 셀프 체크인 키오스크 순서를 그대로 따른다.
 /// 항공사 고르기 → 여권 스캔과 여권 정보 확인 → 예약된 항공편 고르기 → 위험물 안내 동의
-/// → 자동 배정된 좌석 확인·변경 → 부칠 짐 수 → 탑승권(과 수하물 태그) 출력.
+/// → 자동 배정된 좌석 확인(체크인할 때 정해져 바꿀 수 없다) → 부칠 짐 수 → 탑승권(과 수하물 태그) 출력.
 /// 표는 이미 샀으니 돈은 내지 않는다.
 ///
 /// 항공편은 인천국제공항공사 여객편 운항현황 공공데이터를 서버가 받아 준 것으로,
@@ -149,6 +150,9 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
 
   /// 키오스크가 처음 배정해 준 자리.
   String? _assigned;
+
+  /// 다른 자리를 눌러, 자리를 바꿀 수 없다는 안내를 크게 보여 주는 중인지.
+  bool _seatNotice = false;
   bool _printing = false;
   MissionGrade? _grade;
 
@@ -554,14 +558,15 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
       _c.agreed = true;
       _assigned = seat;
       _c.seat = seat;
+      _seatNotice = false;
       _showDanger = false;
     });
     say(
       _t(
-        '$seat 자리가 배정됐어요. 바꾸려면 다른 자리를 눌러 주세요.',
-        'Seat $seat has been assigned. Tap another seat to change it.',
-        '座席$seatが割り当てられました。変更するには別の座席を押してください。',
-        '已为您分配座位$seat。如需更换，请点击其他座位。',
+        '$seat 자리가 배정됐어요. 자리를 확인하고 확인 단추를 눌러 주세요.',
+        'Seat $seat has been assigned. Please check it and press Confirm.',
+        '座席$seatが割り当てられました。ご確認のうえ確認ボタンを押してください。',
+        '已为您分配座位$seat。请确认后按确认按钮。',
       ),
     );
     goTo(3);
@@ -583,60 +588,32 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
       for (final col in _cols) '${_firstRow + r}$col',
   ];
 
-  /// 실제 키오스크처럼 비어 있는 가운데 자리를 먼저 배정한다(없으면 아무 빈자리).
+  /// 실제 키오스크처럼 체크인할 때 빈자리 하나를 정해 준다. 예약마다 달라지되 같은 예약이면 늘 같다.
   String _autoSeat() {
-    for (final s in _allSeats) {
-      if (!_taken(s) && seatKind(s) == 'middle') return s;
+    final free = [
+      for (final s in _allSeats)
+        if (!_taken(s)) s,
+    ];
+    if (free.isEmpty) return _allSeats.first;
+    var h = 0x811C9DC5;
+    for (final c in '${_c.flight?.flightId}-$_bookingRef'.codeUnits) {
+      h = ((h ^ c) * 0x01000193) & 0xFFFFFFFF;
     }
-    return _allSeats.firstWhere(
-      (s) => !_taken(s),
-      orElse: () => _allSeats.first,
-    );
+    return free[h % free.length];
   }
 
-  void _pickSeat(String seat) {
-    // 직접 고른 자리를 다른 자리로 바꾸면 실수로 센다.
-    // 처음 자동으로 잡힌 자리([_assigned])를 바꾸는 것은 실수가 아니다.
-    final before = _c.seat;
-    if (before != null && before != _assigned && before != seat) {
-      countMistake('좌석');
-    }
-    setState(() => _c.seat = seat);
-    final kind = _kindText(seat);
-    say(
-      _t(
-        '$seat, $kind를 골랐어요.',
-        'Seat $seat, $kind, selected.',
-        '$seat、$kindの座席を選びました。',
-        '已选择$seat，$kind座位。',
-      ),
+  /// 자리는 체크인할 때 키오스크가 정해 준다. 다른 자리를 눌러도 바뀌지 않는다고 알려 준다.
+  void _seatLocked() {
+    final seat = _c.seat ?? '';
+    final text = _t(
+      '자리는 체크인할 때 자동으로 정해져서 바꿀 수 없어요. 내 자리는 $seat예요.',
+      'Seats are assigned at check-in and cannot be changed. Your seat is $seat.',
+      '座席はチェックイン時に自動で決まり、変更できません。お客様の座席は$seatです。',
+      '座位在值机时自动分配，无法更改。您的座位是$seat。',
     );
-  }
-
-  /// 말로 "창가 자리": 그 위치의 비어 있는 첫 자리를 고른다.
-  bool _pickSeatOfKind(String kind) {
-    for (final s in _allSeats) {
-      if (!_taken(s) && seatKind(s) == kind) {
-        _pickSeat(s);
-        return true;
-      }
-    }
-    final name = _kindText(
-      kind == 'window'
-          ? 'A'
-          : kind == 'aisle'
-          ? 'C'
-          : 'B',
-    );
-    say(
-      _t(
-        '$name가 남아 있지 않아요.',
-        'No $name seats are left.',
-        '$nameの空席がありません。',
-        '没有剩余的$name座位。',
-      ),
-    );
-    return true;
+    say(text);
+    // 아래 확인 단추를 가리지 않게, 자리 화면 위쪽 안내를 크게 바꿔 보여 준다.
+    setState(() => _seatNotice = true);
   }
 
   Future<void> _print() async {
@@ -819,38 +796,22 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
         _pickFlight(f);
         return true;
       case 3:
-        if (_heard(heard, ['창가', '창문'], ['window'], ['窓'], ['窗'])) {
-          return _pickSeatOfKind('window');
-        }
-        if (_heard(
-          heard,
-          ['통로', '복도'],
-          ['aisle', 'isle'],
-          ['通路'],
-          ['过道', '走道', '通道'],
-        )) {
-          return _pickSeatOfKind('aisle');
-        }
-        final m = RegExp(r'(\d{2})\D{0,3}?([A-F])')
-            .firstMatch(_norm(heard).toUpperCase());
-        if (m != null) {
-          final name = '${m.group(1)}${m.group(2)}';
-          if (_allSeats.contains(name) && !_taken(name)) {
-            _pickSeat(name);
-          } else {
-            say(
-              _t(
-                '$name 자리는 고를 수 없어요.',
-                'Seat $name is not available.',
-                '座席$nameは選べません。',
-                '座位$name不可选。',
-              ),
-            );
-          }
-          return true;
-        }
+        // "네", "이대로" 하면 배정된 자리로 넘어간다.
         if (_yes(heard, ['이대로'])) {
           goTo(4);
+          return true;
+        }
+        // 자리는 바꿀 수 없다. 창가·통로·자리 번호를 말하면 그렇다고 알려 준다.
+        if (_heard(
+              heard,
+              ['창가', '창문', '통로', '복도', '자리', '좌석'],
+              ['window', 'aisle', 'isle', 'seat'],
+              ['窓', '通路', '座席'],
+              ['窗', '过道', '走道', '通道', '座位'],
+            ) ||
+            RegExp(r'(\d{2})\D{0,3}?([A-F])')
+                .hasMatch(_norm(heard).toUpperCase())) {
+          _seatLocked();
           return true;
         }
         return false;
@@ -904,6 +865,14 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
       icon: Icons.flight_takeoff,
       color: _color,
       labels: _labels,
+      shownLabels: [
+        _t('항공사', 'Airline', '航空会社', '航空公司'),
+        _t('본인 확인', 'ID check', '本人確認', '身份确认'),
+        _t('항공편', 'Flight', '便', '航班'),
+        _t('좌석', 'Seat', '座席', '座位'),
+        _t('수하물', 'Baggage', '手荷物', '行李'),
+        _t('탑승권', 'Boarding pass', '搭乗券', '登机牌'),
+      ],
       guide: guide,
       body: _PaperBody(child: body),
       bottom: bottom,
@@ -982,18 +951,26 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
               null,
             ),
     3 => (
-      _t(
-        '배정된 자리를 확인해 주세요. 바꾸려면 다른 자리를 누르세요.',
-        'Please check your assigned seat. Tap another seat to change it.',
-        '割り当てられた座席をご確認ください。変更するには別の座席を押してください。',
-        '请确认分配的座位。如需更换，请点击其他座位。',
-      ),
+      // 다른 자리를 누르면 늘 보이는 맨 위 안내도 바꿀 수 없다는 말로 바꾼다(배치도를 내려 봐도 보인다).
+      _seatNotice
+          ? _t(
+              '자리는 바꿀 수 없어요. 내 자리 $_assigned를 확인하고 아래 확인을 눌러 주세요.',
+              'Seats cannot be changed. Check your seat $_assigned and press Confirm below.',
+              '座席は変更できません。座席$_assignedをご確認のうえ、下の確認を押してください。',
+              '座位无法更改。请确认您的座位$_assigned，然后按下方的确认。',
+            )
+          : _t(
+              '배정된 자리를 확인해 주세요. 자리는 체크인할 때 정해져요.',
+              'Please check your assigned seat. Seats are assigned at check-in.',
+              '割り当てられた座席をご確認ください。座席はチェックイン時に決まります。',
+              '请确认分配的座位。座位在值机时分配。',
+            ),
       _seatBody(),
       ElevatedButton(
         onPressed: _c.seat == null ? null : () => goTo(4),
         child: Text(
           _c.seat == null
-              ? _t('자리를 골라 주세요', 'Select a seat', '座席を選択', '请选择座位')
+              ? _t('자리를 정하는 중', 'Assigning a seat', '座席を割り当て中', '正在分配座位')
               : '${_c.seat} ${_kindText(_c.seat!)} · ${_t('확인', 'Confirm', '確認', '确认')}',
         ),
       ),
@@ -1193,52 +1170,11 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           child: Column(
             children: [
-              // 스캐너 위에 여권을 엎어 올리는 그림.
-              SizedBox(
-                height: 120,
-                child: Stack(
-                  alignment: Alignment.bottomCenter,
-                  children: [
-                    Container(
-                      width: 200,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2B3440),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      alignment: Alignment.center,
-                      child: Container(
-                        width: 160,
-                        height: 6,
-                        color: _scanning
-                            ? const Color(0xFF6CF08A)
-                            : const Color(0xFF4A5868),
-                      ),
-                    ),
-                    Positioned(
-                      bottom: 26,
-                      child: Container(
-                        width: 120,
-                        height: 82,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1F3A68),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          'PASSPORT\n${_t('여권', '', '旅券', '护照')}',
-                          textAlign: TextAlign.center,
-                          textScaler: TextScaler.noScaling,
-                          style: const TextStyle(
-                            color: Color(0xFFE8C96A),
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+              // 넓은 유리판 위에 펼친 여권을 엎어 올려놓는 그림(카드처럼 꽂지 않는다).
+              PassportScanner(
+                scanning: _scanning,
+                placeLabel: _t('여기에 펼쳐 놓기', 'Place it open here', 'ここに開いて置く', '打开放在这里'),
+                coverTitle: _t('대한민국 여권', 'REPUBLIC OF KOREA', '大韓民国 旅券', '大韩民国 护照'),
               ),
               const SizedBox(height: 14),
               Text(
@@ -1265,7 +1201,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
                         '请勿移动护照',
                       )
                     : _t(
-                        '사진이 있는 면을 아래로, 스캐너 안쪽 끝에 맞춰 주세요\n(연습: 누르면 올려놓은 것으로 해요)',
+                        '여권을 펼쳐 사진 면을 아래로, 노란 꺾쇠(안쪽 끝)에 맞춰 놓아 주세요\n(연습: 누르면 올려놓은 것으로 해요)',
                         'Place the photo page face down,\naligned to the far edge of the scanner',
                         '顔写真のページを下にして、\nスキャナーの奥に合わせて置いてください',
                         '请将照片页朝下，\n对齐扫描仪内侧边缘放置',
@@ -1796,7 +1732,7 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
             aspectRatio: 1,
             child: Semantics(
               label:
-                  '$name ${_kindText(name)}${taken ? ', ${_t('고를 수 없음', 'unavailable', '選択不可', '不可选')}' : ''}',
+                  '$name ${_kindText(name)}${taken ? ', ${_t('다른 손님 자리', 'taken', '他のお客様', '已被占用')}' : picked ? ', ${_t('내 자리', 'my seat', 'お客様の座席', '我的座位')}' : ''}',
               selected: picked,
               child: Material(
                 color: taken ? _takenFill : (picked ? _color : Colors.white),
@@ -1814,7 +1750,8 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  onTap: taken ? null : () => _pickSeat(name),
+                  // 내 자리 말고 다른 자리를 누르면 바꿀 수 없다고 알려 준다.
+                  onTap: picked ? null : _seatLocked,
                   child: Center(
                     child: taken
                         ? const Icon(
@@ -1866,26 +1803,81 @@ class _AirportKioskState extends State<AirportKiosk> with StepKiosk {
           '${f.flightId} · ${_t('인천', 'Incheon', '仁川', '仁川')} → ${_dest(f)}',
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
-        if (_assigned != null)
+        if (_assigned != null) ...[
           Text(
             '${_t('배정된 자리', 'Assigned seat', '割当座席', '已分配座位')}: $_assigned (${_kindText(_assigned!)})',
-            style: const TextStyle(fontSize: 16, color: ToneColors.mutedInk),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
           ),
+          const SizedBox(height: 6),
+          Container(
+            padding: _seatNotice
+                ? const EdgeInsets.all(12)
+                : EdgeInsets.zero,
+            decoration: _seatNotice
+                ? BoxDecoration(
+                    color: const Color(0xFFFFF1E8),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFD9480F), width: 2),
+                  )
+                : null,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.lock_outline,
+                  size: _seatNotice ? 24 : 18,
+                  color: _seatNotice
+                      ? const Color(0xFFD9480F)
+                      : ToneColors.mutedInk,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Semantics(
+                    liveRegion: _seatNotice,
+                    child: Text(
+                      _seatNotice
+                          ? _t(
+                              '자리는 체크인할 때 자동으로 정해져서 바꿀 수 없어요. 내 자리는 $_assigned예요.',
+                              'Seats are assigned at check-in and cannot be changed. Your seat is $_assigned.',
+                              '座席はチェックイン時に自動で決まり、変更できません。お客様の座席は$_assignedです。',
+                              '座位在值机时自动分配，无法更改。您的座位是$_assigned。',
+                            )
+                          : _t(
+                              '자리는 체크인할 때 자동으로 정해져서 바꿀 수 없어요.',
+                              'Seats are assigned at check-in and cannot be changed.',
+                              '座席はチェックイン時に自動で決まり、変更できません。',
+                              '座位在值机时自动分配，无法更改。',
+                            ),
+                      style: TextStyle(
+                        fontSize: _seatNotice ? 18 : 15,
+                        fontWeight:
+                            _seatNotice ? FontWeight.w800 : FontWeight.w400,
+                        color: _seatNotice
+                            ? const Color(0xFF111111)
+                            : ToneColors.mutedInk,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 8),
         Wrap(
           spacing: 12,
           runSpacing: 4,
           children: [
+            legend(_color, _color, _t('내 자리', 'My seat', 'お客様の座席', '我的座位')),
             legend(
               Colors.white,
               _seatBorder,
-              _t('고를 수 있음', 'Available', '選択可', '可选'),
+              _t('빈자리', 'Empty', '空席', '空位'),
             ),
-            legend(_color, _color, _t('고른 자리', 'Selected', '選択中', '已选')),
             legend(
               _takenFill,
               _takenBorder,
-              _t('고를 수 없음', 'Unavailable', '選択不可', '不可选'),
+              _t('다른 손님 자리', 'Taken', '他のお客様', '已被占用'),
             ),
           ],
         ),

@@ -1,10 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kiostep_app/classic/screens/common/category_screen.dart'
+    as classic;
+import 'package:kiostep_app/classic/screens/common/login_screen.dart'
+    as classic;
 import 'package:kiostep_app/classic/screens/common/mode_select_screen.dart'
     as classic;
 import 'package:kiostep_app/classic/screens/common/start_screen.dart' as classic;
 import 'package:kiostep_app/core/app_settings.dart';
 import 'package:kiostep_app/core/app_theme.dart';
 import 'package:kiostep_app/data/models.dart';
+import 'package:kiostep_app/screens/common/category_screen.dart';
+import 'package:kiostep_app/screens/common/login_screen.dart';
 import 'package:kiostep_app/screens/common/mode_select_screen.dart';
 import 'package:kiostep_app/screens/common/settings_screen.dart';
 import 'package:kiostep_app/screens/common/start_screen.dart';
@@ -69,5 +75,46 @@ void main() {
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     expect(settings.classicUi, isFalse);
+  });
+
+  testWidgets('직관적인 화면에서 들어간 화면도 직관적인 화면을 끄면 새 화면이 된다', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final settings = await _pump(tester, const StartScreen());
+    settings.setClassicUi(true);
+    await tester.pumpAndSettle();
+
+    // 직관적인 시작 화면에서 로그인 화면으로 간다.
+    await tester.tap(find.text('시작하기'));
+    await tester.pumpAndSettle();
+    expect(find.byType(classic.LoginScreen), findsOneWidget);
+
+    // 직관적인 화면을 끄면 그 자리의 로그인 화면도 새 화면으로 바뀐다.
+    settings.setClassicUi(false);
+    await tester.pumpAndSettle();
+    expect(find.byType(classic.LoginScreen), findsNothing);
+    expect(find.byType(LoginScreen), findsOneWidget);
+  });
+
+  testWidgets('직관적인 업종 고르기에서 연 연습 방식 화면도 설정을 따른다', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final settings = await _pump(tester, const CategoryScreen());
+    settings.setClassicUi(true);
+    await tester.pumpAndSettle();
+    expect(find.byType(classic.CategoryScreen), findsOneWidget);
+
+    await tester.tap(find.text('카페').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(classic.ModeSelectScreen), findsOneWidget);
+
+    settings.setClassicUi(false);
+    await tester.pumpAndSettle();
+    expect(find.byType(classic.ModeSelectScreen), findsNothing);
+    expect(find.byType(ModeSelectScreen), findsOneWidget);
   });
 }

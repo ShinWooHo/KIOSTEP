@@ -1,11 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+// 다음 화면은 설정을 보고 모양을 고르는 화면으로 연다(직관적인 화면을 끄면 바로 새 화면이 되게).
+import 'package:kiostep_app/screens/common/home_screen.dart' as screens;
 
 import 'package:kiostep_app/data/auth_repository.dart';
 import 'package:kiostep_app/core/app_theme.dart';
 
 import '../../widgets/kiosk_scaffold.dart';
 import '../../widgets/notebook_text_field.dart';
-import 'home_screen.dart';
 
 /// F-M02 로그인. 서버에서 아이디·비밀번호를 확인한다.
 /// (JWT 토큰 저장은 아직 없어서 앱을 다시 켜면 다시 로그인해야 한다.)
@@ -35,7 +36,7 @@ class _LoginScreenState extends State<LoginScreen> {
   /// 둘러보는 사람은 그 화면에서 크레딧샵·미션 기록을 누르면 로그인을 권한다.
   void _goNext() {
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const HomeScreen()),
+      MaterialPageRoute(builder: (_) => const screens.HomeScreen()),
       (route) => route.isFirst,
     );
   }

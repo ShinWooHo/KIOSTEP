@@ -702,7 +702,7 @@ class CheckIn {
   /// 본인 확인을 한 방법(passport / booking / eticket). 아직 안 했으면 null.
   String? idMethod;
 
-  /// 서버에 보내는 '한 일'. 미션이 자리를 정하지 않았으면 자리는 "-"로 적는다.
+  /// 서버에 보내는 '한 일'. 미션이 자리를 정하지 않았으면(이제는 늘 그렇다) 자리는 "-"로 적는다.
   /// 편명|좌석 위치|부칠 짐 수, 미션이 본인 확인 방법을 정했으면 뒤에 |방법.
   String answerFor(AirportGoal goal) => [
     flight?.flightId ?? '',
@@ -784,7 +784,8 @@ class AirportGoal {
   /// 미션을 받은 뒤 그 편의 체크인이 끝나 오늘 목록에서 빠져도 같은 편을 보여 줄 때 쓴다.
   final Flight? flight;
 
-  /// 골라야 하는 자리 위치(window / aisle). 아무 자리나 괜찮으면 null.
+  /// 예전 미션이 정했던 자리 위치(window / aisle). 이제 자리는 체크인할 때 정해져 바꿀 수 없으므로
+  /// 새 미션은 정하지 않고(null), 채점도 하지 않는다.
   final String? seat;
   final int bags;
 }
@@ -808,13 +809,7 @@ MissionGrade? gradeAirportMission(Mission mission, CheckIn c, int sec) {
     );
     wrong.add('본인 확인');
   }
-  if (goal.seat != null && (c.seat == null || seatKind(c.seat!) != goal.seat)) {
-    reasons.add(
-      '${seatKindName(goal.seat!)}를 골라야 해요.'
-      '${c.seat == null ? '' : ' (고른 자리 ${c.seat}는 ${seatKindName(seatKind(c.seat!))})'}',
-    );
-    wrong.add('좌석');
-  }
+  // 자리는 체크인할 때 키오스크가 정해 주고 바꿀 수 없으므로 채점하지 않는다.
   if (c.bags != goal.bags) {
     reasons.add(
       '부칠 짐은 ${goal.bags == 0 ? '없어야' : '${goal.bags}개여야'} 해요. (지금 ${c.bags}개)',

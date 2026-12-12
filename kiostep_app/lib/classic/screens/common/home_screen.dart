@@ -1,6 +1,11 @@
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
+// 다음 화면은 설정을 보고 모양을 고르는 화면으로 연다(직관적인 화면을 끄면 바로 새 화면이 되게).
+import 'package:kiostep_app/screens/common/credit_shop_screen.dart' as screens;
+import 'package:kiostep_app/screens/common/settings_screen.dart' as screens;
+import 'package:kiostep_app/screens/common/login_screen.dart' as screens;
+import 'package:kiostep_app/screens/common/mode_select_screen.dart' as screens;
 
 import 'package:kiostep_app/core/format.dart';
 import 'package:kiostep_app/core/practice_flow.dart';
@@ -8,6 +13,7 @@ import 'package:kiostep_app/data/auth_repository.dart';
 import 'package:kiostep_app/data/credit_repository.dart';
 import 'package:kiostep_app/data/mission_models.dart';
 import 'package:kiostep_app/data/mission_repository.dart';
+import 'package:kiostep_app/data/today_mission_cache.dart';
 import 'package:kiostep_app/data/mock/mock_missions.dart';
 import 'package:kiostep_app/data/models.dart';
 import 'package:kiostep_app/widgets/age_verify_card.dart';
@@ -19,14 +25,11 @@ import 'package:kiostep_app/core/app_theme.dart';
 
 import '../../widgets/notebook_theme.dart';
 import '../../widgets/practice_tone.dart';
-import 'credit_shop_screen.dart';
-import 'login_screen.dart';
 import 'member_home_drawer.dart';
 
 import 'package:kiostep_app/screens/common/mission_record_list_screen.dart';
 
 import 'mode_select_screen.dart';
-import 'settings_screen.dart';
 
 /// 로그인한 회원의 첫 화면.
 /// 오늘의 미션과 업종 연습은 본문에, 회원 기능은 왼쪽 메뉴에 둔다.
@@ -44,9 +47,6 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   Member? _member = AuthRepository.current;
 
-  /// 한 번 만든 오늘의 미션은 앱을 켜 둔 동안 그대로 둔다(화면을 오갈 때마다 바뀌지 않게).
-  static Mission? _cached;
-  static String? _cachedFor;
 
   /// 오늘의 미션. 만드는 중이면 null.
   Mission? _today;
@@ -67,8 +67,10 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    if (_cached != null && _cachedFor == _todayKey) {
-      _today = _cached;
+    // 한 번 만든 오늘의 미션은 앱을 켜 둔 동안 그대로 둔다(화면이나 화면 모양을 바꿔도).
+    if (TodayMissionCache.mission != null &&
+        TodayMissionCache.key == _todayKey) {
+      _today = TodayMissionCache.mission;
       _checkDone();
     } else {
       _makeToday();
@@ -106,8 +108,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final mission = made != null && !_sameTask(made, before)
         ? made
         : _fixedMission(type, not: before);
-    _cached = mission;
-    _cachedFor = _todayKey;
+    TodayMissionCache.mission = mission;
+    TodayMissionCache.key = _todayKey;
     setState(() {
       _today = mission;
       _doneToday = false;
@@ -208,7 +210,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => CreditShopScreen(
+        builder: (_) => screens.CreditShopScreen(
           memberId: member.memberId,
           ageVerified: canExchange,
           onAgeVerificationChanged: updateVerification,
@@ -237,7 +239,7 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       case MemberMenuItem.settings:
         Navigator.of(context)
-            .push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+            .push(MaterialPageRoute(builder: (_) => const screens.SettingsScreen()));
       case MemberMenuItem.logout:
         guest ? _goLogin() : _logout();
     }
@@ -250,7 +252,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _goLogin() {
     Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => const LoginScreen()));
+        .push(MaterialPageRoute(builder: (_) => const screens.LoginScreen()));
   }
 
   /// 로그인 없이 둘러보는 사람이 회원 전용 기능([feature])을 누르면 로그인하러 갈지 묻는다.
@@ -415,7 +417,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   await Navigator.of(context).push(
                                     MaterialPageRoute<void>(
                                       builder: (_) =>
-                                          ModeSelectScreen(type: type),
+                                          screens.ModeSelectScreen(type: type),
                                     ),
                                   );
                                   if (mounted) _checkDone();

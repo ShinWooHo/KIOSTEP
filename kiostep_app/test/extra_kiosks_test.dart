@@ -3,7 +3,7 @@ import 'dart:ui' show Rect, Size;
 
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/widgets.dart' show Alignment, AssetImage, BoxFit, Image,
-    ImageInfo, NetworkImage, OneFrameImageStreamCompleter, RawImage, TextSelection, imageCache;
+    ImageInfo, NetworkImage, OneFrameImageStreamCompleter, RawImage, Semantics, TextSelection, imageCache;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kiostep_app/core/app_settings.dart';
 import 'package:kiostep_app/core/app_theme.dart';
@@ -769,37 +769,66 @@ void main() {
     );
     tearDown(() => AirportBooking.pinned = null);
 
-    testWidgets('항공사 → 여권 → 항공편 → 위험물 동의 → 창가 자리·짐 1개로 체크인하면 미션 성공', (
+    testWidgets('항공사 → 여권 → 항공편 → 위험물 동의 → 배정된 자리 확인 → 짐 없이 체크인하면 미션 성공', (
       tester,
     ) async {
-      await open(tester, const AirportKiosk(), mission: _mock('air2'));
+      await open(tester, const AirportKiosk(), mission: _mock('air1'));
       // 첫 화면: 항공사를 고른다(인천공항 공용 키오스크처럼).
-      await tap(tester, find.text('대한항공'));
+      await tap(tester, find.text('진에어'));
       await tap(tester, find.text('여권 올려놓기'));
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
       expect(find.text('여권을 읽었어요'), findsOneWidget);
       await tap(tester, find.text('정보가 맞아요'));
-      // 예약 항공편 가운데 아래쪽 편은 편명을 말해서 고른다.
-      await say(tester, 'KE651 이요');
+      await say(tester, 'LJ263 이요');
       // 위험물 안내에 동의해야 자리로 간다.
       expect(find.text('부치는 짐에 넣을 수 없는 물건'), findsOneWidget);
       await tap(tester, find.text('확인했어요 (동의)'));
-      // 처음에는 가운데 자리가 배정된다. 창가로 바꾼다.
-      expect(find.textContaining('가운데 자리 · 확인'), findsOneWidget);
-      await say(tester, '창가 자리요');
-      await tap(tester, find.textContaining('창가 자리 · 확인'));
-      await tap(tester, find.byTooltip('부칠 짐 늘리기'));
-      await tap(tester, find.text('부칠 짐 1개 · 다음'));
+      // 자리는 체크인할 때 정해진다. 창가로 바꿔 달라고 해도 바뀌지 않는다.
+      final confirm = find.textContaining('· 확인');
+      final before = tester.widget<Text>(confirm).data;
+      await say(tester, '창가 자리로 바꿔 주세요');
+      expect(
+        find.textContaining('자리는 체크인할 때 자동으로 정해져서 바꿀 수 없어요. 내 자리는'),
+        findsOneWidget,
+      );
+      expect(tester.widget<Text>(confirm).data, before);
+      await tap(tester, confirm);
+      await tap(tester, find.text('부칠 짐 없음 · 다음'));
       await tap(tester, find.text('탑승권 출력'));
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
       expect(find.text('미션 성공!'), findsOneWidget);
       expect(find.text('탑승권 (연습)'), findsOneWidget);
-      expect(
-        find.textContaining('수하물 태그 1장', skipOffstage: false),
-        findsOneWidget,
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('배정된 자리 말고 다른 자리를 눌러도 바뀌지 않고 바꿀 수 없다고 알려 준다', (
+      tester,
+    ) async {
+      await open(tester, const AirportKiosk(), mission: _mock('air1'));
+      await tap(tester, find.text('진에어'));
+      await tap(tester, find.text('여권 올려놓기'));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('정보가 맞아요'));
+      await say(tester, 'LJ263 이요');
+      await tap(tester, find.text('확인했어요 (동의)'));
+      expect(find.textContaining('바꿀 수 없어요'), findsOneWidget); // 자리 화면 안내
+      final mine = tester.widget<Text>(find.textContaining('· 확인')).data!;
+      final myName = mine.split(' ').first;
+      // 내 자리가 아닌 빈자리를 하나 누른다.
+      final emptyLabel = RegExp(r'^2[1-8][A-F] (창가|통로|가운데) 자리$');
+      final empty = find.byWidgetPredicate(
+        (w) => w is Semantics && emptyLabel.hasMatch(w.properties.label ?? ''),
       );
+      expect(empty, findsWidgets);
+      await tester.ensureVisible(empty.first);
+      await tester.pumpAndSettle();
+      await tap(tester, empty.first);
+      // 배치도를 내려 봐도 늘 보이는 맨 위 안내가 바꿀 수 없다고 알려 준다.
+      expect(find.text('자리는 바꿀 수 없어요. 내 자리 $myName를 확인하고 아래 확인을 눌러 주세요.'), findsOneWidget);
+      expect(tester.widget<Text>(find.textContaining('· 확인')).data, mine);
       expect(tester.takeException(), isNull);
     });
 
@@ -849,13 +878,30 @@ void main() {
       await tap(tester, find.text('English'));
       expect(find.text('Select your airline'), findsOneWidget);
       expect(find.text('Korean Air'), findsOneWidget);
+      // 맨 위 단계 줄의 이름도 영어로 보인다.
+      expect(find.text('Airline'), findsOneWidget);
+      expect(find.text('항공사'), findsNothing);
       await tap(tester, find.text('Korean Air'));
       expect(find.text('Scan passport'), findsOneWidget);
+      expect(find.text('ID check'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('영어로 바꾸면 영어로 말해서 끝까지 체크인하고, 나가면 한국어로 돌아온다', (tester) async {
-      await open(tester, const AirportKiosk(), mission: _mock('air2'));
+      const passportKe651 = Mission(
+        id: 'air-test-en',
+        type: BusinessType.airport,
+        level: MissionLevel.normal,
+        title: '방콕행 체크인',
+        goal: '방콕 가는 대한항공 KE651편을 체크인하세요. 본인 확인은 여권으로 하세요. 부칠 짐은 1개예요.',
+        airportGoal: AirportGoal(
+          flightId: 'KE651',
+          destination: '방콕',
+          bags: 1,
+          idMethod: 'passport',
+        ),
+      );
+      await open(tester, const AirportKiosk(), mission: passportKe651);
       await say(tester, 'English please');
       expect(voice.language, 'en');
       expect(find.text('Select your airline'), findsOneWidget);
@@ -867,8 +913,13 @@ void main() {
       await say(tester, 'flight 651');
       expect(find.text('Not allowed in checked baggage'), findsOneWidget);
       await say(tester, 'I agree');
+      // Seats are fixed at check-in: asking for a window seat only explains that.
       await say(tester, 'window seat');
-      expect(find.textContaining('Window · Confirm'), findsOneWidget);
+      expect(
+        find.textContaining('Seats are assigned at check-in and cannot be changed. Your seat is'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('· Confirm'), findsOneWidget);
       await say(tester, 'OK next');
       await say(tester, 'one bag');
       expect(find.text('1 bag(s) · Next'), findsOneWidget);
@@ -944,17 +995,33 @@ void main() {
       final c = CheckIn()
         ..flight = builtinFlights.firstWhere((f) => f.flightId == 'KE651')
         ..seat = '21C'
-        ..bags = 1;
-      // 미션이 자리를 정하지 않았으면 자리는 "-"로 적는다.
+        ..bags = 1
+        ..idMethod = 'booking';
+      // 미션이 자리를 정하지 않으므로 자리는 "-"로 적는다.
       expect(
         c.answerFor(
           const AirportGoal(flightId: 'KE651', destination: '방콕', bags: 1),
         ),
         'KE651|-|1',
       );
+      expect(c.answerFor(_mock('air2').airportGoal!), 'KE651|-|1|booking');
+      // 자리는 체크인할 때 정해져 바꿀 수 없으므로 어느 자리든 채점하지 않는다.
       final grade = gradeAirportMission(_mock('air2'), c, 30)!;
-      expect(grade.success, isFalse); // 통로 자리를 골랐다
-      expect(grade.wrongSteps, ['좌석']);
+      expect(grade.success, isTrue);
+      expect(grade.wrongSteps, isEmpty);
+    });
+
+    test('기본 공항 미션은 본인 확인 방법마다 하나씩이고 자리를 정하지 않는다', () {
+      final missions = MockMissions.of(BusinessType.airport);
+      expect(missions.map((m) => m.airportGoal!.idMethod), [
+        'passport',
+        'booking',
+        'eticket',
+      ]);
+      expect(missions.map((m) => m.airportGoal!.bags), [0, 1, 2]);
+      for (final m in missions) {
+        expect(m.airportGoal!.seat, isNull);
+      }
     });
 
     test('예약 확인증 번호는 매번 새로 만들고, 항공사 번호로 시작한다', () {

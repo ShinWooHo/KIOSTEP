@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+// 다음 화면은 설정을 보고 모양을 고르는 화면으로 연다(직관적인 화면을 끄면 바로 새 화면이 되게).
+import 'package:kiostep_app/screens/common/mission_detail_stats_screen.dart' as screens;
 
 import 'package:kiostep_app/core/voice_service.dart';
 import 'package:kiostep_app/data/auth_repository.dart';
@@ -11,7 +13,6 @@ import 'package:kiostep_app/data/models.dart';
 
 import '../../widgets/notebook_paper.dart';
 import '../../widgets/stat_widgets.dart';
-import 'mission_detail_stats_screen.dart';
 
 import 'package:kiostep_app/screens/common/mission_report_screen.dart';
 
@@ -279,7 +280,7 @@ class _MissionHistoryScreenState extends State<MissionHistoryScreen> {
   void _showDetails() => Navigator.of(context).push(
     MaterialPageRoute(
       builder: (_) =>
-          MissionDetailStatsScreen(type: _type, repository: widget.repository),
+          screens.MissionDetailStatsScreen(type: _type, repository: widget.repository),
     ),
   );
 

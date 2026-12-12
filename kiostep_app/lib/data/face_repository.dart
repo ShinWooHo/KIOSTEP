@@ -18,7 +18,7 @@ class AgeVerify {
   /// 어림한 나이가 회원이 적은 출생연도와 맞는지. 맞아야 크레딧을 쌓을 수 있다.
   final bool ageVerified;
 
-  /// 음성 안내를 권할지(서버 기준: 나이가 확인됐고 쉰 살 이상으로 보일 때).
+  /// 음성 안내와 직관적인 화면을 권할지(서버 기준: 나이가 확인됐을 때와 같다).
   final bool recommendVoice;
 
   factory AgeVerify.fromJson(Map<String, dynamic> json) => AgeVerify(

@@ -540,6 +540,8 @@ class _StepTrack extends StatelessWidget {
                 color: i < current ? tone.accent : tone.border,
               ),
             Expanded(
+              // 단계가 많으면 지금 단계에 자리를 더 줘서 이름이 한 줄에 들어가게 한다.
+              flex: compact && i + 1 == current ? 3 : 1,
               child: Wrap(
                 alignment: WrapAlignment.center,
                 crossAxisAlignment: WrapCrossAlignment.center,

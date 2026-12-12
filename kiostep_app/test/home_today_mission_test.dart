@@ -11,6 +11,8 @@ import 'package:kiostep_app/data/mission_models.dart';
 import 'package:kiostep_app/data/mission_repository.dart';
 import 'package:kiostep_app/data/mock/mock_missions.dart';
 import 'package:kiostep_app/data/models.dart';
+import 'package:kiostep_app/classic/screens/common/home_screen.dart'
+    as classic;
 import 'package:kiostep_app/screens/common/home_screen.dart';
 import 'package:kiostep_app/screens/common/settings_screen.dart';
 import 'package:kiostep_app/widgets/notebook_paper.dart';
@@ -271,6 +273,55 @@ void main() {
     await tap(tester, '크레딧샵');
     expect(find.text('크레딧샵 이용 안내'), findsNothing);
     expect(find.text('크레딧샵'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('화면 모양을 바꿔도 오늘의 미션은 그대로다', (tester) async {
+    voice = FakeVoiceService();
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    addTearDown(() => AppSettings.classicNow = false);
+    AuthRepository.current = Member(
+      memberId: 130,
+      loginId: 'tester130',
+      name: '김연습',
+    );
+    addTearDown(() {
+      AuthRepository.current = null;
+      endMission();
+    });
+    final missions = _DelayedMissions();
+    final settings = AppSettings();
+    await tester.pumpWidget(
+      AppSettingsScope(
+        settings: settings,
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: HomeScreen(
+            random: _FixedRandom([1, 0, 1, 0]),
+            missionRepository: missions,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('서울에서 대전까지'), findsOneWidget);
+    expect(missions.calls, 1);
+
+    // 직관적인 화면으로 바꿔도 새로 뽑지 않고 같은 미션을 보여 준다.
+    settings.setClassicUi(true);
+    await tester.pumpAndSettle();
+    expect(find.byType(classic.HomeScreen), findsOneWidget);
+    expect(find.text('서울에서 대전까지'), findsOneWidget);
+    expect(missions.calls, 1);
+
+    // 다시 새 화면으로 돌아와도 같다.
+    settings.setClassicUi(false);
+    await tester.pumpAndSettle();
+    expect(find.byType(classic.HomeScreen), findsNothing);
+    expect(find.text('서울에서 대전까지'), findsOneWidget);
+    expect(missions.calls, 1);
     expect(tester.takeException(), isNull);
   });
 }

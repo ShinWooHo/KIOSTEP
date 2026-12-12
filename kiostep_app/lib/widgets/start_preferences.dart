@@ -1,27 +1,27 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_settings.dart';
+import '../core/voice_service.dart';
 
-/// 회원가입에서 본인 확인(얼굴로 나이 확인)을 마친 뒤 처음 쓸 환경을 묻는다.
-/// 1) 소리로 안내할지  2) 직관적인(예전 파란) 화면으로 할지.
-/// 둘 다 설정에서 언제든 바꿀 수 있다. 기본은 새 화면이다.
+/// 회원가입에서 본인 확인(얼굴로 나이 확인)을 통과한 사람에게만 처음 쓸 화면 모양을 묻는다.
+///
+/// 크레딧, 음성 안내 권유, 직관적인 화면 권유는 모두 서버의 한 기준을 쓴다:
+/// 출생연도로 센 나이 55세 이상(반드시) + AI가 어림한 나이 45세 이상 + 둘의 차이 20살 안쪽.
+/// 그래서 부르는 쪽은 확인됐을 때만 이 함수를 부른다. 소리 안내는 바로 앞 얼굴 확인 창에서
+/// 이미 물었으므로 여기서 다시 묻지 않는다. 기본은 새 화면이고, 설정에서 언제든 바꿀 수 있다.
 Future<void> askStartPreferences(BuildContext context) async {
   final settings = AppSettingsScope.of(context);
-  if (!settings.voiceGuideEnabled) {
-    final voiceOn = await _ask(
-      context,
-      key: 'ask-voice',
-      title: '소리로 안내해 드릴까요?',
-      detail: '화면이 바뀔 때마다 할 일을 읽어 드려요.',
-    );
-    if (voiceOn) settings.setVoiceGuideEnabled(true);
-    if (!context.mounted) return;
+  const title = '직관적인 화면으로 할까요?';
+  const detail = '익숙한 파란 화면과 큰 단추로 보여 드려요.\n설정에서 언제든 바꿀 수 있어요.';
+  // 소리 안내를 켠 사람에게는 질문을 읽어 준다.
+  if (settings.voiceGuideEnabled) {
+    voice.speak('$title 익숙한 파란 화면과 큰 단추로 보여 드려요.');
   }
   final classic = await _ask(
     context,
     key: 'ask-classic-ui',
-    title: '직관적인 화면으로 할까요?',
-    detail: '익숙한 파란 화면과 큰 단추로 보여 드려요.\n설정에서 언제든 바꿀 수 있어요.',
+    title: title,
+    detail: detail,
   );
   settings.setClassicUi(classic);
 }

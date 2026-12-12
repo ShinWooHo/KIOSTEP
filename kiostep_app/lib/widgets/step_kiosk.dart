@@ -56,12 +56,15 @@ mixin StepKiosk<T extends StatefulWidget> on State<T> {
 
   /// 단계 하나의 화면.
   /// [labels]는 맨 위 단계 줄의 이름들이고, 지금 단계는 [step]번째다.
+  /// [shownLabels]를 주면 단계 줄에는 그것을 보여 주고, 미션 기록에는 [labels]를 남긴다
+  /// (예: 공항을 영어로 볼 때도 기록·통계의 단계 이름은 한국어로 같게).
   Widget frame({
     required String brand,
     required IconData icon,
     required Color color,
     Color onColor = Colors.white,
     required List<String> labels,
+    List<String>? shownLabels,
     required String guide,
     required Widget body,
     Widget? bottom,
@@ -117,7 +120,10 @@ mixin StepKiosk<T extends StatefulWidget> on State<T> {
           guide: guide,
           step: finished ? labels.length + 1 : step + 1,
           totalSteps: labels.length,
-          stepLabels: labels,
+          stepLabels: shownLabels ?? labels,
+          stepName: shownLabels != null && !finished && step < labels.length
+              ? labels[step]
+              : null,
           showMic: true,
           onVoice: (heard) async {
             if (onVoice != null && await onVoice(heard)) return true;

@@ -41,7 +41,8 @@ enum _Stage { intro, camera, checking, offer, failed }
 
 /// F-A01 앞 카메라로 얼굴을 비춰, 가입할 때 적은 출생연도와 맞는지 확인하는 작은 창.
 ///
-/// 맞으면 크레딧을 쌓을 수 있고, 쉰 살 이상으로 보이면 음성 안내도 권한다.
+/// 맞으면 크레딧을 쌓을 수 있고 음성 안내도 권한다. 기준은 서버가 정한다:
+/// 출생연도로 센 나이 55세 이상(반드시) + AI가 어림한 나이 45세 이상 + 둘의 차이 20살 안쪽.
 /// 어림한 값이라 틀릴 수 있으므로 설정을 바로 바꾸지 않고 '켜 드릴까요?' 하고 묻는다.
 /// 카메라는 '카메라로 확인하기'를 누른 뒤에만 켜고, 건너뛸 수 있다.
 /// 닫힐 때 나이가 확인됐는지(bool)를 돌려준다.
@@ -58,7 +59,7 @@ class FaceCheckDialog extends StatefulWidget {
   final int memberId;
 
   /// 회원이 적은 출생연도. 없으면 로그인한 회원의 것을 쓴다.
-  /// 50세 아래라서 확인이 안 됐을 때 그 까닭을 알려 주는 데 쓴다.
+  /// 55세 아래라서 확인이 안 됐을 때 그 까닭을 알려 주는 데 쓴다.
   final int? birthYear;
 
   /// 테스트에서 가짜 서버를 넣는 자리.
@@ -180,10 +181,10 @@ class _FaceCheckDialogState extends State<FaceCheckDialog> {
     if (result == null) return _fail('서버에 연결하지 못했어요.');
     if (!result.faceFound) return _fail('얼굴이 잘 보이지 않았어요.');
     if (!result.ageVerified) {
-      // 크레딧은 출생연도로 센 나이가 50세 이상인 회원만 쌓는다(서버와 같은 기준).
+      // 크레딧은 출생연도로 센 나이가 55세 이상인 회원만 쌓는다(서버와 같은 기준).
       final birthYear = widget.birthYear ?? AuthRepository.current?.birthYear;
-      if (birthYear != null && DateTime.now().year - birthYear < 50) {
-        return _fail('크레딧은 50세 이상 회원만 모을 수 있어요.');
+      if (birthYear != null && DateTime.now().year - birthYear < 55) {
+        return _fail('크레딧은 55세 이상 회원만 모을 수 있어요.');
       }
       return _fail('적어 주신 출생연도와 얼굴이 맞지 않아 보여요.');
     }

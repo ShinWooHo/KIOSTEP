@@ -10,6 +10,7 @@ import '../../data/auth_repository.dart';
 import '../../data/credit_repository.dart';
 import '../../data/mission_models.dart';
 import '../../data/mission_repository.dart';
+import '../../data/today_mission_cache.dart';
 import '../../data/mock/mock_missions.dart';
 import '../../data/models.dart';
 import '../../widgets/age_verify_card.dart';
@@ -44,9 +45,6 @@ const Color _missionInk = Color(0xFFD9480F);
 class _HomeScreenState extends State<HomeScreen> {
   Member? _member = AuthRepository.current;
 
-  /// 한 번 만든 오늘의 미션은 앱을 켜 둔 동안 그대로 둔다(화면을 오갈 때마다 바뀌지 않게).
-  static Mission? _cached;
-  static String? _cachedFor;
 
   /// 오늘의 미션. 만드는 중이면 null.
   Mission? _today;
@@ -67,8 +65,10 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    if (_cached != null && _cachedFor == _todayKey) {
-      _today = _cached;
+    // 한 번 만든 오늘의 미션은 앱을 켜 둔 동안 그대로 둔다(화면이나 화면 모양을 바꿔도).
+    if (TodayMissionCache.mission != null &&
+        TodayMissionCache.key == _todayKey) {
+      _today = TodayMissionCache.mission;
       _checkDone();
     } else {
       _makeToday();
@@ -106,8 +106,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final mission = made != null && !_sameTask(made, before)
         ? made
         : _fixedMission(type, not: before);
-    _cached = mission;
-    _cachedFor = _todayKey;
+    TodayMissionCache.mission = mission;
+    TodayMissionCache.key = _todayKey;
     setState(() {
       _today = mission;
       _doneToday = false;
