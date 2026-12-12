@@ -332,7 +332,8 @@ void main() {
       final seat = find.bySemanticsLabel(RegExp(r'^[A-F][1-8] 자리$')).first;
       final seatName = tester.getSemantics(seat).label.split(' ').first;
       await _tap(tester, seat);
-      await _tap(tester, find.text('1석 · 결제하기'));
+      await _tap(tester, find.text('1석 · 좌석선택'));
+      expect(find.text('예매 내역 확인'), findsOneWidget);
       expect(find.text('명량'), findsOneWidget);
       expect(find.textContaining('12:50 ~ 14:30'), findsOneWidget);
       expect(find.text(seatName), findsOneWidget);

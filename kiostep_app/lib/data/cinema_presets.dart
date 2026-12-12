@@ -52,11 +52,11 @@ List<Mission> cinemaPresetMissions(List<Movie> movies, DateTime now) {
       MissionLevel.normal => (cinemaCouplePreset, '부부 영화 나들이', 0, 0, 2, 240),
       MissionLevel.hard => (cinemaFamilyPreset, '세 명이 나란히 영화 보기', 1, 2, 0, 300),
     };
-    // 마지막 결제 화면에서 무엇으로 낼지. 미션마다 다른 결제 방법을 연습한다.
+    // 마지막 결제 화면에서 무엇으로 낼지. 영화관 미션은 카드 결제나 휴대폰 결제 중 하나를 정한다.
     final pay = switch (level) {
       MissionLevel.easy => PayMethod.card,
       MissionLevel.normal => PayMethod.phone,
-      MissionLevel.hard => PayMethod.coupon,
+      MissionLevel.hard => PayMethod.card,
     };
     final seats = CinemaSeatInventory.adjacentSeats(
       adults + teens + seniors,

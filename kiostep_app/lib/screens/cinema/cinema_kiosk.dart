@@ -14,12 +14,13 @@ import '../../data/mission_repository.dart';
 import '../../data/models.dart';
 import '../../widgets/kiosk_card_grid.dart';
 import '../../widgets/notebook_theme.dart';
-import '../../widgets/pay_icon.dart';
-import '../../widgets/pay_terminal_dialog.dart';
+import '../../widgets/number_pad.dart';
+import '../../widgets/practice_payment_device.dart';
 import '../../widgets/practice_tone.dart';
 import '../../widgets/step_kiosk.dart';
 import 'cinema_voice_title.dart';
 
+part 'cinema_checkout.dart';
 part 'cinema_widgets.dart';
 
 enum CinemaLayout {
@@ -51,7 +52,7 @@ class CinemaKiosk extends StatefulWidget {
 class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
   static final _layouts = KioskLayoutPicker(CinemaLayout.values);
   late final CinemaLayout _layout;
-  static const _labels = ['영화', '시간', '인원', '좌석', '결제'];
+  static const _labels = ['영화', '시간', '인원', '좌석', '확인', '방법', '결제'];
 
   /// 좌석 배치: A~F 여섯 줄, 한 줄에 여덟 자리(가운데에 통로).
   static const _rows = CinemaSeatInventory.rows;
@@ -63,7 +64,10 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
   Timer? _nextStart;
   String? _timeNotice;
   String _missionNotice = '이 미션의 영화나 회차는 현재 선택할 수 없어요.';
-  bool _paying = false;
+  _CinemaTender? _tender;
+  _TerminalPhase _phase = _TerminalPhase.ready;
+  String _voucherDigits = '';
+  bool _voucherError = false;
   int _paymentAttempt = 0;
   String? _ticketNumber;
   MissionGrade? _grade;
@@ -82,7 +86,11 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
   @override
   void goTo(int next) {
     _paymentAttempt++;
-    _paying = false;
+    _phase = _TerminalPhase.ready;
+    _voucherDigits = '';
+    _voucherError = false;
+    if (next != 6) _tender = null;
+    _grade = null;
     super.goTo(next);
   }
 
@@ -320,43 +328,80 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
     say('${_b.seats.join(', ')} 자리를 골랐어요.');
   }
 
-  /// 결제 수단을 고르면 결제기 창이 뜬다. 카드는 꽂았다 뽑고, 휴대폰은 대고,
-  /// 쿠폰은 바코드를 비춰야 예매가 끝난다. 창에서 "결제 취소"를 누르면 수단을 다시 고른다.
-  /// 결제기 창은 눌러서만 쓸 수 있어, 말로 골랐을 때([byVoice])는 동작이 저절로 이어진다.
-  Future<void> _pay(PayMethod method, {bool byVoice = false}) async {
-    if (_paying) return;
+  bool _canStillPay() {
     if (!_b.movie!.canBook(_b.screening!, _now)) {
       _nextStart?.cancel();
       _refreshAvailability();
       say('선택하신 상영이 시작됐어요.');
+      return false;
+    }
+    return true;
+  }
+
+  void _chooseTender(_CinemaTender tender) {
+    if (step != 5 || _tender != null) return;
+    setState(() => _tender = tender);
+    if (MediaQuery.disableAnimationsOf(context)) goTo(6);
+  }
+
+  void _setVoucher(String digits) {
+    if (_phase != _TerminalPhase.ready ||
+        digits.length > _trainingVoucher.length) {
       return;
     }
-    final attempt = ++_paymentAttempt;
-    _paying = true;
-    // 미션 중이면 결제 수단을 누른 순간까지를 걸린 시간으로 본다.
-    final mission = currentMission.value;
-    final elapsedSec = missionElapsedSec;
-    final paid = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => PayTerminalDialog<bool>(
-        method: method,
-        amount: _b.totalPrice,
-        color: _wine,
-        auto: byVoice,
-        work: () async => true,
-      ),
-    );
-    // 창이 떠 있는 동안 다른 단계로 옮겨졌으면(상영 시작 등) 이 결제는 버린다.
-    if (!mounted || attempt != _paymentAttempt) return;
-    _paying = false;
-    if (paid != true) return;
-    _b.pay = method;
-    final grade = mission == null
-        ? null
-        : gradeCinemaMission(mission, _b, elapsedSec);
     setState(() {
-      _grade = grade;
+      _voucherDigits = digits;
+      _voucherError = false;
+    });
+  }
+
+  Future<void> _useTerminal() async {
+    final tender = _tender;
+    if (finished ||
+        step != 6 ||
+        tender == null ||
+        (_phase != _TerminalPhase.ready && _phase != _TerminalPhase.takeCard)) {
+      return;
+    }
+    if (!_canStillPay()) return;
+    if (tender == _CinemaTender.voucher && _voucherDigits != _trainingVoucher) {
+      setState(() {
+        _voucherDigits = '';
+        _voucherError = true;
+      });
+      say('연습용 번호 $_trainingVoucher을 다시 입력해 주세요.');
+      return;
+    }
+
+    final takingCard = _phase == _TerminalPhase.takeCard;
+    final attempt = ++_paymentAttempt;
+    if (!takingCard) {
+      // 미션 채점과 서버 확인에 쓸 결제 방법. 미션은 카드 결제나 휴대폰 결제 중 하나를 정한다.
+      _b.pay = switch (tender) {
+        _CinemaTender.card => PayMethod.card,
+        _CinemaTender.mobile => PayMethod.phone,
+        _ => null,
+      };
+      _b.payLabel = tender.label;
+      final mission = currentMission.value;
+      _grade = mission == null
+          ? null
+          : gradeCinemaMission(mission, _b, missionElapsedSec);
+    }
+    setState(
+      () => _phase = takingCard
+          ? _TerminalPhase.ejecting
+          : _TerminalPhase.processing,
+    );
+    say(takingCard ? '카드를 꺼내고 있어요.' : tender.processing);
+    await Future<void>.delayed(takingCard ? _ejectDuration : _approvalDuration);
+    if (!mounted || attempt != _paymentAttempt || !_canStillPay()) return;
+    if (!takingCard && tender == _CinemaTender.card) {
+      setState(() => _phase = _TerminalPhase.takeCard);
+      say('승인이 끝났어요. 카드를 뽑아 주세요.');
+      return;
+    }
+    setState(() {
       _ticketNumber =
           'KS-${DateTime.now().microsecondsSinceEpoch.toRadixString(36).toUpperCase()}';
       finished = true;
@@ -479,7 +524,7 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
           _autoSeats();
           return true;
         }
-        if (VoiceMatch.hasAny(heard, ['확인', '다음', '결제'])) {
+        if (VoiceMatch.hasAny(heard, ['좌석선택', '자리선택', '확인', '다음', '결제'])) {
           if (_b.seats.length != _b.people) {
             say('자리를 ${_b.people}개 골라 주세요.');
           } else {
@@ -488,18 +533,54 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
           return true;
         }
         return false;
-      default:
-        // "카드로 할게요", "삼성페이", "쿠폰 쓸게요".
-        final method = PayMethod.fromVoice(heard);
-        if (method != null) {
-          await _pay(method, byVoice: true);
+      case 4:
+        if (VoiceMatch.hasAny(heard, ['좌석변경', '좌석다시', '자리다시'])) {
+          goBack();
           return true;
         }
-        if (VoiceMatch.hasAny(heard, ['결제', '꽂'])) {
-          say('카드 결제, 휴대폰 결제, 쿠폰 사용 중에서 말씀해 주세요.');
+        if (VoiceMatch.hasAny(heard, ['확인', '다음', '결제'])) {
+          goTo(5);
           return true;
         }
         return false;
+      case 5:
+        final method = _CinemaTender.fromSpeech(heard);
+        if (method == null) return false;
+        _chooseTender(method);
+        return true;
+      default:
+        final method = _tender!;
+        if (_phase == _TerminalPhase.ready &&
+            VoiceMatch.hasAny(heard, [
+              '결제수단변경',
+              '수단바꾸',
+              '다른수단',
+              '다른결제',
+              '뒤로',
+              '이전',
+            ])) {
+          goBack();
+          return true;
+        }
+        if (_phase == _TerminalPhase.ready && method == _CinemaTender.voucher) {
+          final digits = VoiceMatch.digits(
+            heard.replaceFirst(RegExp(r'^\s*(?:관람권\s*)?번호\s*'), ''),
+          );
+          if (digits.isNotEmpty) {
+            if (digits.length == _trainingVoucher.length) {
+              _setVoucher(digits);
+            } else {
+              say('관람권 번호 네 자리를 한 번에 말해 주세요.');
+            }
+            return true;
+          }
+        }
+        final words = _phase == _TerminalPhase.takeCard
+            ? const ['뽑', '빼', '수령', '확인']
+            : ['확인', '결제', ...method.actionWords];
+        if (!VoiceMatch.hasAny(heard.toLowerCase(), words)) return false;
+        await _useTerminal();
+        return true;
     }
   }
 
@@ -548,16 +629,36 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
         onPressed: _b.seats.length == _b.people ? () => goTo(4) : null,
         child: Text(
           _b.seats.length == _b.people
-              ? '${_b.seats.length}석 · 결제하기'
+              ? '${_b.seats.length}석 · 좌석선택'
               : '자리를 ${_b.people - _b.seats.length}개 더 골라 주세요',
           textAlign: TextAlign.center,
         ),
       ),
     ),
+    4 => (
+      '영화와 좌석, 결제 금액을 확인해 주세요.',
+      _CinemaPage(
+        width: 560,
+        children: [
+          _TicketSummary(booking: _b, date: _date, hall: _hall),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: goBack,
+            icon: const Icon(Icons.event_seat_outlined),
+            label: const Text('좌석 다시 고르기'),
+          ),
+        ],
+      ),
+      ElevatedButton(onPressed: () => goTo(5), child: const Text('결제 수단 선택하기')),
+    ),
+    5 => ('어떤 방법으로 결제하시겠어요?', _CheckoutEntrance(child: _methodBody()), null),
     _ => (
-      '예매 내역을 확인하고 결제 수단을 눌러 주세요.',
-      _payBody(),
-      null,
+      _terminalGuide,
+      _CheckoutEntrance(child: _terminalBody()),
+      ElevatedButton(
+        onPressed: _canOperate ? _useTerminal : null,
+        child: Text(_terminalAction, textAlign: TextAlign.center),
+      ),
     ),
   };
 
@@ -565,7 +666,7 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
     final movies = _movies;
     if (movies == null) return const Center(child: CircularProgressIndicator());
     return _CinemaPage(
-      dark: true,
+      backgroundColor: _theater,
       children: [
         Container(
           foregroundDecoration: BoxDecoration(
@@ -846,7 +947,7 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
   }
 
   Widget _seatBody() => _CinemaPage(
-    dark: true,
+    backgroundColor: _theater,
     width: 580,
     children: [
       _CinemaHeading('$_hall 좌석 선택', dark: true),
@@ -947,72 +1048,148 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
     ),
   ];
 
-  Widget _payBody() => _CinemaPage(
+  Widget _methodBody() => _CinemaPage(
     width: 560,
+    backgroundColor: Colors.white,
     children: [
-      _TicketSummary(booking: _b, date: _date, hall: _hall),
-      const SizedBox(height: 18),
-      const Text(
-        '결제 수단을 선택해 주세요',
-        style: TextStyle(
-          fontSize: 22,
-          fontWeight: FontWeight.w800,
-          color: ToneColors.ink,
+      _CheckoutAmount(_b.totalPrice, light: true),
+      const SizedBox(height: 20),
+      const _CinemaHeading('결제 수단 선택'),
+      for (final method in _CinemaTender.values) ...[
+        const SizedBox(height: 10),
+        _TenderChoice(
+          method: method,
+          selected: _tender == method,
+          onTap: _tender == null ? () => _chooseTender(method) : null,
+          onAnimationEnd: _tender != method
+              ? null
+              : () {
+                  if (mounted && step == 5 && _tender == method) goTo(6);
+                },
         ),
-      ),
-      const SizedBox(height: 12),
-      for (final m in PayMethod.values) ...[
-        Material(
-          color: _theater,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: _line, width: 1.2),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Semantics(
-            button: true,
-            child: InkWell(
-              onTap: () => _pay(m),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 16,
+      ],
+    ],
+  );
+
+  String get _terminalGuide => switch (_phase) {
+    _TerminalPhase.ready => _tender!.guide,
+    _TerminalPhase.processing => _tender!.processing,
+    _TerminalPhase.takeCard => '승인이 끝났어요. 카드를 뽑아 주세요.',
+    _TerminalPhase.ejecting => '카드를 꺼내고 있어요.',
+  };
+
+  String get _terminalAction => switch (_phase) {
+    _TerminalPhase.ready => _tender!.actionLabel,
+    _TerminalPhase.processing => '처리 중',
+    _TerminalPhase.takeCard => '카드 뽑기',
+    _TerminalPhase.ejecting => '카드 꺼내는 중',
+  };
+
+  bool get _canOperate =>
+      _phase == _TerminalPhase.takeCard ||
+      (_phase == _TerminalPhase.ready &&
+          (_tender != _CinemaTender.voucher ||
+              _voucherDigits.length == _trainingVoucher.length));
+
+  Widget _terminalBody() {
+    final method = _tender!;
+    final busy = _phase == _TerminalPhase.processing;
+    return _CinemaPage(
+      width: 560,
+      children: [
+        _CheckoutAmount(_b.totalPrice),
+        const SizedBox(height: 20),
+        _CinemaHeading(method.label),
+        const SizedBox(height: 16),
+        if (method.device case final device?)
+          ExcludeSemantics(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: SizedBox(
+                width: 320,
+                child: PracticePaymentDevice(
+                  action: device,
+                  icon: method.icon,
+                  scanLabel: '결제 코드',
+                  inserted: busy || _phase == _TerminalPhase.takeCard,
+                  busy: busy,
+                  onTap: _canOperate ? _useTerminal : null,
                 ),
-                child: Row(
-                  children: [
-                    _CinemaDot(payIcon(m), size: 52),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            m.label,
-                            style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
-                          Text(
-                            m.subtitle,
-                            style: const TextStyle(fontSize: 18, color: _dim),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    const _CinemaDot(Icons.arrow_forward_rounded, size: 36),
-                  ],
+              ),
+            ),
+          )
+        else if (!busy) ...[
+          Text(
+            '연습용 관람권 번호  $_trainingVoucher',
+            style: const TextStyle(
+              fontSize: 21,
+              fontWeight: FontWeight.w700,
+              color: _wine,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: _ivory,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: _soft.border),
+            ),
+            child: Semantics(
+              liveRegion: true,
+              label: '입력한 번호',
+              child: Text(
+                _voucherDigits.isEmpty ? '번호 4자리' : _voucherDigits,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 26,
+                  color: _theater,
+                  letterSpacing: 2,
                 ),
               ),
             ),
           ),
-        ),
-        const SizedBox(height: 12),
+          if (_voucherError)
+            Semantics(
+              liveRegion: true,
+              child: const Text(
+                '번호가 달라요. 연습용 번호 $_trainingVoucher을 다시 입력해 주세요.',
+                style: TextStyle(color: _wine, fontSize: 18),
+              ),
+            ),
+          const SizedBox(height: 8),
+          NumberPad(
+            onDigit: (digit) => _setVoucher('$_voucherDigits$digit'),
+            onClear: () => _setVoucher(''),
+            onBackspace: () {
+              if (_voucherDigits.isNotEmpty) {
+                _setVoucher(
+                  _voucherDigits.substring(0, _voucherDigits.length - 1),
+                );
+              }
+            },
+          ),
+        ] else
+          const Center(
+            child: _CinemaDot(Icons.confirmation_number_outlined, size: 64),
+          ),
+        if (busy) ...[
+          const SizedBox(height: 18),
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: _approvalDuration,
+            builder: (_, progress, _) => LinearProgressIndicator(
+              value: progress,
+              color: _wine,
+              backgroundColor: _soft.fill,
+              minHeight: 8,
+              semanticsLabel: method.processing,
+            ),
+          ),
+        ],
       ],
-    ],
-  );
+    );
+  }
 
   (String, Widget, Widget?) _doneStep() => (
     '입장권이 나왔어요. $_hall에서 관람해 주세요.',
@@ -1030,6 +1207,7 @@ class _CinemaKioskState extends State<CinemaKiosk> with StepKiosk {
           date: _date,
           hall: _hall,
           ticketNumber: _ticketNumber,
+          paidWith: _tender,
         ),
       ],
     ),

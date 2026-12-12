@@ -86,10 +86,10 @@ void main() {
       expect(mission.steps.last, goal.pay!.missionStep);
       expect(mission.hints.last, goal.pay!.missionHint);
     }
-    // 세 미션이 카드·휴대폰·쿠폰을 하나씩 연습한다.
+    // 영화관 미션은 결제 화면에 있는 카드 결제와 휴대폰 결제 중 하나를 정한다.
     expect(
       [for (final m in missions) m.cinemaGoal!.pay],
-      [PayMethod.card, PayMethod.phone, PayMethod.coupon],
+      [PayMethod.card, PayMethod.phone, PayMethod.card],
     );
   });
 

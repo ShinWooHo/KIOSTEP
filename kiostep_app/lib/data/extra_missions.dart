@@ -504,8 +504,12 @@ class CinemaBooking {
   int seniors = 0;
   final List<String> seats = [];
 
-  /// 결제 화면에서 고른 결제 방법. 아직 내지 않았으면 null.
+  /// 결제 화면에서 고른 결제 방법. 아직 내지 않았거나, 미션이 정하지 않는 수단
+  /// (QR 간편결제, 영화관람권)으로 냈으면 null.
   PayMethod? pay;
+
+  /// 결제 화면에서 누른 결제 수단의 이름(예: "QR 간편결제"). 아직 내지 않았으면 null.
+  String? payLabel;
 
   int get people => adults + teens + seniors;
   CinemaScreening? get screening =>
@@ -604,7 +608,10 @@ MissionGrade? gradeCinemaMission(Mission mission, CinemaBooking b, int sec) {
   }
   final pay = goal.pay;
   if (pay != null && b.pay != pay) {
-    reasons.add(pay.wrongReason(b.pay));
+    reasons.add(
+      '결제는 ${pay.by} 해야 해요. '
+      '(고른 것: ${b.payLabel ?? b.pay?.label ?? '없음'})',
+    );
     wrong.add('결제');
   }
   _checkLimit(mission, sec, reasons);

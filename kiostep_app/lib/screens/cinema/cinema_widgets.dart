@@ -90,16 +90,16 @@ Widget _posterImage(Movie movie) {
 class _CinemaPage extends StatelessWidget {
   const _CinemaPage({
     required this.children,
-    this.dark = false,
+    this.backgroundColor = _paper,
     this.width = 840,
   });
   final List<Widget> children;
-  final bool dark;
+  final Color backgroundColor;
   final double width;
 
   @override
   Widget build(BuildContext context) => ColoredBox(
-    color: dark ? _theater : _paper,
+    color: backgroundColor,
     child: SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       child: Center(
@@ -618,11 +618,13 @@ class _TicketSummary extends StatelessWidget {
     required this.date,
     required this.hall,
     this.ticketNumber,
+    this.paidWith,
   });
   final CinemaBooking booking;
   final String date;
   final String hall;
   final String? ticketNumber;
+  final _CinemaTender? paidWith;
 
   @override
   Widget build(BuildContext context) {
@@ -669,7 +671,7 @@ class _TicketSummary extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      ticketNumber != null ? '입장권 (연습)' : '예매 내역 (연습)',
+                      ticketNumber != null ? '입장권 (연습)' : '예매 내역 확인',
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 17,
@@ -714,9 +716,7 @@ class _TicketSummary extends StatelessWidget {
               runSpacing: 4,
               children: [
                 Text(
-                  ticketNumber != null
-                      ? '${booking.pay?.label ?? '결제'} 완료'
-                      : '결제 금액',
+                  paidWith?.receiptLabel ?? '결제 금액',
                   style: const TextStyle(fontSize: 17, color: ToneColors.ink),
                 ),
                 Text(

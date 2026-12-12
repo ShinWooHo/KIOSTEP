@@ -19,7 +19,7 @@ import 'package:kiostep_app/screens/cinema/cinema_kiosk.dart';
 import 'package:kiostep_app/screens/common/settings_screen.dart';
 import 'package:kiostep_app/screens/fastfood/fastfood_kiosk.dart';
 import 'package:material_ui/material_ui.dart'
-    show MaterialApp, MediaQuery, Slider, Text, TextScaler, ValueKey, Widget;
+    show ColoredBox, Colors, MaterialApp, MediaQuery, Slider, Text, TextScaler, ValueKey, Widget;
 
 /// 마이크를 누르면 정해 둔 말을 들은 것으로 한다.
 class _SpeakingVoice extends FakeVoiceService {
@@ -145,17 +145,6 @@ void main() {
     speaking.next = words;
     await tester.tap(find.byTooltip('말로 하기'));
     await tester.pumpAndSettle();
-  }
-
-  /// 결제기 창에서 그림을 눌러 결제를 끝낸다. 카드는 꽂았다가 다시 뽑아야 한다.
-  Future<void> useTerminal(WidgetTester tester, {bool card = false}) async {
-    final device = find.byKey(const ValueKey('pay-device'));
-    await tester.tap(device);
-    await tester.pumpAndSettle();
-    if (card) {
-      await tester.tap(device);
-      await tester.pumpAndSettle();
-    }
   }
 
   group('패스트푸드', () {
@@ -347,11 +336,35 @@ void main() {
       expect(find.text('총 3명 · 28,500원'), findsOneWidget);
       await tap(tester, find.textContaining('자리 고르기'));
       await tap(tester, find.text('알아서 골라 주기'));
-      await tap(tester, find.text('3석 · 결제하기'));
+      await tap(tester, find.text('3석 · 좌석선택'));
       expect(find.text('28,500원'), findsOneWidget);
       expect(find.textContaining('14:00 ~ 15:38'), findsOneWidget);
-      await tap(tester, find.text('카드 결제'));
-      await useTerminal(tester, card: true);
+      await tap(tester, find.text('결제 수단 선택하기'));
+      expect(find.text('28,500원'), findsOneWidget);
+      final methodPage = find.ancestor(
+        of: find.text('결제 수단 선택'),
+        matching: find.byType(ColoredBox),
+      ).first;
+      expect(tester.widget<ColoredBox>(methodPage).color, Colors.white);
+      expect(tester.getCenter(find.text('휴대폰 결제')).dy,
+          lessThan(tester.getCenter(find.text('카드 결제')).dy));
+      expect(find.text('삼성페이 · 애플페이'), findsOneWidget);
+      await tester.ensureVisible(find.text('카드 결제'));
+      await tester.tap(find.text('카드 결제'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 180));
+      expect(find.text('결제 수단 선택'), findsOneWidget);
+      expect(find.text('카드 꽂기'), findsNothing);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('카드 꽂기'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('처리 중'), findsOneWidget);
+      expect(find.text('입장권 (연습)'), findsNothing);
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('카드 뽑기'));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
       expect(find.text('입장권 (연습)'), findsOneWidget);
       expect(find.text('28,500원'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -585,10 +598,13 @@ void main() {
       expect(seats, findsNWidgets(count));
       final selected = tester.getSemantics(seats.first).label.split(' ').first;
       await tap(tester, seats.first);
-      await tap(tester, find.text('1석 · 결제하기'));
+      await tap(tester, find.text('1석 · 좌석선택'));
       expect(find.text(selected), findsOneWidget);
-      await tap(tester, find.text('카드 결제'));
-      await useTerminal(tester, card: true);
+      await tap(tester, find.text('결제 수단 선택하기'));
+      await tap(tester, find.text('휴대폰 결제'));
+      await tap(tester, find.text('휴대폰 대기'));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
       expect(find.text('입장권 (연습)'), findsOneWidget);
       expect(find.text(selected), findsOneWidget);
       expect(find.text('10,000원'), findsOneWidget);
@@ -607,11 +623,13 @@ void main() {
       // 자리를 사람 수만큼 고르기 전에는 다음으로 갈 수 없다.
       expect(find.text('자리를 2개 더 골라 주세요'), findsOneWidget);
       await tap(tester, find.text('알아서 골라 주기'));
-      await tap(tester, find.textContaining('결제하기'));
-      // 이 미션은 휴대폰 결제가 정답이다. 결제 수단만 눌러서는 예매가 끝나지 않는다.
+      await tap(tester, find.text('2석 · 좌석선택'));
+      await tap(tester, find.text('결제 수단 선택하기'));
+      // 이 미션은 휴대폰 결제가 정답이다.
       await tap(tester, find.text('휴대폰 결제'));
-      expect(find.text('입장권 (연습)'), findsNothing);
-      await useTerminal(tester);
+      await tap(tester, find.text('휴대폰 대기'));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
       expect(find.text('미션 성공!'), findsOneWidget);
       expect(find.text('입장권 (연습)'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -626,20 +644,16 @@ void main() {
       await tap(tester, find.byTooltip('경로 늘리기'));
       await tap(tester, find.text('경로 2명 · 자리 고르기'));
       await tap(tester, find.text('알아서 골라 주기'));
-      await tap(tester, find.textContaining('결제하기'));
-      expect(find.text('카드 결제'), findsOneWidget);
-      expect(find.text('휴대폰 결제'), findsOneWidget);
-      expect(find.text('쿠폰 사용'), findsOneWidget);
-      // 쿠폰을 눌렀다가 취소하고, 카드로 낸다(미션은 휴대폰 결제).
-      await tap(tester, find.text('쿠폰 사용'));
-      await tap(tester, find.text('결제 취소'));
-      expect(find.text('입장권 (연습)'), findsNothing);
-      await tap(tester, find.text('카드 결제'));
-      await useTerminal(tester, card: true);
+      await tap(tester, find.text('2석 · 좌석선택'));
+      await tap(tester, find.text('결제 수단 선택하기'));
+      // 미션은 휴대폰 결제인데 QR 간편결제로 낸다.
+      await tap(tester, find.text('QR 간편결제'));
+      await tap(tester, find.text('결제 코드 비추기'));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
       expect(find.text('입장권 (연습)'), findsOneWidget);
-      expect(find.text('카드 결제 완료'), findsOneWidget);
       expect(
-        find.textContaining('결제는 휴대폰으로 해야 해요. (고른 것: 카드 결제)'),
+        find.textContaining('결제는 휴대폰으로 해야 해요. (고른 것: QR 간편결제)'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
@@ -661,6 +675,72 @@ void main() {
       );
       expect(booking.answerFor(old), '명량|12:50|0|0|2');
       expect(booking.answerFor(withPay), '명량|12:50|0|0|2|phone');
+      // QR 간편결제나 영화관람권처럼 미션이 정하지 않는 수단으로 내면 "-"로 적는다.
+      booking.pay = null;
+      expect(booking.answerFor(withPay), '명량|12:50|0|0|2|-');
+    });
+
+    testWidgets('결제 도중 뒤로 가면 좌석이 유지되고 관람권 번호를 고쳐서 발권할 수 있다', (tester) async {
+      await open(
+        tester,
+        CinemaKiosk(repository: _ScheduledCinema(), now: _mondayMorning),
+      );
+      await tap(tester, find.text('명량'));
+      await tap(tester, find.text('14:00'));
+      await tap(tester, find.text('일반 1명 · 자리 고르기'));
+      final seat = find.bySemanticsLabel(RegExp(r'^[A-F][1-8] 자리$')).first;
+      final selected = tester.getSemantics(seat).label.split(' ').first;
+      await tap(tester, seat);
+      await tap(tester, find.text('1석 · 좌석선택'));
+      await tap(tester, find.text('좌석 다시 고르기'));
+      expect(find.text(selected), findsOneWidget);
+      await tap(tester, find.text('1석 · 좌석선택'));
+      await tap(tester, find.text('결제 수단 선택하기'));
+      await tap(tester, find.text('휴대폰 결제'));
+      await tester.tap(find.text('휴대폰 대기'));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text('결제 수단 선택'), findsOneWidget);
+      expect(find.text('입장권 (연습)'), findsNothing);
+
+      await tap(tester, find.text('영화관람권'));
+      for (final digit in ['0', '0', '0', '0']) {
+        await tap(tester, find.text(digit).last);
+      }
+      await tap(tester, find.text('관람권 사용하기'));
+      expect(find.textContaining('번호가 달라요.'), findsOneWidget);
+      for (final digit in ['4', '8', '2', '6']) {
+        await tap(tester, find.text(digit).last);
+      }
+      await tap(tester, find.text('관람권 사용하기'));
+      expect(find.text('영화관람권 사용 완료'), findsOneWidget);
+      expect(find.text(selected), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('승인 애니메이션 중 상영이 시작되면 입장권을 발급하지 않는다', (tester) async {
+      var now = _mondayMorning();
+      await open(
+        tester,
+        CinemaKiosk(repository: _ScheduledCinema(), now: () => now),
+      );
+      await tap(tester, find.text('명량'));
+      await tap(tester, find.text('14:00'));
+      await tap(tester, find.text('일반 1명 · 자리 고르기'));
+      await tap(tester, find.text('알아서 골라 주기'));
+      await tap(tester, find.text('1석 · 좌석선택'));
+      await tap(tester, find.text('결제 수단 선택하기'));
+      await tap(tester, find.text('QR 간편결제'));
+      await tester.tap(find.text('결제 코드 비추기'));
+      await tester.pump();
+      now = DateTime.utc(2026, 12, 7, 5);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text('상영시간표'), findsOneWidget);
+      expect(find.text('입장권 (연습)'), findsNothing);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('말로 영화·시각·인원·자리를 고른다', (tester) async {
@@ -672,6 +752,8 @@ void main() {
       await say(tester, '다음');
       await say(tester, '알아서 골라 줘');
       await say(tester, '결제할게요');
+      expect(find.text('예매 내역 확인'), findsOneWidget);
+      await say(tester, '결제 수단 선택');
       expect(find.text('카드 결제'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
