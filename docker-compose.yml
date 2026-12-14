@@ -1,0 +1,21 @@
+services:
+  kiostep-db:
+    image: mariadb:11.4
+    container_name: kiostep-db
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-1234}
+      MARIADB_DATABASE: kiostep
+      TZ: Asia/Seoul
+    ports:
+      # 내 PC 포트는 .env의 DB_PORT로 바꿀 수 있다. (기본 3306)
+      - "${DB_PORT:-3306}:3306"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - kiostep-db-data:/var/lib/mysql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+
+volumes:
+  kiostep-db-data:
