@@ -53,10 +53,17 @@ public class TrainDataImporter implements CommandLineRunner {
     @Override
     public void run(String... args) throws Exception {
         log.info("TAGO 열차정보 가져오기 시작 ({}일치)", importDays);
-        importCities();
-        List<TrainStation> majors = importStations();
-        importSchedules(majors);
-        log.info("TAGO 열차정보 가져오기 끝");
+        // 가져오기가 실패해도 서버(다른 기능)는 계속 떠 있어야 함
+        try {
+            importCities();
+            List<TrainStation> majors = importStations();
+            importSchedules(majors);
+            log.info("TAGO 열차정보 가져오기 끝");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            log.error("TAGO 열차정보 가져오기 실패 — 서버는 계속 실행", e);
+        }
     }
 
     /**
@@ -135,14 +142,25 @@ public class TrainDataImporter implements CommandLineRunner {
                             continue;
                         }
 
+                        // API가 가끔 '20261216999999'처럼 잘못된 시각을 보내므로 그런 열차는 건너 뜀
+                        LocalDateTime departAt;
+                        LocalDateTime arriveAt;
+                        try {
+                            departAt = LocalDateTime.parse(node.path("depplandtime").asString(), API_DATE_TIME);
+                            arriveAt = LocalDateTime.parse(node.path("arrplandtime").asString(), API_DATE_TIME);
+                        } catch (java.time.format.DateTimeParseException e) {
+                            log.warn("잘못된 시각이라 건너 뜀: 열차 {} ({} → {})", trainNo, depart.getName(), arrive.getName());
+                            continue;
+                        }
+
                         schedules.add(TrainSchedule.builder()
                                 .runDate(runDate)
                                 .trainNo(trainNo)
                                 .trainGrade(node.path("traingradename").asString())
                                 .departStationId(depart.getId())
                                 .arriveStationId(arrive.getId())
-                                .departAt(LocalDateTime.parse(node.path("depplandtime").asString(), API_DATE_TIME))
-                                .arriveAt(LocalDateTime.parse(node.path("arrplandtime").asString(), API_DATE_TIME))
+                                .departAt(departAt)
+                                .arriveAt(arriveAt)
                                 .adultPrice(Integer.parseInt(node.path("adultcharge").asString("0")))
                                 .seatsLeft(fakeSeatsLeft(trainNo, runDate))
                                 .build());
