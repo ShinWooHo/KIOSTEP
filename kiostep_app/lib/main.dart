@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'core/app_settings.dart';
 import 'core/app_theme.dart';
 import 'screens/common/start_screen.dart';
+import 'widgets/ui_scale.dart';
 
 const _classicUiKey = 'classicUi';
 
@@ -32,16 +33,23 @@ class KioStepApp extends StatelessWidget {
       settings: settings,
       child: Builder(
         builder: (context) {
-          final scale = AppSettingsScope.of(context).textScale;
+          final settings = AppSettingsScope.of(context);
+          final scale = settings.textScale;
           return MaterialApp(
             title: '키오스텝',
             debugShowCheckedModeBanner: false,
             theme: AppTheme.light(),
             // 글씨 크기 설정을 앱 전체에 적용하는 한 곳.
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context)
-                  .copyWith(textScaler: TextScaler.linear(scale)),
-              child: child!,
+            // 글씨와 함께 버튼·여백 등 화면 전체 크기도 UiScale로 맞춘다.
+            builder: (context, child) => UiScale(
+              scale: settings.uiScale,
+              child: Builder(
+                builder: (context) => MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(textScaler: TextScaler.linear(scale)),
+                  child: child!,
+                ),
+              ),
             ),
             home: const StartScreen(),
           );

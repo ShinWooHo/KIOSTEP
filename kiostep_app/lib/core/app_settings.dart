@@ -21,6 +21,16 @@ class AppSettings extends ChangeNotifier {
 
   double _textScale = 1.2; // 고령층 대상이므로 기본값을 '크게'로 둡니다.
 
+  /// 글씨 크기 단계에 맞춘 화면 전체(버튼·여백·아이콘) 배율.
+  /// 글씨를 작게 고를수록 화면 전체도 함께 작아진다. 숫자만 바꿔 조절하면 된다.
+  static double uiScaleFor(double textScale) {
+    if (textScale <= 1.0) return 0.8; // 보통
+    if (textScale <= 1.2) return 0.9; // 크게
+    return 1.0; // 아주 크게
+  }
+
+  double get uiScale => uiScaleFor(_textScale);
+
   /// 음성 안내는 꺼 둔 채로 시작한다. 회원가입 때 얼굴로 나이를 확인(F-A01)해
   /// 가입할 때 나이 확인을 통과하면(55세 이상) 켜기를 권하고, 설정에서도 언제든 켤 수 있다.
   bool _voiceGuideEnabled = false;
