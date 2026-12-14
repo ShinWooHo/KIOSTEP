@@ -204,20 +204,27 @@ class HospitalMissionGoal {
 }
 
 /// 완료 화면에 도달한 방문만 채점한다.
-/// [birthYear]는 회원이 가입할 때 적은 출생연도다. 값이 있으면 본인 확인에서 누른
-/// 생년월일이 그 해로 시작해야 미션을 해낸 것으로 본다(로그인 없이 둘러볼 때는 보지 않는다).
+/// [birth6]은 회원이 가입할 때 적은 생년월일 6자리(주민등록번호 앞자리)다. 값이 있으면
+/// 본인 확인에서 누른 생년월일이 그것과 같아야 미션을 해낸 것으로 본다.
+/// 출생연도만 있는 예전 회원은 [birthYear]로 앞 두 자리만 본다(로그인 없이 둘러볼 때는 보지 않는다).
 /// 누른 숫자 자체는 저장하지 않는다.
 MissionGrade? gradeHospitalMission(
   Mission mission,
   HospitalVisit visit,
   int seconds, {
   int? birthYear,
+  String? birth6,
 }) {
   final goal = mission.hospitalGoal;
   if (goal == null) return null;
   final reasons = <String>[];
   final wrongSteps = <String>[];
-  if (birthYear != null && visit.birthYy != birthYear % 100) {
+  if (birth6 != null) {
+    if (visit.birth != birth6) {
+      reasons.add('본인 확인의 생년월일은 가입할 때 적은 주민등록번호 앞자리 $birth6과 같아야 해요.');
+      wrongSteps.add('환자 확인');
+    }
+  } else if (birthYear != null && visit.birthYy != birthYear % 100) {
     final yy = (birthYear % 100).toString().padLeft(2, '0');
     reasons.add('본인 확인의 생년월일은 가입할 때 적은 $birthYear년생에 맞게 $yy로 시작해야 해요.');
     wrongSteps.add('환자 확인');

@@ -185,7 +185,7 @@ class MissionRepository {
   }
 
   /// 병원 미션에서 한 일을 서버에 보낼 모양으로 바꾼다. 서버가 미션의 정답,
-  /// 회원의 출생연도와 다시 맞춰 본다. 누른 생년월일은 앞 두 자리(태어난 해)만 보낸다.
+  /// 회원의 생년월일과 다시 맞춰 본다. 누른 생년월일은 맞춰 보기만 하고 서버에 남지 않는다.
   /// 본인 확인을 하지 않았으면 null.
   static Map<String, dynamic>? _hospitalVisitJson(HospitalVisit v) {
     final yy = v.birthYy;
@@ -195,6 +195,7 @@ class MissionRepository {
       'reserved': v.hasReservation,
       'departmentId': v.department?.id,
       'birthYy': yy,
+      if (v.birth.length == 6) 'birth': v.birth,
     };
   }
 

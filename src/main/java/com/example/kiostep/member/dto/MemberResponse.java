@@ -1,6 +1,7 @@
 package com.example.kiostep.member.dto;
 
 import com.example.kiostep.member.domain.Member;
+import java.time.LocalDate;
 
 /**
  * 회원가입·로그인·내 정보 응답. 비밀번호(해시)는 절대 내보내지 않는다.
@@ -14,13 +15,14 @@ public record MemberResponse(
         String loginId,
         String name,
         Integer birthYear,
+        LocalDate birthDate,
         boolean ageVerified,
         boolean ageVerifyExpired,
         int credit
 ) {
     public static MemberResponse of(Member member, boolean ageValid, boolean ageExpired, int credit) {
         return new MemberResponse(
-                member.getId(), member.getLoginId(), member.getName(), member.getBirthYear(),
+                member.getId(), member.getLoginId(), member.getName(), member.getBirthYear(), member.getBirthDate(),
                 ageValid, ageExpired, credit);
     }
 }

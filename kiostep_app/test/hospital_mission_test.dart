@@ -57,4 +57,20 @@ void main() {
       }
     }
   });
+
+  test('가입할 때 적은 생년월일 6자리를 그대로 눌러야 병원 미션이 인정된다', () {
+    final m = hospitalMissions.firstWhere(
+      (m) => m.hospitalGoal!.service == HospitalService.payment,
+    );
+    HospitalVisit visit(String birth) =>
+        HospitalVisit(service: HospitalService.payment)..birth = birth;
+
+    expect(gradeHospitalMission(m, visit('550312'), 60, birthYear: 1955, birth6: '550312')!.success, isTrue);
+    // 해는 같아도 월·일이 다르면 인정하지 않는다.
+    final wrong = gradeHospitalMission(m, visit('550101'), 60, birthYear: 1955, birth6: '550312')!;
+    expect(wrong.success, isFalse);
+    expect(wrong.wrongSteps, contains('환자 확인'));
+    // 생년월일 없이 출생연도만 있는 예전 회원은 앞 두 자리만 본다.
+    expect(gradeHospitalMission(m, visit('550101'), 60, birthYear: 1955)!.success, isTrue);
+  });
 }

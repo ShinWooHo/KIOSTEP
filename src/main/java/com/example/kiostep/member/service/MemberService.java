@@ -4,6 +4,7 @@ import com.example.kiostep.credit.repository.CreditEntryRepository;
 import com.example.kiostep.face.dto.AgeVerifyResponse;
 import com.example.kiostep.face.service.FaceAgeService;
 import com.example.kiostep.member.domain.Member;
+import com.example.kiostep.member.dto.BirthDateRequest;
 import com.example.kiostep.member.dto.LoginRequest;
 import com.example.kiostep.member.dto.MemberResponse;
 import com.example.kiostep.member.dto.SignupRequest;
@@ -62,11 +63,11 @@ public class MemberService {
         if (!isLoginIdAvailable(loginId)) {
             throw duplicateLoginId();
         }
-        Member member = new Member(
-                loginId,
-                passwordEncoder.encode(request.password()),
-                request.name().trim(),
-                request.birthYear());
+        String hash = passwordEncoder.encode(request.password());
+        String name = request.name().trim();
+        Member member = request.birthDate() != null
+                ? new Member(loginId, hash, name, request.birthDate())
+                : new Member(loginId, hash, name, request.birthYear());
         try {
             memberRepository.saveAndFlush(member);
         } catch (DataIntegrityViolationException e) {
@@ -93,6 +94,17 @@ public class MemberService {
     @Transactional(readOnly = true)
     public MemberResponse getMember(Long memberId) {
         return toResponse(find(memberId));
+    }
+
+    /**
+     * 가입 직후 생년월일을 고친다. 얼굴 확인이 맞지 않았는데 생년월일을 잘못 적었을 수 있을 때 쓴다.
+     * 출생연도가 바뀌므로 나이 확인은 다시 받아야 한다.
+     */
+    @Transactional
+    public MemberResponse changeBirthDate(Long memberId, BirthDateRequest request) {
+        Member member = find(memberId);
+        member.changeBirthDate(request.birthDate());
+        return toResponse(member);
     }
 
     /**

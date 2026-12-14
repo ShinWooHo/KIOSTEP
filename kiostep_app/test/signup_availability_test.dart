@@ -26,7 +26,7 @@ class _Auth extends AuthRepository {
     required String loginId,
     required String password,
     required String name,
-    required int birthYear,
+    required DateTime birthDate,
   }) async {
     signupAttempts++;
     throw AuthException('가입할 때 다른 사람이 먼저 사용했어요.', statusCode: 409);
@@ -51,7 +51,9 @@ Future<_Auth> _open(WidgetTester tester) async {
 Future<void> _tap(WidgetTester tester, String label) async {
   await tester.pump();
   final button = find.text(label);
-  await tester.ensureVisible(button);
+  // 아래 '가입하기' 단추 띠에 가리지 않게 화면 가운데로 끌어온다.
+  await Scrollable.ensureVisible(tester.element(button), alignment: 0.5);
+  await tester.pump();
   await tester.tap(button);
   await tester.pump();
 }
@@ -93,7 +95,8 @@ void main() {
     expect(find.text('사용할 수 있는 아이디예요.'), findsOneWidget);
 
     await tester.enterText(fields.at(2), 'pw1234');
-    await tester.enterText(fields.at(3), '1955');
+    await tester.enterText(fields.at(3), 'pw1234');
+    await tester.enterText(fields.at(4), '550312');
     await _tap(tester, '가입하기');
     expect(auth.signupAttempts, 1);
     expect(find.text('이미 사용 중인 아이디예요.'), findsOneWidget);

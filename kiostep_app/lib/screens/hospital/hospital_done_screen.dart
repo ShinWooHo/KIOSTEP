@@ -42,7 +42,7 @@ class _HospitalDoneScreenState extends State<HospitalDoneScreen> {
   void initState() {
     super.initState();
     final mission = _mission;
-    // 로그인한 회원은 본인 확인에서 누른 생년월일이 가입할 때 적은 출생연도와 맞아야 한다.
+    // 로그인한 회원은 본인 확인에서 누른 생년월일이 가입할 때 적은 생년월일과 맞아야 한다.
     final grade = mission == null
         ? null
         : gradeHospitalMission(
@@ -50,6 +50,7 @@ class _HospitalDoneScreenState extends State<HospitalDoneScreen> {
             widget.visit,
             missionElapsedSec,
             birthYear: AuthRepository.current?.birthYear,
+            birth6: AuthRepository.current?.birth6,
           );
     _grade = grade;
     if (mission != null && grade != null) {

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kiostep_app/screens/common/face_check_dialog.dart';
 import 'package:kiostep_app/core/app_settings.dart';
 import 'package:kiostep_app/core/app_theme.dart';
 import 'package:kiostep_app/core/format.dart';
@@ -331,7 +332,7 @@ void main() {
     expect(find.text('바꾸기'), findsNothing);
     await tap(tester, '나이 확인하기');
     // 얼굴 확인창이 서버 인증 성공을 반환한 뒤의 상점 동작.
-    Navigator.of(tester.element(find.text('카메라로 확인하기'))).pop(true);
+    Navigator.of(tester.element(find.text('카메라로 확인하기'))).pop(FaceCheckOutcome.verified);
     await tester.pumpAndSettle();
     expect(changes, [true]);
     expect(find.text('나이 확인하기'), findsNothing);

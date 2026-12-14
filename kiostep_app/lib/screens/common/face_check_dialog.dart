@@ -23,17 +23,50 @@ Future<bool> showFaceCheckDialog(
   FaceRepository? repository,
   Future<Uint8List> Function()? takePhoto,
 }) async {
-  final verified = await showNotebookDialog<bool>(
+  final outcome = await showFaceCheckOutcome(
+    context,
+    memberId: memberId,
+    birthYear: birthYear,
+    repository: repository,
+    takePhoto: takePhoto,
+  );
+  return outcome == FaceCheckOutcome.verified;
+}
+
+/// 얼굴 확인 창이 어떻게 닫혔는지.
+enum FaceCheckOutcome {
+  /// 얼굴이 생년월일과 맞았다.
+  verified,
+
+  /// 건너뛰었다(크레딧은 쌓을 수 없다).
+  skipped,
+
+  /// 생년월일을 잘못 적은 것 같아 회원가입 칸으로 돌아간다.
+  editBirth,
+}
+
+/// [showFaceCheckDialog]와 같지만, [allowEditBirth]이면 맞지 않았을 때
+/// '생년월일 고치기'로 회원가입 칸에 돌아갈 수 있다(가입 직후에만 쓴다).
+Future<FaceCheckOutcome> showFaceCheckOutcome(
+  BuildContext context, {
+  required int memberId,
+  int? birthYear,
+  bool allowEditBirth = false,
+  FaceRepository? repository,
+  Future<Uint8List> Function()? takePhoto,
+}) async {
+  final outcome = await showNotebookDialog<FaceCheckOutcome>(
     context: context,
     barrierDismissible: false,
     builder: (_) => FaceCheckDialog(
       memberId: memberId,
       birthYear: birthYear,
+      allowEditBirth: allowEditBirth,
       repository: repository,
       takePhoto: takePhoto,
     ),
   );
-  return verified ?? false;
+  return outcome ?? FaceCheckOutcome.skipped;
 }
 
 enum _Stage { intro, camera, checking, offer, failed }
@@ -50,9 +83,13 @@ class FaceCheckDialog extends StatefulWidget {
     super.key,
     required this.memberId,
     this.birthYear,
+    this.allowEditBirth = false,
     this.repository,
     this.takePhoto,
   });
+
+  /// 맞지 않았을 때 '생년월일 고치기' 단추를 보여 줄지. 가입 직후에만 켠다.
+  final bool allowEditBirth;
 
   /// 나이를 확인할 회원.
   final int memberId;
@@ -95,15 +132,23 @@ class _FaceCheckDialogState extends State<FaceCheckDialog> {
   }
 
   /// 창을 닫으며 나이가 확인됐는지 알린다.
-  void _close(bool verified) => Navigator.of(context).pop(verified);
+  void _close(bool verified) => Navigator.of(context).pop(
+    verified ? FaceCheckOutcome.verified : FaceCheckOutcome.skipped,
+  );
 
   void _skip() => _close(false);
 
-  void _fail(String message) {
+  void _editBirth() => Navigator.of(context).pop(FaceCheckOutcome.editBirth);
+
+  /// 생년월일이 맞지 않아 실패했는지. 이때만 '생년월일 고치기'를 보여 준다.
+  bool _birthMismatch = false;
+
+  void _fail(String message, {bool birthMismatch = false}) {
     if (!mounted) return;
     setState(() {
       _stage = _Stage.failed;
       _failMessage = message;
+      _birthMismatch = birthMismatch;
     });
   }
 
@@ -183,9 +228,9 @@ class _FaceCheckDialogState extends State<FaceCheckDialog> {
       // 크레딧은 출생연도로 센 나이가 55세 이상인 회원만 쌓는다(서버와 같은 기준).
       final birthYear = widget.birthYear ?? AuthRepository.current?.birthYear;
       if (birthYear != null && DateTime.now().year - birthYear < 55) {
-        return _fail('크레딧은 55세 이상 회원만 모을 수 있어요.');
+        return _fail('크레딧은 55세 이상 회원만 모을 수 있어요.', birthMismatch: true);
       }
-      return _fail('적어 주신 출생연도와 얼굴이 맞지 않아 보여요.');
+      return _fail('적어 주신 생년월일과 얼굴이 맞지 않아 보여요.', birthMismatch: true);
     }
     // 이미 켜 둔 사람에게는 다시 묻지 않는다.
     if (result.recommendVoice &&
@@ -236,7 +281,10 @@ class _FaceCheckDialogState extends State<FaceCheckDialog> {
                 _Stage.failed => _Message(
                   icon: Icons.sentiment_dissatisfied,
                   text: _failMessage,
-                  detail: '다시 하거나 건너뛸 수 있어요.\n건너뛰면 크레딧은 쌓을 수 없어요.',
+                  detail: _showEditBirth
+                      ? '생년월일을 잘못 적었다면 고칠 수 있어요.\n'
+                            '건너뛰면 크레딧은 쌓을 수 없어요.'
+                      : '다시 하거나 건너뛸 수 있어요.\n건너뛰면 크레딧은 쌓을 수 없어요.',
                 ),
               },
               ..._buildButtons(),
@@ -263,10 +311,19 @@ class _FaceCheckDialogState extends State<FaceCheckDialog> {
     return [
       const SizedBox(height: 24),
       ElevatedButton(onPressed: onYes, child: Text(yes)),
+      if (_stage == _Stage.failed && _showEditBirth) ...[
+        const SizedBox(height: 12),
+        OutlinedButton(
+          onPressed: _editBirth,
+          child: const Text('생년월일 고치기'),
+        ),
+      ],
       const SizedBox(height: 12),
       OutlinedButton(onPressed: onNo, child: Text(no!)),
     ];
   }
+
+  bool get _showEditBirth => widget.allowEditBirth && _birthMismatch;
 
   Widget _buildCamera() {
     final camera = _camera;

@@ -1,5 +1,6 @@
 package com.example.kiostep.member.controller;
 
+import com.example.kiostep.member.dto.BirthDateRequest;
 import com.example.kiostep.member.dto.LoginRequest;
 import com.example.kiostep.member.dto.MemberResponse;
 import com.example.kiostep.member.dto.SignupRequest;
@@ -13,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -54,5 +56,13 @@ public class AuthController {
     @GetMapping("/members/{memberId}")
     public MemberResponse member(@PathVariable Long memberId) {
         return memberService.getMember(memberId);
+    }
+
+    /** 가입 직후 생년월일 고치기(얼굴이 맞지 않았는데 생년월일을 잘못 적었을 때). 나이 확인은 다시 받는다. */
+    @Operation(summary = "생년월일 고치기")
+    @PutMapping("/members/{memberId}/birth-date")
+    public MemberResponse changeBirthDate(@PathVariable Long memberId,
+                                          @Valid @RequestBody BirthDateRequest request) {
+        return memberService.changeBirthDate(memberId, request);
     }
 }

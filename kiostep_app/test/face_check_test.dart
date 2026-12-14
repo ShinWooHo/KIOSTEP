@@ -16,28 +16,48 @@ const _memberId = 7;
 class FakeAuthRepository extends AuthRepository {
   int signups = 0;
 
+  /// '생년월일 고치기'로 고친 생년월일들.
+  final changedBirths = <DateTime>[];
+
   @override
   Future<Member> signup({
     required String loginId,
     required String password,
     required String name,
-    required int birthYear,
+    required DateTime birthDate,
   }) async {
     signups++;
     return Member(
       memberId: _memberId,
       loginId: loginId,
       name: name,
-      birthYear: birthYear,
+      birthYear: birthDate.year,
+      birthDate: birthDate,
+    );
+  }
+
+  @override
+  Future<Member> changeBirthDate(int memberId, DateTime birthDate) async {
+    changedBirths.add(birthDate);
+    return Member(
+      memberId: memberId,
+      loginId: 'younghee',
+      name: '김영희',
+      birthYear: birthDate.year,
+      birthDate: birthDate,
     );
   }
 }
+
+/// [age]세가 되는 해의 1월 1일을 주민등록번호 앞자리로. 예) 70 → 560101
+String birthForAge(int age) =>
+    '${((DateTime.now().year - age) % 100).toString().padLeft(2, '0')}0101';
 
 /// 서버 대신 정해 둔 결과를 돌려준다. null이면 서버에 못 붙은 경우.
 class FakeFaceRepository extends FaceRepository {
   FakeFaceRepository(this.result);
 
-  final AgeVerify? result;
+  AgeVerify? result;
 
   /// 나이 확인을 요청받은 회원 번호들.
   final asked = <int>[];
@@ -57,7 +77,8 @@ late FakeFaceRepository face;
 Future<void> signup(
   WidgetTester tester,
   AgeVerify? result, {
-  String birthYear = '1955',
+  String birth = '550312',
+  String pwConfirm = 'pw1234',
 }) async {
   voice = FakeVoiceService();
   settings = AppSettings();
@@ -95,7 +116,8 @@ Future<void> signup(
   await tester.enterText(fields.at(0), '김영희');
   await tester.enterText(fields.at(1), 'younghee');
   await tester.enterText(fields.at(2), 'pw1234');
-  await tester.enterText(fields.at(3), birthYear);
+  await tester.enterText(fields.at(3), pwConfirm);
+  await tester.enterText(fields.at(4), birth);
   await tester.tap(find.text('가입하기'));
   await tester.pumpAndSettle();
 }
@@ -187,10 +209,10 @@ void main() {
     expect(canEarn, findsOneWidget);
   });
 
-  testWidgets('F-A01 출생연도와 맞지 않으면 가입은 되지만 크레딧을 못 쌓는다고 알려 준다', (tester) async {
+  testWidgets('F-A01 생년월일과 맞지 않으면 가입은 되지만 크레딧을 못 쌓는다고 알려 준다', (tester) async {
     await signup(tester, mismatch);
     await tap(tester, '카메라로 확인하기');
-    expect(find.text('적어 주신 출생연도와 얼굴이 맞지 않아 보여요.'), findsOneWidget);
+    expect(find.text('적어 주신 생년월일과 얼굴이 맞지 않아 보여요.'), findsOneWidget);
     expect(find.text('다시 하기'), findsOneWidget);
 
     await tap(tester, '건너뛰기');
@@ -200,15 +222,37 @@ void main() {
   });
 
   testWidgets('F-A01 55세 아래 회원은 크레딧을 모을 수 없는 까닭을 알려 준다', (tester) async {
-    await signup(tester, mismatch, birthYear: '${DateTime.now().year - 50}');
+    await signup(tester, mismatch, birth: birthForAge(50));
     await tap(tester, '카메라로 확인하기');
     expect(find.text('크레딧은 55세 이상 회원만 모을 수 있어요.'), findsOneWidget);
-    expect(find.text('적어 주신 출생연도와 얼굴이 맞지 않아 보여요.'), findsNothing);
+    expect(find.text('적어 주신 생년월일과 얼굴이 맞지 않아 보여요.'), findsNothing);
+  });
+
+  testWidgets('얼굴이 맞지 않으면 생년월일을 고치러 돌아가, 고친 생년월일로 다시 확인한다', (tester) async {
+    await signup(tester, mismatch, birth: birthForAge(50));
+    await tap(tester, '카메라로 확인하기');
+    expect(find.text('생년월일 고치기'), findsOneWidget);
+
+    await tap(tester, '생년월일 고치기');
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.text('얼굴 다시 확인하기'), findsOneWidget);
+    // 아이디와 비밀번호는 이미 정해져 고칠 수 없고, 생년월일 칸만 고칠 수 있다.
+    final fields = find.byType(TextField);
+    expect(tester.widget<TextField>(fields.at(1)).enabled, isFalse);
+    expect(tester.widget<TextField>(fields.at(4)).enabled, isTrue);
+
+    face.result = senior;
+    await tester.enterText(fields.at(4), '550312');
+    await tap(tester, '얼굴 다시 확인하기');
+    await tap(tester, '카메라로 확인하기');
+    expect(auth.signups, 1); // 다시 가입하지 않는다
+    expect(auth.changedBirths, [DateTime(1955, 3, 12)]);
+    expect(face.asked, [_memberId, _memberId]);
   });
 
   testWidgets('F-A01 나이 확인을 통과하지 못하면 음성 안내도 직관적인 화면도 묻지 않는다', (tester) async {
     // 20세가 20세처럼 보여도 서버는 확인해 주지 않는다(55세 이상이 반드시).
-    await signup(tester, mismatch, birthYear: '${DateTime.now().year - 20}');
+    await signup(tester, mismatch, birth: birthForAge(20));
     await tester.tap(find.text('카메라로 확인하기'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('건너뛰기'));
@@ -284,11 +328,32 @@ void main() {
     expect(tester.takeException(), isNull); // 화면 넘침 등 오류 없음
   });
 
-  testWidgets('F-M01 출생연도를 적지 않으면 가입되지 않는다', (tester) async {
-    await signup(tester, senior, birthYear: '');
-    expect(find.text('출생연도를 입력해 주세요. (예: 1955)'), findsOneWidget);
+  testWidgets('F-M01 주민등록번호 앞자리를 적지 않으면 가입되지 않는다', (tester) async {
+    await signup(tester, senior, birth: '');
+    expect(find.text('주민등록번호 앞자리 6자리를 입력해 주세요. (예: 550312)'), findsOneWidget);
     expect(auth.signups, 0);
     expect(find.byType(Dialog), findsNothing);
+  });
+
+  testWidgets('F-M01 없는 날짜는 받지 않는다', (tester) async {
+    await signup(tester, senior, birth: '551332');
+    expect(find.textContaining('주민등록번호 앞자리를 다시 확인해 주세요.'), findsOneWidget);
+    expect(auth.signups, 0);
+  });
+
+  testWidgets('F-M01 비밀번호 확인이 다르면 가입되지 않는다', (tester) async {
+    await signup(tester, senior, pwConfirm: 'pw9999');
+    expect(find.text('비밀번호와 비밀번호 확인이 달라요. 다시 적어 주세요.'), findsOneWidget);
+    expect(auth.signups, 0);
+  });
+
+  test('주민등록번호 앞자리를 생년월일로 읽는다', () {
+    final today = DateTime(2026, 12, 14);
+    expect(parseBirthDigits('550312', today: today), DateTime(1955, 3, 12));
+    expect(parseBirthDigits('050101', today: today), DateTime(2005, 1, 1));
+    expect(parseBirthDigits('550230', today: today), isNull); // 2월 30일
+    expect(parseBirthDigits('5503', today: today), isNull);
+    expect(birthDigits(DateTime(1955, 3, 12)), '550312');
   });
 
   /// 가입한 뒤에 뜨는 '크레딧을 쌓을 수 없어요' 카드. 서버는 [result]라고 답한다.

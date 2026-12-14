@@ -76,19 +76,27 @@ public record MissionResultRequest(
     /**
      * 병원 미션에서 한 일. 병원도 서버에 접수가 남지 않아, 앱이 한 일을 함께 보낸다.
      * 서버는 이것을 미션의 정답, 회원의 출생연도와 다시 맞춰 보고 크레딧을 준다(F-CR02).
-     * 본인 확인에서 누른 생년월일은 앞 두 자리(태어난 해)만 받고 저장하지 않는다.
+     * 본인 확인에서 누른 생년월일은 맞춰 보기만 하고 저장하지 않는다.
      *
      * @param service      reception(접수) | payment(수납) | certificate(서류 발급)
      * @param reserved     예약 확인으로 들어갔는지
      * @param departmentId 접수한 진료과. 고르지 않았으면 null
      * @param birthYy      본인 확인에서 누른 생년월일의 앞 두 자리(예: 1955년생이면 55)
+     * @param birth        본인 확인에서 누른 생년월일 6자리(예: 550312). 예전 앱은 보내지 않는다.
+     *                     회원이 생년월일을 적고 가입했으면 이 값이 그 생년월일과 같아야 한다.
      */
     public record HospitalVisit(
             @NotBlank @Pattern(regexp = "reception|payment|certificate") String service,
             boolean reserved,
             @Size(max = 20) String departmentId,
-            @Min(0) @Max(99) int birthYy
-    ) {}
+            @Min(0) @Max(99) int birthYy,
+            @Pattern(regexp = "\\d{6}") String birth
+    ) {
+        /** 생년월일 앞 두 자리만 보내던 예전 모양. */
+        public HospitalVisit(String service, boolean reserved, String departmentId, int birthYy) {
+            this(service, reserved, departmentId, birthYy, null);
+        }
+    }
 
     /** 단계 기록 없이 저장할 때(예전 앱, 테스트). */
     public MissionResultRequest(Long memberId, String missionId, String businessType,

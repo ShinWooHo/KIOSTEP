@@ -178,7 +178,7 @@ public class MissionService {
     /**
      * 병원에서 한 일이 미션의 정답과 맞는지. 업무와 예약 여부가 같아야 하고,
      * 진료과는 미션이 정했을 때만 본다(앱의 채점 기준과 같다).
-     * 본인 확인에서 누른 생년월일의 해가 가입할 때 적은 출생연도와 같아야 한다.
+     * 본인 확인에서 누른 생년월일이 가입할 때 적은 생년월일과 같아야 한다.
      */
     private static boolean didRightVisit(GeneratedMission mission,
                                          MissionResultRequest.HospitalVisit visit, Member member) {
@@ -190,8 +190,22 @@ public class MissionService {
         return want.service().equals(visit.service())
                 && want.reserved() == visit.reserved()
                 && (want.departmentId() == null || want.departmentId().equals(visit.departmentId()))
-                && member.getBirthYear() % 100 == visit.birthYy();
+                && rightBirth(visit, member);
     }
+
+    /**
+     * 본인 확인에서 누른 생년월일이 회원의 것과 맞는지. 생년월일을 적고 가입한 회원은 6자리가 모두 같아야 하고,
+     * 출생연도만 있는 예전 회원(또는 6자리를 보내지 않는 예전 앱)은 앞 두 자리만 본다.
+     */
+    private static boolean rightBirth(MissionResultRequest.HospitalVisit visit, Member member) {
+        if (member.getBirthDate() != null && visit.birth() != null) {
+            return member.getBirthDate().format(YYMMDD).equals(visit.birth());
+        }
+        return member.getBirthYear() % 100 == visit.birthYy();
+    }
+
+    private static final java.time.format.DateTimeFormatter YYMMDD =
+            java.time.format.DateTimeFormatter.ofPattern("yyMMdd");
 
     /** F-MS02 한 회원의 미션 기록을 최근 것부터, 단계별 기록과 함께 돌려준다. */
     @Transactional(readOnly = true)

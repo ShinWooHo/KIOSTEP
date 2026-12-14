@@ -36,6 +36,11 @@ class _HospitalIdentifyScreenState extends State<HospitalIdentifyScreen> {
 
   String get _yy => ((_birthYear ?? 0) % 100).toString().padLeft(2, '0');
 
+  /// 가입할 때 적은 생년월일 6자리. 있으면 이 숫자를 그대로 눌러야 미션이 인정된다.
+  final String? _birth6 = currentMission.value == null
+      ? null
+      : AuthRepository.current?.birth6;
+
   void _digit(String d) => setState(() {
     final v = widget.visit;
     if (!_onPhone) {
@@ -145,7 +150,9 @@ class _HospitalIdentifyScreenState extends State<HospitalIdentifyScreen> {
       children: [
         KoreanGuideText(
           // 미션 중인 회원은 가입할 때 적은 출생연도와 맞아야 미션이 인정된다.
-          mine
+          _birth6 != null
+              ? '가입할 때 적은 주민등록번호 앞자리(생년월일 6자리)를 눌러야 미션이 인정돼요.'
+              : mine
               ? '가입할 때 적은 $_birthYear년생에 맞게 $_yy로 시작하는 생년월일을 눌러야 미션이 인정돼요.'
               : '연습할 숫자를 자유롭게 입력하세요.',
           style: Theme.of(

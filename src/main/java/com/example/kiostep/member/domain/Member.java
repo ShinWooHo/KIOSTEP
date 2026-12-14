@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -36,6 +37,9 @@ public class Member {
     /** 출생연도. 예전에 가입한 회원은 비어 있을 수 있다. */
     private Integer birthYear;
 
+    /** 생년월일(주민등록번호 앞자리로 받음). 병원 본인 확인에서 누른 생년월일과 맞춰 본다. 예전 회원은 비어 있다. */
+    private LocalDate birthDate;
+
     /** F-A01 얼굴이 출생연도와 맞는다고 확인된 적이 있는지. 지금도 유효한지는 {@link #isAgeValid}로 본다. */
     @Column(nullable = false)
     @ColumnDefault("false")
@@ -55,6 +59,22 @@ public class Member {
         this.name = name;
         this.birthYear = birthYear;
         this.createdAt = LocalDateTime.now();
+    }
+
+    public Member(String loginId, String passwordHash, String name, LocalDate birthDate) {
+        this(loginId, passwordHash, name, birthDate.getYear());
+        this.birthDate = birthDate;
+    }
+
+    /**
+     * 가입 직후 얼굴 확인에서 '생년월일 고치기'를 골랐을 때. 출생연도가 바뀌므로
+     * 전에 받은 나이 확인은 지운다(새 생년월일로 다시 확인해야 한다).
+     */
+    public void changeBirthDate(LocalDate birthDate) {
+        this.birthDate = birthDate;
+        this.birthYear = birthDate.getYear();
+        this.ageVerified = false;
+        this.ageVerifiedAt = null;
     }
 
     public void confirmAge() {
