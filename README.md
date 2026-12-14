@@ -8,8 +8,8 @@
 
 | 구분 | 위치 |
 |---|---|
-| Flutter 앱 | 이 브랜치(`v4`)의 [`kiostep_app/`](kiostep_app) |
-| Spring Boot 서버 | [`java-developv3`](https://github.com/ShinWooHo/KIOSTEP/tree/java-developv3) 브랜치 |
+| Flutter 앱 | 이 브랜치(`final`)의 [`kiostep_app/`](kiostep_app) |
+| Spring Boot 서버 | 이 브랜치(`final`)의 루트 [`src/`](src), [`build.gradle`](build.gradle) |
 
 ---
 
